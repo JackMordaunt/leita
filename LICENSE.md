@@ -303,5 +303,4 @@ not apply to you.
 
 ---
 
-Librium LLC, by Jack Mordaunt, Member. Registered agent: [name, street
-address], Wyoming.
+Librium LLC, by Jack Mordaunt, Member.
