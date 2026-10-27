@@ -268,6 +268,7 @@ check_annual :: proc(
 	}
 	id, email, scope, features, paid, issued, ok := annual_fields(string(raw))
 	tier, known := scope_of(scope)
+	// A signed line for another feature set does not grant this build's Pro rights.
 	if !ok ||
 	   !known ||
 	   features != FEATURES_PRO ||

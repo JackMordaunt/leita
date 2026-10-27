@@ -210,6 +210,12 @@ either_key_of_a_set_verifies_its_line :: proc(t: ^testing.T) {
 	testing.expect_value(t, err5, Error.Terms)
 	_, none := check_keys(mint(&a, TERMS), nil)
 	testing.expect_value(t, none, Error.No_Key)
+	// Text with no key returns Error.No_Key and is not classified as a malformed licence.
+	_, blank := check_keys("not a licence", nil)
+	testing.expect_value(t, blank, Error.No_Key)
+	// "leita9.later" is a later format; this build does not skip it. No key still returns Error.No_Key.
+	_, later := check_keys("leita9.later", nil)
+	testing.expect_value(t, later, Error.No_Key)
 }
 
 // A comma-separated list is the set. A blank, a short token, or a character
@@ -1003,4 +1009,21 @@ a_licence_does_not_follow_the_clock :: proc(t: ^testing.T) {
 	}
 	testing.expect(t, pro_entitled(l, "2027-10-19T00:00:00Z"), "a release on the paid-through day")
 	testing.expect(t, !pro_entitled(l, "2027-10-19T00:00:01Z"), "a release after it")
+}
+
+// The feature set is checked on the line itself. annual_fields also rejects a
+// set other than pro, and this is the gate a caller can reach with a Licence
+// it built. An equal paid-through instant would otherwise grant Pro.
+@(test)
+a_feature_set_other_than_pro_does_not_entitle :: proc(t: ^testing.T) {
+	l := Licence {
+		format       = .Annual,
+		features     = "basic",
+		paid_through = "2027-10-19T00:00:00Z",
+	}
+	testing.expect(t, !pro_entitled(l, "2026-10-19T00:00:00Z"), "a basic line granted an earlier release")
+	testing.expect(t, !pro_entitled(l, l.paid_through), "a basic line granted its paid-through instant")
+	pro := l
+	pro.features = FEATURES_PRO
+	testing.expect(t, pro_entitled(pro, "2026-10-19T00:00:00Z"), "a pro line grants an earlier release")
 }

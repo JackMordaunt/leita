@@ -180,3 +180,63 @@ root_refuses_a_path_past_path_max :: proc(t: ^testing.T) {
 	shallow := strings.concatenate({home_dir, "/", step}, context.temp_allocator)
 	testing.expect(t, root_may_delete(shallow, owner, who, 0, HOST), "the top of the same chain")
 }
+
+// refused_as_root is what the window and the report ask. root_may_delete is the
+// decision for a path whose owner was read; an unstatable path is a refusal of
+// its own, and any user id other than root is left to the system.
+@(test)
+refused_as_root_leaves_only_the_invokers_own_tree :: proc(t: ^testing.T) {
+	base := fmt.tprintf("/tmp/leita-reclaim-refused-%d", os.get_pid())
+	os.remove_all(base)
+	defer os.remove_all(base)
+
+	home_dir := strings.concatenate({base, "/home/ann"}, context.temp_allocator)
+	mine := strings.concatenate({home_dir, "/proj"}, context.temp_allocator)
+	outside := strings.concatenate({base, "/outside"}, context.temp_allocator)
+	testing.expect(t, os.make_directory_all(mine) == nil)
+	testing.expect(t, os.make_directory_all(outside) == nil)
+
+	who := home.User{home_dir, fmt.tprintf("%d", u32(posix.getuid()))}
+	owner := u32(posix.getuid())
+	other: u32 = 1 if owner != 1 else 2
+
+	testing.expect(t, !refused_as_root(outside, who, other), "someone other than root is refused here")
+	testing.expect(t, refused_as_root(outside, who, 0), "root is not refused outside the home")
+	testing.expect(t, !refused_as_root(mine, who, 0), "root is refused the user's own directory")
+	missing := strings.concatenate({base, "/no-such"}, context.temp_allocator)
+	testing.expect(t, refused_as_root(missing, who, 0), "root is not refused a path it cannot stat")
+	testing.expect(
+		t,
+		root_may_delete(mine, owner, who, 0, HOST),
+		"root may delete a directory the invoker owns",
+	)
+	testing.expect(
+		t,
+		!root_may_delete(mine, other, who, 0, HOST),
+		"root may delete a directory owned by someone else",
+	)
+}
+
+// ".." of a missing tail may cancel that tail only. Climbing past the last
+// directory that resolved, then back into the home, is still a refusal.
+@(test)
+root_refuses_a_dotdot_that_climbs_past_a_missing_name :: proc(t: ^testing.T) {
+	base := fmt.tprintf("/tmp/leita-reclaim-lexical-%d", os.get_pid())
+	os.remove_all(base)
+	defer os.remove_all(base)
+
+	home_dir := strings.concatenate({base, "/home/ann"}, context.temp_allocator)
+	proj := strings.concatenate({home_dir, "/proj"}, context.temp_allocator)
+	testing.expect(t, os.make_directory_all(proj) == nil)
+
+	who := home.User{home_dir, fmt.tprintf("%d", u32(posix.getuid()))}
+	owner := u32(posix.getuid())
+	stays := strings.concatenate({home_dir, "/missing/../proj"}, context.temp_allocator)
+	testing.expect(t, root_may_delete(stays, owner, who, 0, HOST), "a missing name cancelled by ..")
+	climbs := strings.concatenate({home_dir, "/missing/../../ann/proj"}, context.temp_allocator)
+	testing.expect(
+		t,
+		!root_may_delete(climbs, owner, who, 0, HOST),
+		"a .. climbed past the last resolved directory and back in",
+	)
+}

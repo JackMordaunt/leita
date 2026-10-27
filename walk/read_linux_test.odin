@@ -814,6 +814,9 @@ test_a_symlink_to_the_root_is_read :: proc(t: ^testing.T) {
 test_rel_under_rejects_a_sibling_prefix :: proc(t: ^testing.T) {
 	_, sibling := rel_under("/tmp/a", "/tmp/ab")
 	testing.expect(t, !sibling, "a sibling prefix was accepted")
+
+	_, nested := rel_under("/tmp/a", "/tmp/ab/c")
+	testing.expect(t, !nested, "a sibling prefix with a child was accepted")
 	child_rel, child := rel_under("/tmp/a", "/tmp/a/b")
 	testing.expect(t, child && child_rel == "b", "a child was rejected")
 	same_rel, same := rel_under("/tmp/a", "/tmp/a")
@@ -824,6 +827,16 @@ test_rel_under_rejects_a_sibling_prefix :: proc(t: ^testing.T) {
 	testing.expect(t, rooted && rooted_rel == "b", "a slashed root rejected its child")
 	top_rel, top := rel_under("/", "/tmp/a")
 	testing.expect(t, top && top_rel == "tmp/a", "the filesystem root rejected a child")
+}
+
+// stops_at returns before it opens the directory when statx says automount.
+// The test sets the automount bit directly.
+@(test)
+test_an_automount_attribute_is_a_mount :: proc(t: ^testing.T) {
+	st: linux.Statx
+	st.attributes = {.AUTOMOUNT}
+	mount, _, _ := stops_at(0, nil, st, 0, false)
+	testing.expect(t, mount, "an automount point was walked")
 }
 
 @(test)

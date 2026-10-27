@@ -252,3 +252,175 @@ a_folder_opens_and_a_link_in_its_path_is_refused :: proc(t: ^testing.T) {
 	_, err = open_directory(fmt.tprintf("%s/absent", root))
 	testing.expect_value(t, err, Error.Missing)
 }
+
+// Same device, a different mount id, and not a mount root. The device arm and
+// the mount table must not be what catches this.
+@(test)
+another_mount_id_on_the_same_device_is_left :: proc(t: ^testing.T) {
+	b := Bounds {
+		device = 4,
+		mount  = 2,
+	}
+	e := Look {
+		device     = 4,
+		mount      = 9,
+		mount_root = false,
+	}
+	testing.expect(t, crosses(&b, e), "another mount id was entered")
+}
+
+// Mount id 0 leaves the mount-id arm idle. The mount table is the only signal.
+@(test)
+a_mount_table_point_on_the_same_device_is_left :: proc(t: ^testing.T) {
+	points := make(map[[2]u64]struct {})
+	defer delete(points)
+
+	points[[2]u64{4, 9}] = {}
+	b := Bounds {
+		device = 4,
+		mount  = 0,
+		points = points,
+	}
+	e := Look {
+		device     = 4,
+		inode      = 9,
+		mount      = 0,
+		mount_root = false,
+	}
+	testing.expect(t, crosses(&b, e), "a mount-table point was entered")
+}
+
+@(test)
+open_directory_refuses_a_dotdot_component :: proc(t: ^testing.T) {
+	root := fixture(t, "dotdot_open")
+	defer os.remove_all(root)
+
+	secret := join_path(root, "/secret")
+	testing.expect(t, os.make_directory_all(join_path(root, "/inner")) == nil)
+	testing.expect(t, os.make_directory_all(secret) == nil)
+	testing.expect(t, write_file(join_path(secret, "/keep"), "stay"))
+
+	fd, err := open_directory(join_path(root, "/inner/../secret"))
+	testing.expect_value(t, err, Error.Not_Directory)
+	if fd != -1 {
+		posix.close(fd)
+	}
+	kept, _ := os.read_entire_file(join_path(secret, "/keep"), context.temp_allocator)
+	testing.expect_value(t, string(kept), "stay")
+}
+
+@(test)
+a_symlink_is_a_link_and_a_directory_is_not :: proc(t: ^testing.T) {
+	root := fixture(t, "is_link")
+	defer os.remove_all(root)
+
+	dir := join_path(root, "/dir")
+	testing.expect(t, os.make_directory(dir) == nil)
+	testing.expect(t, os.symlink(dir, join_path(root, "/link")) == nil)
+	testing.expect(t, is_link(join_path(root, "/link")), "a symlink is not a link")
+	testing.expect(t, !is_link(dir), "a directory is a link")
+}
+
+@(test)
+rename_noreplace_leaves_a_file_already_there :: proc(t: ^testing.T) {
+	root := fixture(t, "rename_noreplace")
+	defer os.remove_all(root)
+
+	from := join_path(root, "/from")
+	to := join_path(root, "/to")
+	testing.expect(t, write_file(from, "from"))
+	testing.expect(t, write_file(to, "to"))
+
+	testing.expect_value(t, rename_noreplace(from, to), Error.Exists)
+	kept, _ := os.read_entire_file(to, context.temp_allocator)
+	testing.expect_value(t, string(kept), "to")
+	testing.expect(t, os.exists(from), "the source was removed")
+}
+
+@(test)
+create_new_at_leaves_a_file_already_there :: proc(t: ^testing.T) {
+	root := fixture(t, "create_new_at")
+	defer os.remove_all(root)
+
+	testing.expect(t, write_file(join_path(root, "/keep"), "old"))
+	parent, err := open_directory(root)
+	testing.expect_value(t, err, Error.None)
+	if err != .None {
+		return
+	}
+	defer posix.close(parent)
+
+	fd, errno := create_new_at(parent, "keep")
+	if fd != -1 {
+		posix.close(fd)
+	}
+	testing.expect_value(t, fd, posix.FD(-1))
+	testing.expect_value(t, errno, posix.Errno.EEXIST)
+	kept, _ := os.read_entire_file(join_path(root, "/keep"), context.temp_allocator)
+	testing.expect_value(t, string(kept), "old")
+}
+
+// The directory is looked at, then replaced with another directory before it is
+// opened. The bytes in the replacement must stay.
+@(private = "file", thread_local)
+entered_swap: struct {
+	name:    string,
+	dir:     string,
+	target:  string,
+	done:    bool,
+	swapped: bool,
+}
+
+@(private = "file")
+swap_directory_on_enter :: proc(name: string) {
+	if entered_swap.done || name != entered_swap.name {
+		return
+	}
+	entered_swap.done = true
+	if os.rename(entered_swap.dir, fmt.tprintf("%s.real", entered_swap.dir)) != nil {
+		return
+	}
+	entered_swap.swapped = os.rename(entered_swap.target, entered_swap.dir) == nil
+}
+
+@(test)
+a_directory_replaced_during_a_delete_is_left :: proc(t: ^testing.T) {
+	root := fixture(t, "delete_swap")
+	defer os.remove_all(root)
+	defer before_enter = nil
+
+	sub := join_path(root, "/tree/swapped")
+	decoy := join_path(root, "/decoy")
+	testing.expect(t, os.make_directory_all(sub) == nil)
+	testing.expect(t, os.make_directory_all(decoy) == nil)
+	testing.expect(t, write_file(join_path(sub, "/inside"), "inside"))
+	testing.expect(t, write_file(join_path(decoy, "/keep"), "decoy"))
+
+	entered_swap = {
+		name   = "swapped",
+		dir    = sub,
+		target = decoy,
+	}
+	before_enter = swap_directory_on_enter
+	failed, _, err := delete_tree(join_path(root, "/tree"))
+	testing.expect(t, entered_swap.swapped, "the directory was not replaced")
+	testing.expect(t, os.exists(join_path(root, "/tree/swapped/keep")), "the replacement was deleted")
+	testing.expect_value(t, err, Error.Partly)
+	testing.expect_value(t, failed, 1)
+}
+
+@(test)
+trash_refuses_a_dotdot_name :: proc(t: ^testing.T) {
+	root := fixture(t, "trash_dotdot")
+	defer os.remove_all(root)
+
+	work := join_path(root, "/work")
+	testing.expect(t, os.make_directory(work) == nil)
+	testing.expect(t, write_file(join_path(work, "/keep"), "stay"))
+
+	err := trash_into(join_path(work, "/.."), join_path(root, "/bin"))
+	testing.expect_value(t, err, Error.Not_Directory)
+	kept, _ := os.read_entire_file(join_path(work, "/keep"), context.temp_allocator)
+	testing.expect_value(t, string(kept), "stay")
+	testing.expect(t, os.exists(work), "the parent was moved")
+}
