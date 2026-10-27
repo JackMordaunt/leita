@@ -425,6 +425,46 @@ html_shows_a_hostile_name_without_its_controls :: proc(t: ^testing.T) {
 	testing.expect(t, !strings.contains(text, "<img"), "a name became markup")
 }
 
+// The page names folders the scan could not open, and that the totals leave
+// those out. A scan that opened every folder adds no such line, and does not
+// claim the scan was complete.
+@(test)
+html_names_unread_folders_only_when_some_were_left_out :: proc(t: ^testing.T) {
+	r := sample()
+	sb := strings.builder_make(context.temp_allocator)
+	write_html(&sb, &r)
+	quiet := strings.to_string(sb)
+	testing.expect_value(t, r.unread, 0)
+	testing.expect(t, !strings.contains(quiet, "could not be read"))
+	testing.expect(t, !strings.contains(quiet, "Totals are partial"))
+
+	r.unread = 1
+	strings.builder_reset(&sb)
+	write_html(&sb, &r)
+	one := strings.to_string(sb)
+	testing.expect(
+		t,
+		strings.contains(
+			one,
+			"1 folder could not be read. Totals are partial and exclude what that folder holds.",
+		),
+	)
+	testing.expect(t, strings.contains(one, "Charged is a share of allocated space."))
+
+	r.unread = 12
+	strings.builder_reset(&sb)
+	write_html(&sb, &r)
+	many := strings.to_string(sb)
+	testing.expect(
+		t,
+		strings.contains(
+			many,
+			"12 folders could not be read. Totals are partial and exclude what those folders hold.",
+		),
+	)
+	testing.expect(t, !strings.contains(many, "1 folder could not be read"))
+}
+
 @(test)
 html_of_an_empty_report :: proc(t: ^testing.T) {
 	r := Report {

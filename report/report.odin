@@ -14,6 +14,7 @@ need not be UTF-8. Each format says how it writes those (see export).
 */
 package report
 
+import "core:fmt"
 import "core:mem"
 import "core:path/filepath"
 import "core:slice"
@@ -22,6 +23,7 @@ import "core:time"
 
 import "../history"
 import "../home"
+import "../human"
 import "../kinds"
 import "../reclaim"
 import "../scan"
@@ -607,4 +609,22 @@ candidates :: proc(
 	}
 	shrink(&groups)
 	return groups[:]
+}
+
+// partial_note names how many folders the scan could not open, and that the
+// totals leave out what they hold. Empty when no unread folders were recorded;
+// a zero count does not establish that the scan was complete.
+@(private)
+partial_note :: proc(unread: u64) -> string {
+	if unread == 0 {
+		return ""
+	}
+	noun := "folder" if unread == 1 else "folders"
+	held := "that folder holds" if unread == 1 else "those folders hold"
+	return fmt.tprintf(
+		"%s %s could not be read. Totals are partial and exclude what %s.",
+		human.count(unread),
+		noun,
+		held,
+	)
 }

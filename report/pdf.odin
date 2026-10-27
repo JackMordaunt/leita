@@ -584,6 +584,9 @@ pdf_header :: proc(p: ^Pen) {
 	if acct, ok := r.accounting.?; ok {
 		prose(p, accounting_line(acct), SMALL_SIZE, MUTED)
 	}
+	if note := partial_note(r.unread); note != "" {
+		prose(p, note, BODY_SIZE, INK)
+	}
 	p.y += 6
 
 	facts := make([dynamic]Fact, context.temp_allocator)

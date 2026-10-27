@@ -37,7 +37,13 @@ write_html :: proc(sb: ^strings.Builder, r: ^Report) {
 	fmt.sbprintf(sb, "in %.1f s</p>\n", time.duration_seconds(r.duration))
 	strings.write_string(sb, "</header>\n")
 
-	strings.write_string(sb, "<section class=\"facts\">\n<dl>\n")
+	strings.write_string(sb, "<section class=\"facts\">\n")
+	if note := partial_note(r.unread); note != "" {
+		strings.write_string(sb, "<p class=\"note\">")
+		html_text(sb, note)
+		strings.write_string(sb, "</p>\n")
+	}
+	strings.write_string(sb, "<dl>\n")
 	html_fact(sb, "On disk", human.bytes(r.bytes), fmt.tprintf("%d bytes", r.bytes))
 	html_fact(sb, "Files", human.count(r.files), "")
 	html_fact(sb, "Directories", human.count(r.directories), "")
