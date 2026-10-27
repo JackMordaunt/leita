@@ -459,3 +459,7 @@ just test
 ```
 
 `just` alone lists every recipe.
+
+## Agents
+
+The [agent and operator guide](docs/agent-cli.md) is the current scan and JSON contract. The [evaluation record](docs/evaluation.md) is the measured cost and correctness evidence. Local checks live in [eval/card594](eval/card594/README.md).
