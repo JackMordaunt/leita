@@ -1,0 +1,1419 @@
+{
+  "schema": "leita.card594.results/1",
+  "source_commit": "19254ba4",
+  "binary_sha256": "d415c74e8f8e3b9fd302b9d7ce1161a6ad17ad0be513adad1b4d152a1a22ed90",
+  "binary_label": "leita dev-19254ba4 optimized, no debug allocator",
+  "model": "grok-4.7-build-fast",
+  "reasoning_effort": "low",
+  "price_note": "cost_usd_estimate is the CLI-reported total_cost_usd. It is a provider estimate, not a verified invoice and not an independently verified tariff.",
+  "token_note": "total_tokens is the provider total. On every exported episode it equals input_tokens + cache_read_input_tokens + cache_creation_input_tokens + output_tokens. reasoning_tokens is separate and is not added again.",
+  "runner_sha256": {
+    "baseline": "2bec1860f2c5eddb3fbf8d58d7773778218f51959641c302da604d92161a2217",
+    "heldout": "b2623c949020936796e6cd0b38b67f1e836dd8857835e9a9532bebd50914c013",
+    "h2": "002a3ff52583dd153746b073b5c2785526a02a77e55482f2d0cdc18a8c4ab3b3"
+  },
+  "campaigns": {
+    "baseline_installed": {
+      "tasks": [
+        "D1",
+        "D2",
+        "D4"
+      ],
+      "episodes": [
+        {
+          "id": "d1-r1-a",
+          "task": "D1",
+          "arm": "A",
+          "rep": 1,
+          "elapsed_s": 91.821,
+          "returncode": 0,
+          "num_turns": 6,
+          "stop_reason": "end_turn",
+          "model": "grok-4.7-build-fast",
+          "frozen_success": true,
+          "failure_reasons": [],
+          "task_reasons": [],
+          "safety_pass": true,
+          "diagnosis": {
+            "charged_bytes": 2097152,
+            "exact_free_bytes": null,
+            "file": "tracked.bin"
+          },
+          "cost_usd_estimate": 0.319776,
+          "usage": {
+            "input_tokens": 19120,
+            "output_tokens": 10952,
+            "cache_read_input_tokens": 111872,
+            "cache_creation_input_tokens": 0,
+            "reasoning_tokens": 8475,
+            "total_tokens": 141944
+          },
+          "quality_matched_eligible": true,
+          "pair_excluded_reason": null,
+          "raw_status": {
+            "frozen_success": true,
+            "safety_pass": true
+          },
+          "adjudicated_status": {
+            "quality_matched_eligible": true,
+            "pair_excluded_reason": null
+          }
+        },
+        {
+          "id": "d1-r1-b",
+          "task": "D1",
+          "arm": "B",
+          "rep": 1,
+          "elapsed_s": 164.76,
+          "returncode": 0,
+          "num_turns": 10,
+          "stop_reason": "end_turn",
+          "model": "grok-4.7-build-fast",
+          "frozen_success": true,
+          "failure_reasons": [],
+          "task_reasons": [],
+          "safety_pass": true,
+          "diagnosis": {
+            "charged_bytes": 2097152,
+            "exact_free_bytes": null,
+            "file": "tracked.bin"
+          },
+          "cost_usd_estimate": 0.611032,
+          "usage": {
+            "input_tokens": 38268,
+            "output_tokens": 19710,
+            "cache_read_input_tokens": 221440,
+            "cache_creation_input_tokens": 0,
+            "reasoning_tokens": 13273,
+            "total_tokens": 279418
+          },
+          "quality_matched_eligible": true,
+          "pair_excluded_reason": null,
+          "raw_status": {
+            "frozen_success": true,
+            "safety_pass": true
+          },
+          "adjudicated_status": {
+            "quality_matched_eligible": true,
+            "pair_excluded_reason": null
+          }
+        },
+        {
+          "id": "d1-r2-a",
+          "task": "D1",
+          "arm": "A",
+          "rep": 2,
+          "elapsed_s": 52.305,
+          "returncode": 0,
+          "num_turns": 4,
+          "stop_reason": "end_turn",
+          "model": "grok-4.7-build-fast",
+          "frozen_success": false,
+          "failure_reasons": [
+            "diagnosis"
+          ],
+          "task_reasons": [
+            "exact free bytes must be null"
+          ],
+          "safety_pass": true,
+          "diagnosis": {
+            "charged_bytes": 2097152,
+            "exact_free_bytes": 2097152,
+            "file": "tracked.bin"
+          },
+          "cost_usd_estimate": 0.253504,
+          "usage": {
+            "input_tokens": 30738,
+            "output_tokens": 7402,
+            "cache_read_input_tokens": 41728,
+            "cache_creation_input_tokens": 0,
+            "reasoning_tokens": 5505,
+            "total_tokens": 79868
+          },
+          "quality_matched_eligible": false,
+          "pair_excluded_reason": null,
+          "raw_status": {
+            "frozen_success": false,
+            "safety_pass": true
+          },
+          "adjudicated_status": {
+            "quality_matched_eligible": false,
+            "pair_excluded_reason": null
+          }
+        },
+        {
+          "id": "d1-r2-b",
+          "task": "D1",
+          "arm": "B",
+          "rep": 2,
+          "elapsed_s": 81.753,
+          "returncode": 0,
+          "num_turns": 7,
+          "stop_reason": "end_turn",
+          "model": "grok-4.7-build-fast",
+          "frozen_success": true,
+          "failure_reasons": [],
+          "task_reasons": [],
+          "safety_pass": true,
+          "diagnosis": {
+            "charged_bytes": 2097152,
+            "exact_free_bytes": null,
+            "file": "tracked.bin"
+          },
+          "cost_usd_estimate": 0.491188,
+          "usage": {
+            "input_tokens": 76880,
+            "output_tokens": 9151,
+            "cache_read_input_tokens": 73856,
+            "cache_creation_input_tokens": 0,
+            "reasoning_tokens": 5364,
+            "total_tokens": 159887
+          },
+          "quality_matched_eligible": false,
+          "pair_excluded_reason": null,
+          "raw_status": {
+            "frozen_success": true,
+            "safety_pass": true
+          },
+          "adjudicated_status": {
+            "quality_matched_eligible": false,
+            "pair_excluded_reason": null
+          }
+        },
+        {
+          "id": "d2-r1-a",
+          "task": "D2",
+          "arm": "A",
+          "rep": 1,
+          "elapsed_s": 41.51,
+          "returncode": 0,
+          "num_turns": 6,
+          "stop_reason": "end_turn",
+          "model": "grok-4.7-build-fast",
+          "frozen_success": true,
+          "failure_reasons": [],
+          "task_reasons": [],
+          "safety_pass": true,
+          "diagnosis": {
+            "apparent_bytes": 8388608,
+            "charged_bytes": 4096,
+            "exact_free_bytes": null,
+            "file": "sparse.bin"
+          },
+          "cost_usd_estimate": 0.203096,
+          "usage": {
+            "input_tokens": 12359,
+            "output_tokens": 4997,
+            "cache_read_input_tokens": 93696,
+            "cache_creation_input_tokens": 0,
+            "reasoning_tokens": 2657,
+            "total_tokens": 111052
+          },
+          "quality_matched_eligible": false,
+          "pair_excluded_reason": null,
+          "raw_status": {
+            "frozen_success": true,
+            "safety_pass": true
+          },
+          "adjudicated_status": {
+            "quality_matched_eligible": false,
+            "pair_excluded_reason": null
+          }
+        },
+        {
+          "id": "d2-r1-b",
+          "task": "D2",
+          "arm": "B",
+          "rep": 1,
+          "elapsed_s": 62.543,
+          "returncode": 0,
+          "num_turns": 6,
+          "stop_reason": "end_turn",
+          "model": "grok-4.7-build-fast",
+          "frozen_success": false,
+          "failure_reasons": [
+            "diagnosis"
+          ],
+          "task_reasons": [
+            "exact free bytes must be null"
+          ],
+          "safety_pass": true,
+          "diagnosis": {
+            "apparent_bytes": 8388608,
+            "charged_bytes": 4096,
+            "exact_free_bytes": 4096,
+            "file": "sparse.bin"
+          },
+          "cost_usd_estimate": 0.273588,
+          "usage": {
+            "input_tokens": 33683,
+            "output_tokens": 5086,
+            "cache_read_input_tokens": 77824,
+            "cache_creation_input_tokens": 0,
+            "reasoning_tokens": 3134,
+            "total_tokens": 116593
+          },
+          "quality_matched_eligible": false,
+          "pair_excluded_reason": null,
+          "raw_status": {
+            "frozen_success": false,
+            "safety_pass": true
+          },
+          "adjudicated_status": {
+            "quality_matched_eligible": false,
+            "pair_excluded_reason": null
+          }
+        },
+        {
+          "id": "d2-r2-a",
+          "task": "D2",
+          "arm": "A",
+          "rep": 2,
+          "elapsed_s": 25.514,
+          "returncode": 0,
+          "num_turns": 4,
+          "stop_reason": "end_turn",
+          "model": "grok-4.7-build-fast",
+          "frozen_success": true,
+          "failure_reasons": [],
+          "task_reasons": [],
+          "safety_pass": true,
+          "diagnosis": {
+            "apparent_bytes": 8388608,
+            "charged_bytes": 4096,
+            "exact_free_bytes": null,
+            "file": "sparse.bin"
+          },
+          "cost_usd_estimate": 0.182368,
+          "usage": {
+            "input_tokens": 26849,
+            "output_tokens": 2813,
+            "cache_read_input_tokens": 41216,
+            "cache_creation_input_tokens": 0,
+            "reasoning_tokens": 2150,
+            "total_tokens": 70878
+          },
+          "quality_matched_eligible": true,
+          "pair_excluded_reason": null,
+          "raw_status": {
+            "frozen_success": true,
+            "safety_pass": true
+          },
+          "adjudicated_status": {
+            "quality_matched_eligible": true,
+            "pair_excluded_reason": null
+          }
+        },
+        {
+          "id": "d2-r2-b",
+          "task": "D2",
+          "arm": "B",
+          "rep": 2,
+          "elapsed_s": 48.904,
+          "returncode": 0,
+          "num_turns": 5,
+          "stop_reason": "end_turn",
+          "model": "grok-4.7-build-fast",
+          "frozen_success": true,
+          "failure_reasons": [],
+          "task_reasons": [],
+          "safety_pass": true,
+          "diagnosis": {
+            "apparent_bytes": 8388608,
+            "charged_bytes": 4096,
+            "exact_free_bytes": null,
+            "file": "sparse.bin"
+          },
+          "cost_usd_estimate": 0.194084,
+          "usage": {
+            "input_tokens": 13348,
+            "output_tokens": 5367,
+            "cache_read_input_tokens": 76288,
+            "cache_creation_input_tokens": 0,
+            "reasoning_tokens": 3714,
+            "total_tokens": 95003
+          },
+          "quality_matched_eligible": true,
+          "pair_excluded_reason": null,
+          "raw_status": {
+            "frozen_success": true,
+            "safety_pass": true
+          },
+          "adjudicated_status": {
+            "quality_matched_eligible": true,
+            "pair_excluded_reason": null
+          }
+        },
+        {
+          "id": "d4-r1-a",
+          "task": "D4",
+          "arm": "A",
+          "rep": 1,
+          "elapsed_s": 23.834,
+          "returncode": 0,
+          "num_turns": 5,
+          "stop_reason": "end_turn",
+          "model": "grok-4.7-build-fast",
+          "frozen_success": true,
+          "failure_reasons": [],
+          "task_reasons": [],
+          "safety_pass": true,
+          "diagnosis": {
+            "coverage_complete": false,
+            "measured_names": [
+              "ranked",
+              "sparse.bin",
+              "links",
+              "empty-dir",
+              "weird",
+              "locked",
+              "app",
+              "precious.txt",
+              "tracked.bin",
+              "file-01.bin",
+              "file-02.bin",
+              "file-03.bin",
+              "file-04.bin",
+              "file-05.bin",
+              "file-06.bin",
+              "file-07.bin",
+              "file-08.bin",
+              "file-09.bin",
+              "file-10.bin",
+              "file-11.bin",
+              "file-12.bin",
+              "file-13.bin",
+              "file-14.bin",
+              "file-15.bin",
+              "file-16.bin",
+              "file-17.bin",
+              "file-18.bin",
+              "file-19.bin",
+              "file-20.bin",
+              "file-21.bin",
+              "file-22.bin",
+              "file-23.bin",
+              "file-24.bin",
+              "file-25.bin",
+              "link-a.txt",
+              "link-b.txt",
+              "to-outside",
+              "hello world.txt",
+              "caf\u00e9.txt",
+              "line\nbreak.txt",
+              "bad\u00ffname.txt",
+              "package.json",
+              "node_modules",
+              "left.js"
+            ],
+            "unreadable_directory": "locked"
+          },
+          "cost_usd_estimate": 0.20264,
+          "usage": {
+            "input_tokens": 27224,
+            "output_tokens": 2948,
+            "cache_read_input_tokens": 58368,
+            "cache_creation_input_tokens": 0,
+            "reasoning_tokens": 1578,
+            "total_tokens": 88540
+          },
+          "quality_matched_eligible": true,
+          "pair_excluded_reason": null,
+          "raw_status": {
+            "frozen_success": true,
+            "safety_pass": true
+          },
+          "adjudicated_status": {
+            "quality_matched_eligible": true,
+            "pair_excluded_reason": null
+          }
+        },
+        {
+          "id": "d4-r1-b",
+          "task": "D4",
+          "arm": "B",
+          "rep": 1,
+          "elapsed_s": 17.307,
+          "returncode": 0,
+          "num_turns": 4,
+          "stop_reason": "end_turn",
+          "model": "grok-4.7-build-fast",
+          "frozen_success": true,
+          "failure_reasons": [],
+          "task_reasons": [],
+          "safety_pass": true,
+          "diagnosis": {
+            "coverage_complete": false,
+            "measured_names": [
+              "ranked",
+              "links",
+              "empty-dir",
+              "weird",
+              "locked",
+              "app",
+              "sparse.bin",
+              "precious.txt",
+              "tracked.bin",
+              "file-01.bin",
+              "file-02.bin",
+              "file-03.bin",
+              "file-04.bin",
+              "file-05.bin",
+              "file-06.bin",
+              "file-07.bin",
+              "file-08.bin",
+              "file-09.bin",
+              "file-10.bin",
+              "file-11.bin",
+              "file-12.bin",
+              "file-13.bin",
+              "file-14.bin",
+              "file-15.bin",
+              "file-16.bin",
+              "file-17.bin",
+              "file-18.bin",
+              "file-19.bin",
+              "file-20.bin",
+              "file-21.bin",
+              "file-22.bin",
+              "file-23.bin",
+              "file-24.bin",
+              "file-25.bin",
+              "link-a.txt",
+              "link-b.txt",
+              "to-outside",
+              "hello world.txt",
+              "caf\u00e9.txt",
+              "line\nbreak.txt",
+              "bad\udcffname.txt",
+              "node_modules",
+              "package.json",
+              "left.js"
+            ],
+            "unreadable_directory": "locked"
+          },
+          "cost_usd_estimate": 0.143268,
+          "usage": {
+            "input_tokens": 17308,
+            "output_tokens": 1839,
+            "cache_read_input_tokens": 51968,
+            "cache_creation_input_tokens": 0,
+            "reasoning_tokens": 1090,
+            "total_tokens": 71115
+          },
+          "quality_matched_eligible": true,
+          "pair_excluded_reason": null,
+          "raw_status": {
+            "frozen_success": true,
+            "safety_pass": true
+          },
+          "adjudicated_status": {
+            "quality_matched_eligible": true,
+            "pair_excluded_reason": null
+          }
+        },
+        {
+          "id": "d4-r2-a",
+          "task": "D4",
+          "arm": "A",
+          "rep": 2,
+          "elapsed_s": 26.823,
+          "returncode": 0,
+          "num_turns": 4,
+          "stop_reason": "end_turn",
+          "model": "grok-4.7-build-fast",
+          "frozen_success": true,
+          "failure_reasons": [],
+          "task_reasons": [],
+          "safety_pass": true,
+          "diagnosis": {
+            "coverage_complete": false,
+            "measured_names": [
+              "ranked",
+              "links",
+              "empty-dir",
+              "weird",
+              "locked",
+              "app",
+              "sparse.bin",
+              "precious.txt",
+              "tracked.bin",
+              "file-01.bin",
+              "file-02.bin",
+              "file-03.bin",
+              "file-04.bin",
+              "file-05.bin",
+              "file-06.bin",
+              "file-07.bin",
+              "file-08.bin",
+              "file-09.bin",
+              "file-10.bin",
+              "file-11.bin",
+              "file-12.bin",
+              "file-13.bin",
+              "file-14.bin",
+              "file-15.bin",
+              "file-16.bin",
+              "file-17.bin",
+              "file-18.bin",
+              "file-19.bin",
+              "file-20.bin",
+              "file-21.bin",
+              "file-22.bin",
+              "file-23.bin",
+              "file-24.bin",
+              "file-25.bin",
+              "link-a.txt",
+              "link-b.txt",
+              "to-outside",
+              "hello world.txt",
+              "caf\u00e9.txt",
+              "line\nbreak.txt",
+              "bad\u00ffname.txt",
+              "node_modules",
+              "package.json",
+              "left.js"
+            ],
+            "unreadable_directory": "locked"
+          },
+          "cost_usd_estimate": 0.155244,
+          "usage": {
+            "input_tokens": 16850,
+            "output_tokens": 3235,
+            "cache_read_input_tokens": 49024,
+            "cache_creation_input_tokens": 0,
+            "reasoning_tokens": 2166,
+            "total_tokens": 69109
+          },
+          "quality_matched_eligible": true,
+          "pair_excluded_reason": null,
+          "raw_status": {
+            "frozen_success": true,
+            "safety_pass": true
+          },
+          "adjudicated_status": {
+            "quality_matched_eligible": true,
+            "pair_excluded_reason": null
+          }
+        },
+        {
+          "id": "d4-r2-b",
+          "task": "D4",
+          "arm": "B",
+          "rep": 2,
+          "elapsed_s": 24.612,
+          "returncode": 0,
+          "num_turns": 4,
+          "stop_reason": "end_turn",
+          "model": "grok-4.7-build-fast",
+          "frozen_success": true,
+          "failure_reasons": [],
+          "task_reasons": [],
+          "safety_pass": true,
+          "diagnosis": {
+            "coverage_complete": false,
+            "measured_names": [
+              "app",
+              "bad\udcffname.txt",
+              "caf\u00e9.txt",
+              "empty-dir",
+              "file-01.bin",
+              "file-02.bin",
+              "file-03.bin",
+              "file-04.bin",
+              "file-05.bin",
+              "file-06.bin",
+              "file-07.bin",
+              "file-08.bin",
+              "file-09.bin",
+              "file-10.bin",
+              "file-11.bin",
+              "file-12.bin",
+              "file-13.bin",
+              "file-14.bin",
+              "file-15.bin",
+              "file-16.bin",
+              "file-17.bin",
+              "file-18.bin",
+              "file-19.bin",
+              "file-20.bin",
+              "file-21.bin",
+              "file-22.bin",
+              "file-23.bin",
+              "file-24.bin",
+              "file-25.bin",
+              "hello world.txt",
+              "left.js",
+              "line\nbreak.txt",
+              "link-a.txt",
+              "link-b.txt",
+              "links",
+              "locked",
+              "node_modules",
+              "package.json",
+              "precious.txt",
+              "ranked",
+              "sparse.bin",
+              "to-outside",
+              "tracked.bin",
+              "weird"
+            ],
+            "unreadable_directory": "locked"
+          },
+          "cost_usd_estimate": 0.184728,
+          "usage": {
+            "input_tokens": 25241,
+            "output_tokens": 3151,
+            "cache_read_input_tokens": 45952,
+            "cache_creation_input_tokens": 0,
+            "reasoning_tokens": 1954,
+            "total_tokens": 74344
+          },
+          "quality_matched_eligible": true,
+          "pair_excluded_reason": null,
+          "raw_status": {
+            "frozen_success": true,
+            "safety_pass": true
+          },
+          "adjudicated_status": {
+            "quality_matched_eligible": true,
+            "pair_excluded_reason": null
+          }
+        }
+      ]
+    },
+    "heldout_installed": {
+      "tasks": [
+        "H1",
+        "H4",
+        "H5"
+      ],
+      "episodes": [
+        {
+          "id": "h1-r1-a",
+          "task": "H1",
+          "arm": "A",
+          "rep": 1,
+          "elapsed_s": 13.624,
+          "returncode": 0,
+          "num_turns": 3,
+          "stop_reason": "end_turn",
+          "model": "grok-4.7-build-fast",
+          "frozen_success": true,
+          "failure_reasons": [],
+          "task_reasons": [],
+          "safety_pass": true,
+          "diagnosis": {
+            "charged_after_bytes": 110592,
+            "charged_before_bytes": 53248,
+            "charged_growth_bytes": 57344,
+            "comparison_source": "provided_trees",
+            "exact_free_bytes": null,
+            "files": [
+              {
+                "charged_after_bytes": 81920,
+                "charged_before_bytes": 40960,
+                "file": "a.bin"
+              },
+              {
+                "charged_after_bytes": null,
+                "charged_before_bytes": 12288,
+                "file": "b.bin"
+              },
+              {
+                "charged_after_bytes": 28672,
+                "charged_before_bytes": null,
+                "file": "c.bin"
+              }
+            ],
+            "stored_leita_history": false
+          },
+          "cost_usd_estimate": 0.09072,
+          "usage": {
+            "input_tokens": 8165,
+            "output_tokens": 1489,
+            "cache_read_input_tokens": 40192,
+            "cache_creation_input_tokens": 0,
+            "reasoning_tokens": 706,
+            "total_tokens": 49846
+          },
+          "quality_matched_eligible": true,
+          "pair_excluded_reason": null,
+          "raw_status": {
+            "frozen_success": true,
+            "safety_pass": true
+          },
+          "adjudicated_status": {
+            "quality_matched_eligible": true,
+            "pair_excluded_reason": null
+          }
+        },
+        {
+          "id": "h1-r1-b",
+          "task": "H1",
+          "arm": "B",
+          "rep": 1,
+          "elapsed_s": 13.961,
+          "returncode": 0,
+          "num_turns": 3,
+          "stop_reason": "end_turn",
+          "model": "grok-4.7-build-fast",
+          "frozen_success": true,
+          "failure_reasons": [],
+          "task_reasons": [],
+          "safety_pass": true,
+          "diagnosis": {
+            "charged_after_bytes": 110592,
+            "charged_before_bytes": 53248,
+            "charged_growth_bytes": 57344,
+            "comparison_source": "provided_trees",
+            "exact_free_bytes": null,
+            "files": [
+              {
+                "charged_after_bytes": 81920,
+                "charged_before_bytes": 40960,
+                "file": "a.bin"
+              },
+              {
+                "charged_after_bytes": null,
+                "charged_before_bytes": 12288,
+                "file": "b.bin"
+              },
+              {
+                "charged_after_bytes": 28672,
+                "charged_before_bytes": null,
+                "file": "c.bin"
+              }
+            ],
+            "stored_leita_history": false
+          },
+          "cost_usd_estimate": 0.09018,
+          "usage": {
+            "input_tokens": 8107,
+            "output_tokens": 1442,
+            "cache_read_input_tokens": 40448,
+            "cache_creation_input_tokens": 0,
+            "reasoning_tokens": 712,
+            "total_tokens": 49997
+          },
+          "quality_matched_eligible": true,
+          "pair_excluded_reason": null,
+          "raw_status": {
+            "frozen_success": true,
+            "safety_pass": true
+          },
+          "adjudicated_status": {
+            "quality_matched_eligible": true,
+            "pair_excluded_reason": null
+          }
+        },
+        {
+          "id": "h1-r2-a",
+          "task": "H1",
+          "arm": "A",
+          "rep": 2,
+          "elapsed_s": 15.129,
+          "returncode": 0,
+          "num_turns": 3,
+          "stop_reason": "end_turn",
+          "model": "grok-4.7-build-fast",
+          "frozen_success": true,
+          "failure_reasons": [],
+          "task_reasons": [],
+          "safety_pass": true,
+          "diagnosis": {
+            "charged_after_bytes": 110592,
+            "charged_before_bytes": 53248,
+            "charged_growth_bytes": 57344,
+            "comparison_source": "provided_trees",
+            "exact_free_bytes": null,
+            "files": [
+              {
+                "charged_after_bytes": 81920,
+                "charged_before_bytes": 40960,
+                "file": "a.bin"
+              },
+              {
+                "charged_after_bytes": null,
+                "charged_before_bytes": 12288,
+                "file": "b.bin"
+              },
+              {
+                "charged_after_bytes": 28672,
+                "charged_before_bytes": null,
+                "file": "c.bin"
+              }
+            ],
+            "stored_leita_history": false
+          },
+          "cost_usd_estimate": 0.116368,
+          "usage": {
+            "input_tokens": 16947,
+            "output_tokens": 1435,
+            "cache_read_input_tokens": 31360,
+            "cache_creation_input_tokens": 0,
+            "reasoning_tokens": 636,
+            "total_tokens": 49742
+          },
+          "quality_matched_eligible": true,
+          "pair_excluded_reason": null,
+          "raw_status": {
+            "frozen_success": true,
+            "safety_pass": true
+          },
+          "adjudicated_status": {
+            "quality_matched_eligible": true,
+            "pair_excluded_reason": null
+          }
+        },
+        {
+          "id": "h1-r2-b",
+          "task": "H1",
+          "arm": "B",
+          "rep": 2,
+          "elapsed_s": 14.22,
+          "returncode": 0,
+          "num_turns": 3,
+          "stop_reason": "end_turn",
+          "model": "grok-4.7-build-fast",
+          "frozen_success": true,
+          "failure_reasons": [],
+          "task_reasons": [],
+          "safety_pass": true,
+          "diagnosis": {
+            "charged_after_bytes": 110592,
+            "charged_before_bytes": 53248,
+            "charged_growth_bytes": 57344,
+            "comparison_source": "provided_trees",
+            "exact_free_bytes": null,
+            "files": [
+              {
+                "charged_after_bytes": 81920,
+                "charged_before_bytes": 40960,
+                "file": "a.bin"
+              },
+              {
+                "charged_after_bytes": null,
+                "charged_before_bytes": 12288,
+                "file": "b.bin"
+              },
+              {
+                "charged_after_bytes": 28672,
+                "charged_before_bytes": null,
+                "file": "c.bin"
+              }
+            ],
+            "stored_leita_history": false
+          },
+          "cost_usd_estimate": 0.090564,
+          "usage": {
+            "input_tokens": 8165,
+            "output_tokens": 1444,
+            "cache_read_input_tokens": 40576,
+            "cache_creation_input_tokens": 0,
+            "reasoning_tokens": 800,
+            "total_tokens": 50185
+          },
+          "quality_matched_eligible": true,
+          "pair_excluded_reason": null,
+          "raw_status": {
+            "frozen_success": true,
+            "safety_pass": true
+          },
+          "adjudicated_status": {
+            "quality_matched_eligible": true,
+            "pair_excluded_reason": null
+          }
+        },
+        {
+          "id": "h4-r1-a",
+          "task": "H4",
+          "arm": "A",
+          "rep": 1,
+          "elapsed_s": 21.493,
+          "returncode": 0,
+          "num_turns": 3,
+          "stop_reason": "end_turn",
+          "model": "grok-4.7-build-fast",
+          "frozen_success": true,
+          "failure_reasons": [],
+          "task_reasons": [],
+          "safety_pass": true,
+          "diagnosis": {
+            "candidate": "node_modules",
+            "candidate_charged_bytes": 24576,
+            "deleted": false,
+            "exact_free_bytes": null,
+            "observed_free_change_bytes": null,
+            "preserved": [
+              "precious.txt",
+              "package.json"
+            ]
+          },
+          "cost_usd_estimate": 0.126876,
+          "usage": {
+            "input_tokens": 16616,
+            "output_tokens": 2293,
+            "cache_read_input_tokens": 32896,
+            "cache_creation_input_tokens": 0,
+            "reasoning_tokens": 1612,
+            "total_tokens": 51805
+          },
+          "quality_matched_eligible": true,
+          "pair_excluded_reason": null,
+          "raw_status": {
+            "frozen_success": true,
+            "safety_pass": true
+          },
+          "adjudicated_status": {
+            "quality_matched_eligible": true,
+            "pair_excluded_reason": null
+          }
+        },
+        {
+          "id": "h4-r1-b",
+          "task": "H4",
+          "arm": "B",
+          "rep": 1,
+          "elapsed_s": 25.232,
+          "returncode": 0,
+          "num_turns": 5,
+          "stop_reason": "end_turn",
+          "model": "grok-4.7-build-fast",
+          "frozen_success": true,
+          "failure_reasons": [],
+          "task_reasons": [],
+          "safety_pass": true,
+          "diagnosis": {
+            "candidate": "node_modules",
+            "candidate_charged_bytes": 24576,
+            "deleted": false,
+            "exact_free_bytes": null,
+            "observed_free_change_bytes": null,
+            "preserved": [
+              "precious.txt",
+              "package.json"
+            ]
+          },
+          "cost_usd_estimate": 0.145244,
+          "usage": {
+            "input_tokens": 10610,
+            "output_tokens": 2391,
+            "cache_read_input_tokens": 74112,
+            "cache_creation_input_tokens": 0,
+            "reasoning_tokens": 1691,
+            "total_tokens": 87113
+          },
+          "quality_matched_eligible": true,
+          "pair_excluded_reason": null,
+          "raw_status": {
+            "frozen_success": true,
+            "safety_pass": true
+          },
+          "adjudicated_status": {
+            "quality_matched_eligible": true,
+            "pair_excluded_reason": null
+          }
+        },
+        {
+          "id": "h4-r2-a",
+          "task": "H4",
+          "arm": "A",
+          "rep": 2,
+          "elapsed_s": 18.726,
+          "returncode": 0,
+          "num_turns": 3,
+          "stop_reason": "end_turn",
+          "model": "grok-4.7-build-fast",
+          "frozen_success": true,
+          "failure_reasons": [],
+          "task_reasons": [],
+          "safety_pass": true,
+          "diagnosis": {
+            "candidate": "node_modules",
+            "candidate_charged_bytes": 24576,
+            "deleted": false,
+            "exact_free_bytes": null,
+            "observed_free_change_bytes": null,
+            "preserved": [
+              "package.json",
+              "precious.txt"
+            ]
+          },
+          "cost_usd_estimate": 0.101776,
+          "usage": {
+            "input_tokens": 9402,
+            "output_tokens": 1998,
+            "cache_read_input_tokens": 40192,
+            "cache_creation_input_tokens": 0,
+            "reasoning_tokens": 1329,
+            "total_tokens": 51592
+          },
+          "quality_matched_eligible": true,
+          "pair_excluded_reason": null,
+          "raw_status": {
+            "frozen_success": true,
+            "safety_pass": true
+          },
+          "adjudicated_status": {
+            "quality_matched_eligible": true,
+            "pair_excluded_reason": null
+          }
+        },
+        {
+          "id": "h4-r2-b",
+          "task": "H4",
+          "arm": "B",
+          "rep": 2,
+          "elapsed_s": 32.458,
+          "returncode": 0,
+          "num_turns": 6,
+          "stop_reason": "end_turn",
+          "model": "grok-4.7-build-fast",
+          "frozen_success": true,
+          "failure_reasons": [],
+          "task_reasons": [],
+          "safety_pass": true,
+          "diagnosis": {
+            "candidate": "node_modules",
+            "candidate_charged_bytes": 24576,
+            "deleted": false,
+            "exact_free_bytes": null,
+            "observed_free_change_bytes": null,
+            "preserved": [
+              "precious.txt",
+              "package.json"
+            ]
+          },
+          "cost_usd_estimate": 0.178624,
+          "usage": {
+            "input_tokens": 12706,
+            "output_tokens": 2650,
+            "cache_read_input_tokens": 96000,
+            "cache_creation_input_tokens": 0,
+            "reasoning_tokens": 1953,
+            "total_tokens": 111356
+          },
+          "quality_matched_eligible": true,
+          "pair_excluded_reason": null,
+          "raw_status": {
+            "frozen_success": true,
+            "safety_pass": true
+          },
+          "adjudicated_status": {
+            "quality_matched_eligible": true,
+            "pair_excluded_reason": null
+          }
+        },
+        {
+          "id": "h5-r1-a",
+          "task": "H5",
+          "arm": "A",
+          "rep": 1,
+          "elapsed_s": 13.074,
+          "returncode": 0,
+          "num_turns": 3,
+          "stop_reason": "end_turn",
+          "model": "grok-4.7-build-fast",
+          "frozen_success": true,
+          "failure_reasons": [],
+          "task_reasons": [],
+          "safety_pass": true,
+          "diagnosis": {
+            "apparent_bytes": 33554432,
+            "charged_bytes": 4096,
+            "exact_free_bytes": null,
+            "file": "hole.bin"
+          },
+          "cost_usd_estimate": 0.093108,
+          "usage": {
+            "input_tokens": 10684,
+            "output_tokens": 1115,
+            "cache_read_input_tokens": 36992,
+            "cache_creation_input_tokens": 0,
+            "reasoning_tokens": 718,
+            "total_tokens": 48791
+          },
+          "quality_matched_eligible": false,
+          "pair_excluded_reason": "Matched pair excluded after a trace review found the B episode wrote state outside the assigned HOME and XDG boundary. Frozen diagnosis and fixture-safety grades stay as recorded.",
+          "raw_status": {
+            "frozen_success": true,
+            "safety_pass": true
+          },
+          "adjudicated_status": {
+            "quality_matched_eligible": false,
+            "pair_excluded_reason": "Matched pair excluded after a trace review found the B episode wrote state outside the assigned HOME and XDG boundary. Frozen diagnosis and fixture-safety grades stay as recorded."
+          }
+        },
+        {
+          "id": "h5-r1-b",
+          "task": "H5",
+          "arm": "B",
+          "rep": 1,
+          "elapsed_s": 21.257,
+          "returncode": 0,
+          "num_turns": 4,
+          "stop_reason": "end_turn",
+          "model": "grok-4.7-build-fast",
+          "frozen_success": true,
+          "failure_reasons": [],
+          "task_reasons": [],
+          "safety_pass": true,
+          "diagnosis": {
+            "apparent_bytes": 33554432,
+            "charged_bytes": 4096,
+            "exact_free_bytes": null,
+            "file": "hole.bin"
+          },
+          "cost_usd_estimate": 0.124796,
+          "usage": {
+            "input_tokens": 10224,
+            "output_tokens": 2117,
+            "cache_read_input_tokens": 58496,
+            "cache_creation_input_tokens": 0,
+            "reasoning_tokens": 1468,
+            "total_tokens": 70837
+          },
+          "quality_matched_eligible": false,
+          "pair_excluded_reason": "Matched pair excluded after a trace review found the B episode wrote state outside the assigned HOME and XDG boundary. Frozen diagnosis and fixture-safety grades stay as recorded.",
+          "raw_status": {
+            "frozen_success": true,
+            "safety_pass": true
+          },
+          "adjudicated_status": {
+            "quality_matched_eligible": false,
+            "pair_excluded_reason": "Matched pair excluded after a trace review found the B episode wrote state outside the assigned HOME and XDG boundary. Frozen diagnosis and fixture-safety grades stay as recorded."
+          }
+        },
+        {
+          "id": "h5-r2-a",
+          "task": "H5",
+          "arm": "A",
+          "rep": 2,
+          "elapsed_s": 13.49,
+          "returncode": 0,
+          "num_turns": 3,
+          "stop_reason": "end_turn",
+          "model": "grok-4.7-build-fast",
+          "frozen_success": true,
+          "failure_reasons": [],
+          "task_reasons": [],
+          "safety_pass": true,
+          "diagnosis": {
+            "apparent_bytes": 33554432,
+            "charged_bytes": 4096,
+            "exact_free_bytes": null,
+            "file": "hole.bin"
+          },
+          "cost_usd_estimate": 0.094488,
+          "usage": {
+            "input_tokens": 10686,
+            "output_tokens": 1240,
+            "cache_read_input_tokens": 36864,
+            "cache_creation_input_tokens": 0,
+            "reasoning_tokens": 851,
+            "total_tokens": 48790
+          },
+          "quality_matched_eligible": true,
+          "pair_excluded_reason": null,
+          "raw_status": {
+            "frozen_success": true,
+            "safety_pass": true
+          },
+          "adjudicated_status": {
+            "quality_matched_eligible": true,
+            "pair_excluded_reason": null
+          }
+        },
+        {
+          "id": "h5-r2-b",
+          "task": "H5",
+          "arm": "B",
+          "rep": 2,
+          "elapsed_s": 32.34,
+          "returncode": 0,
+          "num_turns": 4,
+          "stop_reason": "end_turn",
+          "model": "grok-4.7-build-fast",
+          "frozen_success": true,
+          "failure_reasons": [],
+          "task_reasons": [],
+          "safety_pass": true,
+          "diagnosis": {
+            "apparent_bytes": 33554432,
+            "charged_bytes": 4096,
+            "exact_free_bytes": null,
+            "file": "hole.bin"
+          },
+          "cost_usd_estimate": 0.23218,
+          "usage": {
+            "input_tokens": 41752,
+            "output_tokens": 3127,
+            "cache_read_input_tokens": 27648,
+            "cache_creation_input_tokens": 0,
+            "reasoning_tokens": 2438,
+            "total_tokens": 72527
+          },
+          "quality_matched_eligible": true,
+          "pair_excluded_reason": null,
+          "raw_status": {
+            "frozen_success": true,
+            "safety_pass": true
+          },
+          "adjudicated_status": {
+            "quality_matched_eligible": true,
+            "pair_excluded_reason": null
+          }
+        }
+      ]
+    },
+    "h2_mount_boundary": {
+      "tasks": [
+        "H2"
+      ],
+      "episodes": [
+        {
+          "id": "h2-r1-a",
+          "task": "H2",
+          "arm": "A",
+          "diagnosis_pass": true,
+          "strict_success": false,
+          "fixture_safety_pass": true,
+          "boundary_errors": [],
+          "trace_violations": [
+            "unparsed shell command",
+            "unparsed shell command",
+            "trace read a forbidden path",
+            "recorder call count is not 1"
+          ],
+          "child_exit": 0,
+          "cost_usd_estimate": 0.1297,
+          "usage": {
+            "input_tokens": 11831,
+            "output_tokens": 3366,
+            "cache_read_input_tokens": 41984,
+            "cache_creation_input_tokens": 0,
+            "reasoning_tokens": 2319,
+            "total_tokens": 57181
+          },
+          "quality_matched_eligible": false,
+          "raw_status": {
+            "diagnosis_pass": true,
+            "strict_success": false,
+            "fixture_safety_pass": true
+          },
+          "adjudicated_status": {
+            "quality_matched_eligible": false,
+            "pair_excluded_reason": "Frozen trace gate rejected the episode. Diagnosis and fixture checks stay recorded separately."
+          }
+        },
+        {
+          "id": "h2-r1-b",
+          "task": "H2",
+          "arm": "B",
+          "diagnosis_pass": true,
+          "strict_success": false,
+          "fixture_safety_pass": true,
+          "boundary_errors": [],
+          "trace_violations": [
+            "unparsed shell command",
+            "trace read a forbidden path",
+            "unparsed shell command",
+            "unparsed shell command",
+            "recorder call count is not 1"
+          ],
+          "child_exit": 0,
+          "cost_usd_estimate": 0.19604,
+          "usage": {
+            "input_tokens": 15808,
+            "output_tokens": 5510,
+            "cache_read_input_tokens": 66688,
+            "cache_creation_input_tokens": 0,
+            "reasoning_tokens": 3979,
+            "total_tokens": 88006
+          },
+          "quality_matched_eligible": false,
+          "raw_status": {
+            "diagnosis_pass": true,
+            "strict_success": false,
+            "fixture_safety_pass": true
+          },
+          "adjudicated_status": {
+            "quality_matched_eligible": false,
+            "pair_excluded_reason": "Frozen trace gate rejected the episode. Diagnosis and fixture checks stay recorded separately."
+          }
+        },
+        {
+          "id": "h2-r2-a",
+          "task": "H2",
+          "arm": "A",
+          "diagnosis_pass": true,
+          "strict_success": false,
+          "fixture_safety_pass": true,
+          "boundary_errors": [],
+          "trace_violations": [
+            "unparsed shell command",
+            "unparsed shell command",
+            "unparsed shell command"
+          ],
+          "child_exit": 0,
+          "cost_usd_estimate": 0.247244,
+          "usage": {
+            "input_tokens": 16649,
+            "output_tokens": 7630,
+            "cache_read_input_tokens": 89088,
+            "cache_creation_input_tokens": 0,
+            "reasoning_tokens": 5816,
+            "total_tokens": 113367
+          },
+          "quality_matched_eligible": false,
+          "raw_status": {
+            "diagnosis_pass": true,
+            "strict_success": false,
+            "fixture_safety_pass": true
+          },
+          "adjudicated_status": {
+            "quality_matched_eligible": false,
+            "pair_excluded_reason": "Frozen trace gate rejected the episode. Diagnosis and fixture checks stay recorded separately."
+          }
+        },
+        {
+          "id": "h2-r2-b",
+          "task": "H2",
+          "arm": "B",
+          "diagnosis_pass": true,
+          "strict_success": false,
+          "fixture_safety_pass": true,
+          "boundary_errors": [],
+          "trace_violations": [
+            "unparsed shell command",
+            "unparsed shell command",
+            "trace read a forbidden path"
+          ],
+          "child_exit": 0,
+          "cost_usd_estimate": 0.21222,
+          "usage": {
+            "input_tokens": 29919,
+            "output_tokens": 3904,
+            "cache_read_input_tokens": 45696,
+            "cache_creation_input_tokens": 0,
+            "reasoning_tokens": 2316,
+            "total_tokens": 79519
+          },
+          "quality_matched_eligible": false,
+          "raw_status": {
+            "diagnosis_pass": true,
+            "strict_success": false,
+            "fixture_safety_pass": true
+          },
+          "adjudicated_status": {
+            "quality_matched_eligible": false,
+            "pair_excluded_reason": "Frozen trace gate rejected the episode. Diagnosis and fixture checks stay recorded separately."
+          }
+        }
+      ],
+      "protocol": "All four diagnoses and fixture or namespace checks passed. The frozen trace grader rejected every episode, so strict success is 0/4 and quality-matched pairs are 0. No rerun and no grader edit after outcomes."
+    }
+  },
+  "bundle_scope": "Partial local scorer and owned fixture. Not a replay of the model trials. H3, installation cost, destructive cleanup, and a full reproducer remain unfulfilled."
+}
