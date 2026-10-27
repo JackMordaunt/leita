@@ -201,13 +201,39 @@ writes it for a program.
   sends nothing. Last, each webhook you add receives the alerts you chose it
   for, and a test when you ask, at the address you gave and nowhere else. The
   source is published, so you can check.
-- **No account.** On Linux the release needs glibc 2.39 or newer and
-  libstdc++. The window carries SDL3. libcurl is opened only for that POST,
-  for webhooks and for update checks and downloads, and leita runs without it. Windows's zip carries `SDL3.dll` and
-  `accesskit.dll` beside the window.
+- **No account.** The Linux window carries SDL3. libcurl is opened only
+  for that POST, for webhooks and for update checks and downloads, and leita
+  runs without it. Windows's zip carries `SDL3.dll` and `accesskit.dll`
+  beside the window. Platform support, below, is where glibc and OS versions
+  are stated, and those rows are not a support claim.
 - **Your data stays with you.** Scans, settings and the deletion record stay
   on your machine. A webhook carries the folder paths inside a place only if
   you allow it.
+
+## Platform support
+
+**Supported** means the release gate has accepted that system for the
+behaviour named. No row is supported. **Tested** means a candidate run of a
+named commit did the behaviour in that row. **Best-effort** means the
+environment is unverified and carries no compatibility guarantee. No release
+is published, and a continuous-integration candidate is not a published
+supported release. A newer system does not stand in for an older one. A
+glibc symbol is not a runtime floor. Naming a system does not mean its vendor
+still maintains it, and it is not an endorsement to keep using it.
+
+| Piece | Highest glibc symbol | Configured ABI | Oldest executed | Tier |
+| --- | --- | --- | --- | --- |
+| Linux command line, x86_64 | `GLIBC_2.14` on dry run `d8187045`. Not a runtime floor. | link setting 2.17 | CentOS 7.9 VM, glibc 2.17, kernel 3.10.0-1160.80.1.el7.x86_64, commit `08a0ab71`: scan and reports. One walk test failed. | tested candidate |
+| Linux command line, arm64 | `GLIBC_2.17` on the same dry run. Not a runtime floor. | link setting 2.17 | glibc 2.26 userspace, host kernel 7.2.5, dirty `13201ab9`: hard links, a mount boundary, and cancellation. Not a native arm64 machine, and not an old kernel. | tested candidate |
+| Linux window, x86_64 and arm64 | `GLIBC_2.34` on the same dry run. Not a runtime floor. | build setting 2.35, ceiling 2.34 | Dirty `13201ab9` printed terminal fixture output on Ubuntu 22.04 (glibc 2.35) and Debian 12 (2.36); the scan exit status was not recorded. A separate 2.31 build printed fixture output on Ubuntu 20.04 and Debian 11. Kernel not recorded. arm64 was not a native arm64 machine. | tested candidate |
+| Windows x64 | pending | pending | native floor validation not yet verified | best-effort |
+| Native Windows ARM64 | unavailable | unavailable | no binary | unavailable, not supported |
+| Windows x64 on ARM | pending | pending | native floor validation not yet verified | best-effort |
+| macOS, arm64 and x86_64 | pending | deployment target 11.0 | native floor validation not yet verified | best-effort |
+
+These observations are from the named commits and do not certify current HEAD. The symbol column is [dry run 39844489678](https://github.com/JackMordaunt/leita/actions/runs/39844489678) at `d8187045`: not a runtime floor, and not a published supported release. That window did not load a shared libstdc++. The `13201ab9` runs are a dirty tree. Their arm64 userspace is not a native arm64 machine, and the recorded kernel there is the host's. The local window stay-up does not cover the continuous-integration SDL build. The [test suite](https://github.com/JackMordaunt/leita/actions/runs/39949781383) at `8131fec8` passed on hosted `ubuntu-latest`, `macos-latest`, and `windows-latest`. Those images are not Windows 10, Windows 11, or macOS 11 floor validation.
+
+**Accessibility.** Whether a screen reader speaks Leita's stories is unverified. A linked library, an accessibility tree, or a snapshot is not speech.
 
 ## Get started
 
@@ -215,10 +241,9 @@ Open **Leita** and pick a drive or folder. On Windows, running as an
 administrator lets a scan of an NTFS volume read the Master File Table, which
 is faster. Without that, leita walks the volume.
 
-**Linux.** The release is built on Ubuntu 24.04. It needs glibc 2.39 or newer
-and libstdc++, so it runs on Ubuntu 24.04 and Fedora 40 and later. Debian 12
-has glibc 2.36 and Ubuntu 22.04 has 2.35. `<version>` below is the tag, such
-as `v1.2.0`. `<arch>` is `amd64` or `arm64`.
+**Linux.** Asset names use `<version>`, the tag, such as `v1.2.0`, and
+`<arch>`, `amd64` or `arm64`. Which systems have been measured is in Platform
+support. These names are not a statement that a release has been published.
 
 - `leita-<version>-linux-<arch>.tar.zst` holds `leita`, the window `Leita` in
   `app/`, `LICENSE.md` and `THIRD_PARTY.md`.
@@ -228,19 +253,25 @@ as `v1.2.0`. `<arch>` is `amd64` or `arm64`.
   what `just install` adds. The packages leave it out, because a Debian
   package named `le` already owns `/usr/bin/le`.
 
-**macOS.** Leita needs macOS 11 (Big Sur) or later, on Apple silicon or Intel.
-Open `leita-<version>-darwin-universal.dmg` from the release and drag
-**Leita** onto **Applications**, then open it from Applications. The app is
-signed and notarised by Apple, so the first launch opens it without a trip to
-System Settings; macOS then asks before Leita reads your Desktop, Documents,
-Downloads or another disk. To scan everything, give Leita **Full Disk
-Access** under Privacy & Security, in System Settings (System Preferences
-before macOS 13).
+**macOS.** The measured binaries record a minimum OS version of 11.0. That
+record is not native floor validation, which is not yet verified on macOS 11,
+on Intel or on Apple silicon. Open
+`leita-<version>-darwin-universal.dmg` from a published release and drag
+**Leita** onto **Applications**, then open it from Applications. No published
+signed and notarised release is verified here. Check the status of the actual
+download. macOS may ask before
+Leita reads your Desktop, Documents, Downloads or another disk. To scan
+everything, give Leita **Full Disk Access** under Privacy & Security, in
+System Settings (System Preferences before macOS 13).
 
-**Windows.** Run `leita-<version>-windows-amd64-setup.exe`: it installs to
-Program Files with a Start menu entry, and can add `leita.exe` to `PATH`. Or
-open `leita-<version>-windows-amd64.zip`, which holds `leita.exe`, and in
+**Windows.** Native Windows ARM64 is unavailable, not supported. From a
+published release, run `leita-<version>-windows-amd64-setup.exe`: it installs
+to Program Files with a Start menu entry, and can add `leita.exe` to `PATH`.
+Or open `leita-<version>-windows-amd64.zip`, which holds `leita.exe`, and in
 `app/` the window `Leita.exe` with `SDL3.dll` and `accesskit.dll` beside it.
+A continuous-integration candidate is not a published supported release.
+Native floor validation for Windows 10, Windows 11, and an x64 binary on ARM
+is not yet verified.
 
 Prefer the terminal? `leita` does the same, and writes reports too, under a
 licence. `just install` also puts it on `PATH` as `le`:

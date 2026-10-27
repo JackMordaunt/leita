@@ -11,3 +11,10 @@ In scope are the `leita` and `Leita` binaries, the leita-journal service
 ## Response
 
 Expect a reply within 7 days. There is no bounty.
+
+## Compatibility
+
+A system named in the platform support table in `README.md`, and a build that
+runs on an old system, are not a statement that the vendor still ships
+security maintenance for it. Compatibility is not an endorsement to keep
+using that system.
