@@ -131,6 +131,17 @@ an_earlier_scan_is_kept_but_not_compared_after_the_trial :: proc(t: ^testing.T) 
 	testing.expect(t, strings.contains(err, "comparing with earlier scans"), err)
 	testing.expect(t, strings.contains(err, "this scan is still kept"), err)
 	testing.expect(t, !strings.contains(err, "could not be saved in history"), err)
+	st: history.Store
+	if !testing.expect(t, history.open(&st, store) == nil) {
+		return
+	}
+	snapshots, list_err := history.list(&st, root)
+	history.close(&st)
+	if testing.expect(t, list_err == nil) && testing.expect_value(t, len(snapshots), 2) {
+		testing.expect(t, snapshots[0].id != snapshots[1].id)
+		testing.expect_value(t, snapshots[0].items, snapshots[1].items + 1)
+	}
+
 	text := read_file(t, out)
 	testing.expect(t, strings.contains(text, "\"compared\": null"), text)
 	testing.expect(t, strings.contains(text, report.FREE_EXPORT), text)

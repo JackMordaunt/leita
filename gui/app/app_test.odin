@@ -3222,21 +3222,21 @@ a_stored_line_that_no_longer_verifies_is_exchanged_once :: proc(t: ^testing.T) {
 // sending their keys elsewhere.
 @(test)
 leita_activate_url_replaces_the_default :: proc(t: ^testing.T) {
-	was, had := os.lookup_env(ACTIVATE_ENV, context.temp_allocator)
+	was, had := os.lookup_env(licence.ACTIVATE_ENV, context.temp_allocator)
 	defer {
 		if had {
-			os.set_env(ACTIVATE_ENV, was)
+			os.set_env(licence.ACTIVATE_ENV, was)
 		} else {
-			os.unset_env(ACTIVATE_ENV)
+			os.unset_env(licence.ACTIVATE_ENV)
 		}
 	}
-	os.unset_env(ACTIVATE_ENV)
-	testing.expect_value(t, activate_endpoint(""), ACTIVATE_URL)
+	os.unset_env(licence.ACTIVATE_ENV)
+	testing.expect_value(t, activate_endpoint(""), licence.ACTIVATE_URL)
 	explicit := "http://explicit.example/leita/activate"
 	testing.expect_value(t, activate_endpoint(explicit), explicit)
 
 	sandbox := "http://sandbox.example/leita/activate"
-	testing.expect(t, os.set_env(ACTIVATE_ENV, sandbox) == nil)
+	testing.expect(t, os.set_env(licence.ACTIVATE_ENV, sandbox) == nil)
 	testing.expect_value(t, activate_endpoint(""), sandbox)
 	testing.expect_value(t, activate_endpoint(explicit), explicit)
 }

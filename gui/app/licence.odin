@@ -22,7 +22,7 @@ one that holds replaces it and is kept.
 
 The window offers one of three things: the licence line itself, a file holding
 one, or the licence key the shop's receipt gives. A key is the one thing leita
-ever sends. It goes to ACTIVATE_URL, and again only when a stored line no
+ever sends. It goes to licence.ACTIVATE_URL, and again only when a stored line no
 longer verifies. The body this client accepts is the JSON object
 licence/FORMAT.md's Activation section names, {"licence":"<line>"}. The line
 is then checked here, offline, against the public keys leita was built with.
@@ -36,30 +36,19 @@ replaces the stored one. No network, or a 404, leaves this copy Free and says
 so, and the previous line stays for a later build.
 */
 
-// ACTIVATE_URL is where a licence key is exchanged for its licence, unless
-// LEITA_ACTIVATE_URL names another, as for the shop's sandbox. The variable
-// replaces the whole URL, including the path.
-ACTIVATE_URL :: "https://mordaunt.dev/leita/activate"
-
-// ACTIVATE_ENV names the variable that replaces ACTIVATE_URL.
-ACTIVATE_ENV :: "LEITA_ACTIVATE_URL"
-
-// activate_endpoint is where a key is exchanged: explicit, else ACTIVATE_ENV,
-// else ACTIVATE_URL. explicit is what the caller was given, and it wins so a
+// activate_endpoint is where a key is exchanged: explicit, else licence.ACTIVATE_ENV,
+// else licence.ACTIVATE_URL. explicit is what the caller was given, and it wins so a
 // test or an embed can point one run at a server without touching the
 // environment of the others.
-activate_endpoint :: proc(explicit: string) -> string {
+activate_endpoint :: proc(explicit: string, allocator := context.temp_allocator) -> string {
 	if explicit != "" {
 		return explicit
 	}
-	if env := os.get_env(ACTIVATE_ENV, context.temp_allocator); env != "" {
+	if env := os.get_env(licence.ACTIVATE_ENV, allocator); env != "" {
 		return env
 	}
-	return ACTIVATE_URL
+	return licence.ACTIVATE_URL
 }
-
-// ACTIVATE_TIMEOUT is how long a key's exchange may take before leita gives up.
-ACTIVATE_TIMEOUT :: 30 * time.Second
 
 // KEY_MAX is the longest licence key leita sends. Polar's keys are a prefix
 // and a UUID, about 40 characters (polar.sh/docs, license keys benefit).
@@ -79,7 +68,7 @@ Activated :: struct {
 
 // licence_open reads the licence kept at path, if there is one that checks
 // against key; key nil means the keys leita was built with. Keys are exchanged
-// at activate_url, "" for LEITA_ACTIVATE_URL or else ACTIVATE_URL. A stored
+// at activate_url, "" for LEITA_ACTIVATE_URL or else licence.ACTIVATE_URL. A stored
 // line that fails its signature, with a receipt key beside it, is marked to be
 // exchanged once licence_refresh_pending runs, after the answer port exists.
 licence_open :: proc(d: ^Desk, path: string, key: []byte, activate_url: string) {
@@ -269,7 +258,7 @@ activate :: proc(d: ^Desk, key: string) {
 		url        = d.activate_url,
 		headers    = headers[:],
 		body       = string(body),
-		timeout    = d.activate_timeout if d.activate_timeout > 0 else ACTIVATE_TIMEOUT,
+		timeout    = d.activate_timeout if d.activate_timeout > 0 else licence.ACTIVATE_TIMEOUT,
 		max_body   = 64 * 1024,
 		user_agent = "leita/" + version.VERSION,
 	}

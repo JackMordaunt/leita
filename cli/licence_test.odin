@@ -7,6 +7,7 @@ import "core:encoding/base64"
 import "core:encoding/hex"
 import "core:encoding/json"
 import "core:fmt"
+import "core:mem"
 import "core:os"
 import "core:path/filepath"
 import "core:strings"
@@ -563,4 +564,37 @@ activation_limits_a_server_message_to_one_redacted_line :: proc(t: ^testing.T) {
 	testing.expect(t, strings.contains(problem, long[:200]))
 	testing.expect(t, !strings.contains(problem, long[:201]))
 	testing.expect(t, !strings.contains(problem, "second line"))
+
+	body, _ = json.marshal(
+		Fault{strings.concatenate({"refused ", ACTIVATION_KEY, "\nsecond line"}, context.temp_allocator)},
+		allocator = context.temp_allocator,
+	)
+	line, problem = licence_activation_response(400, string(body), ACTIVATION_KEY)
+	testing.expect_value(t, line, "")
+	testing.expect(t, !strings.contains(problem, ACTIVATION_KEY), problem)
+	testing.expect(t, strings.contains(problem, "refused [redacted]"), problem)
+	testing.expect(t, !strings.contains(problem, "second line"), problem)
+}
+
+@(test)
+activation_results_use_the_callers_allocator :: proc(t: ^testing.T) {
+	storage: [64 * 1024]byte
+	arena: mem.Arena
+	mem.arena_init(&arena, storage[:])
+	allocator := mem.arena_allocator(&arena)
+	temporary: [64 * 1024]byte
+	temp_arena: mem.Arena
+	mem.arena_init(&temp_arena, temporary[:])
+
+	line, problem: string
+	{
+		context.temp_allocator = mem.arena_allocator(&temp_arena)
+		line, _ = licence_activation_response(200, `{"licence":"kept licence"}`, ACTIVATION_KEY, allocator)
+		_, problem = licence_activation_response(400, `{"message":"refused receipt"}`, "receipt", allocator)
+	}
+	for &b in temporary {
+		b = 0
+	}
+	testing.expect_value(t, line, "kept licence")
+	testing.expect_value(t, problem, "activation refused (HTTP 400): refused [redacted]")
 }
