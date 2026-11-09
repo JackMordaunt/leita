@@ -908,17 +908,22 @@ location_bar :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
 		if ui.sized(gtx, {min = {width, 0}, max = {width, ui.INF}}) {
 			location(gtx, m, prog, room)
 		}
-		size := tok.CONTROL_SMALL_SIZE
-		x := width - room + TRAIL_GAP + (TRAIL_BUTTON - size) / 2
+		size := f32(24)
+		x := width - LOCATION_FOLDER_INSET
+		if !magnifier {
+			x = width - LOCATION_ACTION_INSET - size
+		}
 		top := (LOCATION_HEIGHT - size) / 2
 		if ui.inset(gtx, {left = x, top = top}) {
-			if primer.icon_button(gtx, .File_Directory, tr(.Scan_Choose), .Invisible, .Small) {
+			if location_icon_button(gtx, .File_Directory, tr(.Scan_Choose)) {
 				ui.pick_folder(gtx, SCAN_PICK, prog.target)
 			}
 		}
 		if magnifier {
 			if ui.inset(gtx, {left = x + TRAIL_BUTTON, top = top}) {
-				search_button(gtx, m, .Small)
+				if location_icon_button(gtx, .Search, tr(.Search)) {
+					open_search(m)
+				}
 				refocus_magnifier(gtx, m)
 			}
 		}

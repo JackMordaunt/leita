@@ -40,7 +40,10 @@ LOCATION_PAD :: f32(6)
 // TRAIL_BUTTON is the room at the trail's right end each of its buttons,
 // the folder and the magnifier, takes, and TRAIL_GAP the well left bare
 // between the steps and them.
-TRAIL_BUTTON :: f32(30)
+TRAIL_BUTTON :: f32(32)
+// Match Primer medium TextInput: 1px border, 4px action inset, 24px action.
+LOCATION_ACTION_INSET :: f32(5)
+LOCATION_FOLDER_INSET :: f32(61)
 TRAIL_GAP :: f32(4)
 
 // SCAN_PICK is the area the folder dialog the bar opens answers.
@@ -366,9 +369,8 @@ location_field :: proc(gtx: ^ui.Ctx, m: ^Model, have, magnifier: bool) {
 		// 4px action inset, action, 4px margin, 8px gap, then the 16px visual.
 		// A transparent button gives that visual its own keyboard and pointer
 		// action without painting the icon twice or covering the input text.
-		folder_inset :: f32(1 + 4 + 24 + 4 + 8 + 16 + 4)
-		if ui.inset(gtx, {left = width - folder_inset, top = 4}) {
-			if primer.icon_button(gtx, .None, tr(.Scan_Choose), .Invisible, .Small) {
+		if ui.inset(gtx, {left = width - LOCATION_FOLDER_INSET, top = 4}) {
+			if location_icon_button(gtx, .None, tr(.Scan_Choose)) {
 				ui.pick_folder(gtx, SCAN_PICK, strings.trim_space(ui.text_string(&m.path)))
 			}
 			button_focus = button_focus || ui.focused(gtx) == ui.last_widget(gtx).id
@@ -409,4 +411,45 @@ location_field :: proc(gtx: ^ui.Ctx, m: ^Model, have, magnifier: bool) {
 	if m.editing && !m.edit_focus && !field.focused && !button_focus && have {
 		m.editing, m.path_long = false, false // focus went elsewhere
 	}
+}
+
+// Match the editable field's 24px inner action, including its 16px icon.
+@(private)
+location_icon_button :: proc(
+	gtx: ^ui.Ctx,
+	icon: primer.Icon,
+	name: string,
+	loc := #caller_location,
+) -> bool {
+	p := ui.widget_open(gtx, loc = loc)
+	box := ops.Rect{0, 0, 24, 24}
+	c := design.control(gtx, p.id, box, .Live)
+	if c.hovered || c.pressed {
+		ops.fill(
+			gtx.scene,
+			ops.Round_Rect{box, 6},
+			primer.color(
+				.Button_Invisible_Bg_Color_Active if c.pressed else .Button_Invisible_Bg_Color_Hover,
+			),
+		)
+	}
+	painted_icon := icon
+	if icon == .None && (c.hovered || c.pressed) {
+		painted_icon = .File_Directory
+	}
+	primer.icon(
+		gtx,
+		painted_icon,
+		{4, 4},
+		16,
+		primer.color(
+			.Fg_Color_Default if c.hovered || c.focused || c.pressed else .Fg_Color_Muted,
+		),
+	)
+	design.paint_focus_visible_ring(gtx, c, box, design.corners_all(6), primer.focus_outline())
+	design.listen(gtx, c.st, p.id, box, design.CLICK_KINDS, .Pointer)
+	ops.tag(gtx.scene, p.id, name)
+	ui.semantics(gtx, &p, {role = .Button, label = name})
+	ui.widget_close(gtx, &p, {size = {24, 24}})
+	return c.clicked
 }

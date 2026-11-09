@@ -152,3 +152,40 @@ the_location_keeps_both_buttons_inside_while_editing :: proc(t: ^testing.T) {
 	run_bar_frames(p)
 	inside(t, p)
 }
+
+@(test)
+the_location_buttons_stay_fixed_when_the_bar_is_clicked :: proc(t: ^testing.T) {
+	r: Bar_Rig
+	bar_open(&r)
+	defer bar_close(&r)
+	p := &r.h.p
+	names := []string{tr(.Scan_Choose), "Search"}
+	before := [2]ops.Rect{ui.probe_bounds(p, names[0]), ui.probe_bounds(p, names[1])}
+	check :: proc(t: ^testing.T, p: ^ui.Probe, names: []string, before: [2]ops.Rect) {
+		for name, i in names {
+			testing.expect_value(t, ui.probe_bounds(p, name), before[i])
+		}
+	}
+	bar := ui.probe_bounds(p, "Location")
+	ui.probe_click_at(p, {bar.x + bar.w / 2, bar.y + bar.h / 2})
+	for _ in 0 ..< 4 {
+		check(t, p, names, before)
+		ui.probe_frame(p)
+	}
+	testing.expect(t, r.m.editing)
+	ui.probe_key(p, .Escape)
+	for _ in 0 ..< 4 {
+		check(t, p, names, before)
+		ui.probe_frame(p)
+	}
+	testing.expect(t, !r.m.editing)
+	ui.probe_key(p, .L, {ui.SHORTCUT})
+	run_bar_frames(p)
+	check(t, p, names, before)
+	ui.probe_click_at(p, {bar.x, bar.y + bar.h + 50})
+	for _ in 0 ..< 4 {
+		check(t, p, names, before)
+		ui.probe_frame(p)
+	}
+	testing.expect(t, !r.m.editing)
+}
