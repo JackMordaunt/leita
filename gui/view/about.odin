@@ -37,16 +37,13 @@ about_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 	if !m.about_open {
 		return
 	}
-	close := false
-	buttons := [1]primer.Dialog_Button{{content = tr(.Close), clicked = &close}}
 	if primer.dialog(
 		gtx,
 		&m.about_open,
 		trf(gtx, .About, version.PRODUCT),
-		footer = buttons[:],
 		width = .Medium,
 	) {
-		ui.column(gtx, gap = 12, align = .Start)
+		ui.column(gtx, gap = 12, align = .Fill)
 		if ui.row(gtx, gap = 16, align = .Center) {
 			about_mark(gtx)
 			if ui.column(gtx, gap = 2) {
@@ -71,15 +68,17 @@ about_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 			m.about_open = false
 			m.notices_open = true
 		}
-		primer.text(
-			gtx,
-			fmt.aprintf("© %d %s", version.YEAR, BUSINESS, allocator = gtx.allocator),
-			.Small,
-			color = primer.color(.Fg_Color_Muted),
-		)
-	}
-	if close {
-		m.about_open = false
+		if ui.row(gtx, gap = 16, align = .Center, justify = .Space_Between) {
+			primer.text(
+				gtx,
+				fmt.aprintf("© %d %s", version.YEAR, BUSINESS, allocator = gtx.allocator),
+				.Small,
+				color = primer.color(.Fg_Color_Muted),
+			)
+			if primer.button(gtx, tr(.Close)) {
+				m.about_open = false
+			}
+		}
 	}
 }
 
