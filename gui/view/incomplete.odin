@@ -23,7 +23,7 @@ INCOMPLETE_KEY :: 0xe9
 // mark_incomplete outlines shape, which lies inside the part it is for.
 @(private)
 mark_incomplete :: proc(gtx: ^ui.Ctx, shape: ops.Shape) {
-	ops.stroke(gtx.scene, shape, primer.color(.Fg_Color_Default), {width = 2})
+	ops.stroke(gtx.scene, shape, primer.color(.Fg_Color_Default), {width = 1})
 }
 
 // tag_incomplete names the n-th outline of the chart p, for the entry called
