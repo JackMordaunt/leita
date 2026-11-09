@@ -3,7 +3,6 @@ package walk
 import "core:fmt"
 import "core:log"
 import "core:os"
-import "core:slice"
 import "core:testing"
 import "core:time"
 
@@ -37,9 +36,9 @@ place :: proc(t: ^testing.T, name: string) -> string {
 // write_file is Windows' alone.
 @(private = "file")
 put :: proc(t: ^testing.T, path: string, size: int) {
-	body := make([]byte, size, context.temp_allocator)
-	slice.fill(body, 'x')
+	body := fixture_bytes(size)
 	testing.expectf(t, os.write_entire_file(path, body) == nil, "could not write %s", path)
+	fixture_sync(t, path, len(body))
 }
 
 // Grow still/k.txt where it is. No test here marks still, or updates with a restat
@@ -61,6 +60,9 @@ read_tree :: proc(t: ^testing.T, root: string) -> scan.Tree {
 // still assert the copying path on filesystems where reuse remains supported.
 @(private = "file")
 update_rereads_fixture :: proc(root: string) -> bool {
+	when ODIN_OS == .FreeBSD {
+		return true
+	}
 	when ODIN_OS == .Linux {
 		return btrfs_update_needs_read(root, false)
 	}
@@ -565,6 +567,184 @@ test_an_update_charges_a_link_once_beside_a_copied_name :: proc(t: ^testing.T) {
 			testing.expect_value(t, got.linked[0].node, at(&got, paid, "big"))
 		}
 	}
+}
+
+/*
+Deleting the directory that holds the charged name of a hard-linked file leaves
+the bytes on the name that remains. That name's directory did not change, so the
+update copies it. The file stays charged once, on the surviving name.
+
+	<root>/a/big    1 MiB, one name
+	<root>/b/big    the same file
+*/
+@(test)
+test_a_deleted_payer_is_charged_on_the_copied_name :: proc(t: ^testing.T) {
+	for replacement in ([]bool{false, true}) {
+		deleted_payer(t, replacement)
+	}
+}
+
+// A file replacing the old directory is just as unreachable as a removed name.
+@(private = "file")
+deleted_payer :: proc(t: ^testing.T, replacement: bool) {
+	dir, dir_err := os.temp_directory(context.temp_allocator)
+	testing.expect(t, dir_err == nil, "no temp directory")
+	root := fmt.tprintf("%s/leita_update_deleted_payer_%d_%v", dir, os.get_pid(), replacement)
+	os.remove_all(root)
+	defer os.remove_all(root)
+	for sub in ([]string{"", "/a", "/b"}) {
+		testing.expect(t, os.make_directory(fmt.tprintf("%s%s", root, sub)) == nil, "no directory")
+	}
+	big := fmt.tprintf("%s/a/big", root)
+	put(t, big, 1 << 20)
+	testing.expect(t, os.link(big, fmt.tprintf("%s/b/big", root)) == nil, "could not link")
+	base := read_tree(t, root)
+	defer scan.tree_destroy(&base)
+
+	a := at(&base, "a", "big")
+	b := at(&base, "b", "big")
+	testing.expect(t, a != scan.NO_NODE && b != scan.NO_NODE, "a name is missing")
+	if a == scan.NO_NODE || b == scan.NO_NODE {
+		return
+	}
+	a_extra := .Extra_Name in scan.node_flags(scan.node(&base, a))
+	b_extra := .Extra_Name in scan.node_flags(scan.node(&base, b))
+	testing.expect(t, a_extra != b_extra, "the base did not charge the file once")
+	if a_extra == b_extra {
+		return
+	}
+	paid := "b" if a_extra else "a"
+	kept := "a" if a_extra else "b"
+	was := scan.node(&base, at(&base, paid, "big")).disk
+	testing.expect(t, was > 0, "the file was not charged")
+	testing.expect(t, os.remove_all(fmt.tprintf("%s/%s", root, paid)) == nil, "payer stayed")
+	replacement_bytes: u64
+	if replacement {
+		put(t, fmt.tprintf("%s/%s", root, paid), 0)
+		// Empty files can still occupy blocks. Measure this independent of the
+		// update whose transfer of the old hard-link charge is being checked.
+		fresh := read_tree(t, root)
+		defer scan.tree_destroy(&fresh)
+		file := at(&fresh, paid)
+		if !testing.expect(t, file != scan.NO_NODE, "the replacement file is missing") {
+			return
+		}
+		replacement_bytes = scan.node(&fresh, file).disk
+	}
+
+	u := Update {
+		base = &base,
+	}
+	defer delete(u.marks)
+	u.marks[base.root] = .List
+	got: scan.Tree
+	testing.expect_value(t, scan.tree_init(&got, 2), scan.Error.None)
+	defer scan.tree_destroy(&got)
+	testing.expect_value(t, update(root, &u, &got, Config{workers = 2}), Error.None)
+
+	survivor := at(&got, kept, "big")
+	testing.expect(t, survivor != scan.NO_NODE, "the remaining name is missing")
+	if survivor == scan.NO_NODE {
+		return
+	}
+	testing.expect_value(t, at(&got, paid, "big"), scan.NO_NODE)
+	n := scan.node(&got, survivor)
+	testing.expectf(
+		t,
+		.Extra_Name not_in scan.node_flags(n),
+		"%s/big was copied as an extra name",
+		kept,
+	)
+	testing.expect_value(t, n.disk, was)
+	if replacement {
+		file := at(&got, paid)
+		if testing.expect(t, file != scan.NO_NODE, "the replacement file is missing") {
+			r := scan.node(&got, file)
+			testing.expect_value(t, r.disk, replacement_bytes)
+			testing.expect(t, scan.node_flags(r) & {.Directory, .Reparse, .Extra_Name} == {})
+		}
+	}
+	testing.expect_value(t, charged_total(&got), was + replacement_bytes)
+	if update_rereads_fixture(root) {
+		return
+	}
+	// The copied name is now the payer, so the next update does not copy a hole.
+	testing.expect_value(t, len(got.linked), 1)
+	if len(got.linked) == 1 {
+		testing.expect_value(t, got.linked[0].node, survivor)
+	}
+}
+
+// A Deep ancestor walks the payer's directory even though that directory has no
+// mark of its own. A copied extra must not reserve its charge for that lost name.
+@(test)
+test_a_deleted_payer_below_a_deep_mark_is_charged_once :: proc(t: ^testing.T) {
+	dir, dir_err := os.temp_directory(context.temp_allocator)
+	testing.expect(t, dir_err == nil, "no temp directory")
+	root := fmt.tprintf("%s/leita_update_deep_payer_%d", dir, os.get_pid())
+	os.remove_all(root)
+	defer os.remove_all(root)
+	names := []string{"a", "b", "c", "d"}
+	for sub in names {
+		testing.expect(t, os.make_directory_all(fmt.tprintf("%s/%s/inside", root, sub)) == nil)
+	}
+	big := fmt.tprintf("%s/a/inside/big", root)
+	put(t, big, 1 << 20)
+	for sub in names[1:] {
+		testing.expect(t, os.link(big, fmt.tprintf("%s/%s/inside/big", root, sub)) == nil)
+	}
+	base := read_tree(t, root)
+	defer scan.tree_destroy(&base)
+	if !testing.expect_value(t, len(base.linked), 1) {
+		return
+	}
+	parent := scan.node(&base, base.linked[0].node).parent
+	paid := scan.name_of(&base, scan.node(&base, parent).parent)
+	testing.expect(t, os.remove(fmt.tprintf("%s/%s/inside/big", root, paid)) == nil)
+
+	u := Update {
+		base = &base,
+	}
+	defer delete(u.marks)
+	u.marks[at(&base, paid)] = .Deep
+	got: scan.Tree
+	testing.expect_value(t, scan.tree_init(&got, 4), scan.Error.None)
+	defer scan.tree_destroy(&got)
+	testing.expect_value(t, update(root, &u, &got, Config{workers = 4}), Error.None)
+	testing.expect_value(t, at(&got, paid, "inside", "big"), scan.NO_NODE)
+	survivor := scan.NO_NODE
+	charged := 0
+	for sub in names {
+		if sub == paid {
+			continue
+		}
+		n := at(&got, sub, "inside", "big")
+		if !testing.expect(t, n != scan.NO_NODE, "a remaining name is missing") {
+			continue
+		}
+		if .Extra_Name not_in scan.node_flags(scan.node(&got, n)) {
+			survivor = n
+			charged += 1
+		}
+	}
+	testing.expect_value(t, charged, 1)
+	testing.expect_value(t, charged_total(&got), charged_total(&base))
+	if !update_rereads_fixture(root) {
+		testing.expect_value(t, len(got.linked), 1)
+		if len(got.linked) == 1 {
+			testing.expect_value(t, got.linked[0].node, survivor)
+			testing.expect_value(t, got.linked[0].id, base.linked[0].id)
+		}
+	}
+	// The adopted identity must also keep the charge through another copy.
+	next: scan.Tree
+	testing.expect_value(t, scan.tree_init(&next, 4), scan.Error.None)
+	defer scan.tree_destroy(&next)
+	again := Update {
+		base = &got,
+	}
+	testing.expect_value(t, update(root, &again, &next, Config{workers = 4}), Error.None)
+	testing.expect_value(t, charged_total(&next), charged_total(&base))
 }
 
 // A file the base marks Shared, as a btrfs walk as root marks a reflinked copy, is

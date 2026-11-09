@@ -79,3 +79,42 @@ still_names :: proc(path: string, id: File_Id) -> bool {
 	}
 	return true
 }
+
+// The file id a walk would store for `path`, or not known when statx cannot say.
+@(private)
+id_of :: proc(path: string) -> (id: File_Id, known: bool) {
+	buf: Path
+	cpath, terminated := terminate(path, &buf)
+	if !terminated {
+		return {}, false
+	}
+	st: linux.Statx
+	if statx_compat(linux.AT_FDCWD, cpath, {.SYMLINK_NOFOLLOW}, {.INO}, &st) != .NONE {
+		return {}, false
+	}
+	return {device = statx_device(st), inode = u64(st.ino)}, true
+}
+
+// Whether a listing can still reach `path` as a directory. A missing name, a file,
+// or a link the walk does not follow cannot emit the base's children. A path that
+// cannot be asked is conservatively treated as a directory.
+@(private)
+directory_present :: proc(path: string, follow: bool) -> bool {
+	buf: Path
+	cpath, terminated := terminate(path, &buf)
+	if !terminated {
+		return true
+	}
+	st: linux.Statx
+	flags: linux.FD_Flags
+	if !follow {
+		flags += {.SYMLINK_NOFOLLOW}
+	}
+	#partial switch statx_compat(linux.AT_FDCWD, cpath, flags, {.TYPE}, &st) {
+	case .NONE:
+		return .TYPE not_in st.mask || linux.S_ISDIR(st.mode)
+	case .ENOENT, .ENOTDIR:
+		return false
+	}
+	return true
+}

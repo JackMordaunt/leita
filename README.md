@@ -159,6 +159,13 @@ The body's members are described in [webhook/event.odin](webhook/event.odin).
 Scheduled scans, their alerts and webhooks need Pro, with the same 30-day
 evaluation. Turning them off, and removing a place or a webhook, does not.
 
+For an existing Prometheus node_exporter textfile collector, opt in with
+`leita monitor metrics /path/to/textfile/leita.prom`. Scheduled runs then
+write bounded scan and volume gauges, with measurement timestamps and
+explicit partial/estimated-accounting indicators. `leita monitor metrics off`
+stops writing. The [metrics guide and sample Grafana dashboard](tools/metrics/README.txt)
+explain permissions, path labels, limits and freshness checks.
+
 ## Free up space, safely
 
 Reclaim lists a folder only when a rule proves what it is and that it will be
@@ -185,9 +192,10 @@ writes it for a program.
 ## Private by design
 
 - **No telemetry.** leita sends nothing about you or your disks, and nothing
-  anywhere unless you tell it where. It reaches the network in four cases. Adding a licence key in the window sends one POST to
-  `https://mordaunt.dev/leita/activate`; the body holds the key and nothing
-  else. When a licence kept on this machine no longer verifies, and the key
+  anywhere unless you tell it where. It reaches the network in four cases.
+  Adding a licence key in the window, or with `leita licence activate KEY`,
+  sends one POST to `https://mordaunt.dev/leita/activate`; the body holds the
+  key and nothing else. When a licence kept on this machine no longer verifies, and the key
   from the receipt was kept beside it, leita sends that key once more, to the
   same address. If that request cannot reach the server, or the server has no
   line, this copy stays free and says so, and the licence already kept stays.
@@ -201,11 +209,11 @@ writes it for a program.
   sends nothing. Last, each webhook you add receives the alerts you chose it
   for, and a test when you ask, at the address you gave and nowhere else. The
   source is published, so you can check.
-- **No account.** The Linux window carries SDL3. libcurl is opened only
-  for that POST, for webhooks and for update checks and downloads, and leita
-  runs without it. Windows's zip carries `SDL3.dll` and `accesskit.dll`
-  beside the window. Platform support, below, is where glibc and OS versions
-  are stated, and those rows are not a support claim.
+- **No account.** Linux builds carry SDL3 and their C++ runtime. libcurl
+  is opened only for that POST, for webhooks and for update checks and
+  downloads, and leita runs without it. Windows's zip carries `SDL3.dll`
+  and `accesskit.dll` beside the window. Platform support, below, is where
+  glibc and OS versions are stated, and those rows are not a support claim.
 - **Your data stays with you.** Scans, settings and the deletion record stay
   on your machine. A webhook carries the folder paths inside a place only if
   you allow it.
@@ -241,9 +249,28 @@ Open **Leita** and pick a drive or folder. On Windows, running as an
 administrator lets a scan of an NTFS volume read the Master File Table, which
 is faster. Without that, leita walks the volume.
 
-**Linux.** Asset names use `<version>`, the tag, such as `v1.2.0`, and
-`<arch>`, `amd64` or `arm64`. Which systems have been measured is in Platform
-support. These names are not a statement that a release has been published.
+**Linux.** Release builds use glibc, on `amd64` and `arm64`. The command
+line is built against glibc 2.17 and the window against 2.35. The
+[ABI gate](tools/abi-gate/floors.conf) limits their required GLIBC symbols
+to 2.17 and 2.34 respectively. SDL3 and the C++ runtime are included;
+libcurl is optional and is needed for activation, webhooks and updates.
+A musl-only system, such as an unmodified Alpine installation, cannot run
+these glibc binaries.
+
+These build limits do not establish runtime support on every distribution
+or kernel. The amd64 command line has run on a CentOS 7.9 guest with glibc
+2.17 and Linux 3.10; the arm64 command line has not been validated on a
+2.17 userspace. Platform support above records the measured revisions
+and their limitations. Linux candidate validation includes Ubuntu 22.04 and
+Debian 12 userspaces. The window built at the current release floor has
+no runtime validation below glibc 2.35, and linking AccessKit does not
+establish spoken screen-reader behavior. The [release dry run](https://github.com/JackMordaunt/leita/actions/runs/39844489678)
+records the Linux builds and enforced ABI checks; it published no release.
+Compatibility does not establish that a distribution still receives
+security updates.
+
+`<version>` below is the tag, such as `v1.2.0`. `<arch>` is `amd64` or
+`arm64`.
 
 - `leita-<version>-linux-<arch>.tar.zst` holds `leita`, the window `Leita` in
   `app/`, `LICENSE.md` and `THIRD_PARTY.md`.
@@ -307,8 +334,9 @@ one), requires the signature of `sha256sums.txt` to verify, checks the
 download against the sha256 that file names, and replaces the program; run it
 again to use the new one. The updater locks the installation, keeps the old
 program beside it as `leita.old` (`leita.exe.old` on Windows), and replaces
-the executable in one filesystem operation. An interruption before replacement
-leaves the installed program in place. In the window, About has Check for updates; a
+the executable in one filesystem operation. An empty `<program>.update.lock`
+stays beside it so later updates lock the same file. An interruption before
+replacement leaves the installed program in place. In the window, About has Check for updates; a
 newer release is offered as Update, which replaces the window the same way,
 or as Download, the release page, for a copy that is not replaced in place.
 
@@ -384,6 +412,9 @@ leita D: --warn-used 80 --fail-used 95 --min-free 20GB
 | 2 | A `--warn-used` limit was crossed |
 | 3 | A `--fail-used` or `--min-free` limit was crossed |
 
+The [RMM recipes](tools/rmm/USAGE.txt) wrap this scan contract for Bash and
+PowerShell, with fixture-tested exit handling, JSON validation and a timeout.
+
 `leita monitor run` exits 0 when monitoring is off, or when another run holds
 the lock and this one stands aside. It exits 1 when a place could not be
 scanned or kept, or the command could not do what it was asked. Its codes are
@@ -420,11 +451,20 @@ Pro in those versions after the year ends. A later version runs as Free until
 another year is paid. A licence you already have keeps the rights it was sold
 with, and it does not expire.
 
-Without the window, `leita licence add FILE` keeps the licence file from your
-receipt (or the line in it beginning `leita.`), and `leita licence` shows whose
-it is, its tier and the paid-through date. A line keeps Pro for a release made
-at or before that date, and a later release runs Free. With no licence, it says
-how long the Pro evaluation has left. `leita licence remove` forgets the one
+Without the window, `leita licence activate KEY` exchanges the shop key from
+your receipt for a licence and keeps the verified line and receipt key beside
+leita's data. It sends only the key to the same activation address as the window,
+waits at most 30 seconds, and follows no redirects. An unavailable server, a
+rejected or refunded key, or an invalid response leaves the existing licence
+alone and exits 1. `LEITA_ACTIVATE_URL` replaces the address for sandbox testing,
+for example `https://mordaunt.dev/leita/sandbox/activate`.
+
+`leita licence add FILE` keeps a licence file you already have from your
+receipt (or the line in it beginning `leita.`), without a network request.
+`leita licence` shows whose it is, its tier and the paid-through date. A line
+keeps Pro for a release made at or before that date, and a later release runs
+Free. With no licence, it says how long the Pro evaluation has left.
+`leita licence remove` forgets the one
 kept here. For a single run, as in a container, set `LEITA_LICENCE` to that
 line instead.
 
@@ -459,6 +499,65 @@ just test
 ```
 
 `just` alone lists every recipe.
+
+## FreeBSD command line
+
+The FreeBSD amd64 command line was validated on FreeBSD 15.1-RELEASE-p3.
+The [native validation run](https://github.com/JackMordaunt/leita/actions/runs/41454512558),
+for source revision `a50c63a`, covers UFS, ZFS with lz4 compression, and nullfs
+mount boundaries. It checks sparse and hard-linked files, unread folders,
+whole scans, CSV/JSON reports, saved history, threshold exit codes and repeated
+monitor runs. Native C, Python and Odin stat probes also verify the file metadata
+layout and allocated-byte measurements.
+
+This is CLI support. The window is a separate follow-up. FreeBSD has no
+published release or updater artifact. The development candidate is available
+in the run's `freebsd-15.1-amd64-cli-candidate` Actions artifact, rather than
+GitHub Releases. As root, install its runtime dependency with `pkg install curl`.
+Then, as your normal user, from the directory containing the candidate tarball:
+
+```sh
+tar -xzf leita-freebsd-ci-freebsd-amd64.tar.gz
+./leita-freebsd-ci-freebsd-amd64/bin/leita /path/to/scan
+```
+
+The archive carries install instructions, licence notices and `BUILD.json`
+with the source revision, compiler and dynamic-library requirements. It uses
+the system's libcurl and does not bundle FreeBSD system libraries.
+
+To check the FreeBSD source selection from Linux or macOS:
+
+```sh
+just check-freebsd
+```
+
+For a native build, use a fresh checkout with the jm submodule and install
+`bash`, `curl`, `git`, `just` and `python3` from FreeBSD packages. The base
+system supplies `cc` and `ar`. Build Odin from the same pin as
+[the CI setup](.github/actions/setup/action.yml), using the supported LLVM
+version, following [Odin's source-build instructions](https://odin-lang.org/docs/install/).
+[FreeBSD CI](.github/workflows/freebsd.yml) records the precise setup for a
+15.1 amd64 VM. Then, as your normal user:
+
+```sh
+just freebsd-build           # CLI only; rebuilds SQLite, zstd and the mount shim
+just freebsd-test            # native stat diagnostic, imported tests and scan/report check
+just freebsd-package speed  # development archive, dependency metadata and notices
+```
+
+The binary is `build/speed/leita`; archives are written under `build/package/`.
+`just freebsd-package` uses release mode and requires the same
+`LEITA_LICENCE_KEY` and `LEITA_UPDATE_KEY` public keys as other platforms.
+It does not publish anything.
+
+FreeBSD reads each place whole; incremental reuse and a native change
+recorder are unavailable. Schedule `leita monitor run` externally with cron.
+File allocation is measured from the filesystem's allocated blocks. ZFS data
+sharing can make summed file allocations an upper bound on unique file data.
+File totals, dataset/pool usage, snapshot usage and bytes freed by deletion
+are different quantities; reclaimable bytes remain unknown. Jails that hide
+mount identities cannot currently be scanned; visible mount metadata is
+required.
 
 ## Agents
 

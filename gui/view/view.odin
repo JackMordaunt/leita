@@ -280,6 +280,7 @@ Model :: struct {
 	// was, the same of the recorder's switch, and whether the host has answered
 	// since the dialog opened.
 	monitor_open:     bool,
+	monitor_drawn:    bool, // drawn at least once; an open menu waits until then
 	watch_text:       ui.Text_State,
 	monitor_sent:     Maybe(u32),
 	monitor_want:     Maybe(bool),
@@ -413,6 +414,9 @@ view :: proc(gtx: ^ui.Ctx, user: rawptr) {
 		if ui.column(gtx, gap = 12, align = .Fill) {
 			toolbar(gtx, m, prog)
 			status(gtx, m, prog)
+			if prog != nil && prog.storage_problem != "" {
+				primer.banner(gtx, tr(.Storage_Unkept), safe(gtx, prog.storage_problem), .Warning)
+			}
 		}
 	}
 	if prog == nil || prog.generation == 0 {
@@ -726,9 +730,11 @@ caption_bar :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
 
 	ui.overlay(gtx, cs = {min = {w, h}, max = {w, h}})
 	ops.fill(gtx.scene, ops.Rect{0, h - tok.BORDER_WIDTH_THIN, w, tok.BORDER_WIDTH_THIN}, primer.color(.Border_Color_Muted))
-	if l.divider > 0 {
-		rule := ops.Rect{l.divider, (h - DIVIDER) / 2, tok.BORDER_WIDTH_THIN, DIVIDER}
-		ops.fill(gtx.scene, rule, primer.color(.Border_Color_Default))
+	when ODIN_OS != .Darwin {
+		if l.divider > 0 {
+			rule := ops.Rect{l.divider, (h - DIVIDER) / 2, tok.BORDER_WIDTH_THIN, DIVIDER}
+			ops.fill(gtx.scene, rule, primer.color(.Border_Color_Default))
+		}
 	}
 	offer_drag(gtx, {0, 0, l.nav_x, h})
 	offer_drag(gtx, {nav_end, 0, l.free - nav_end, h})

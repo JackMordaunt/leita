@@ -48,6 +48,12 @@ Watch
 Run
   leita monitor on          turn monitoring on: hand it to the system's scheduler
   leita monitor off         turn monitoring off: remove it from the scheduler
+Metrics
+  leita monitor metrics PATH.prom
+                            write bounded Prometheus textfile metrics after scheduled scans;
+                            includes local path labels, only when explicitly configured
+  leita monitor metrics     show the configured output path
+  leita monitor metrics off stop writing metrics; the last file remains until you remove it
 Webhooks
   leita monitor webhook add URL [--paths]
                             send each new alert, with a summary of the scan, to URL
@@ -65,6 +71,8 @@ Webhooks
 Monitoring runs only while turned on, through the system's scheduler; nothing stays
 running. Each scan is kept, so change tracking has a steady record, and a limit
 crossed raises an alert, once, as a desktop notification and in list.
+On FreeBSD, on enables runs and prints a user crontab example; you manage the
+external scheduler. Off disables runs but leaves that external entry in place.
 Nothing is sent anywhere unless you add a webhook.
 `
 
@@ -207,6 +215,8 @@ monitor_dispatch :: proc(c: Monitor_Context, args: []string, w: io.Writer) -> in
 		return monitor_switch_on(c, w)
 	case "off":
 		return monitor_switch_off(c, w)
+	case "metrics":
+		return monitor_metrics(c, rest, w)
 	case "webhook":
 		return monitor_webhook(c, rest, w)
 	case "-h", "--help", "help":
@@ -273,12 +283,27 @@ monitor_parse :: proc(
 	return monitor.EXIT_FAILED, false
 }
 
-// open_settings opens the settings store, saying why not on w.
+// open_settings opens readable settings; a command that changes them asks
+// for write and is refused before it can alter a scheduler or send a test.
 @(private)
-monitor_open_settings :: proc(c: Monitor_Context, st: ^settings.Store, w: io.Writer) -> bool {
+monitor_open_settings :: proc(
+	c: Monitor_Context,
+	st: ^settings.Store,
+	w: io.Writer,
+	write := false,
+) -> bool {
 	if err := settings.open(st, c.paths.settings); err != nil {
 		monitor_errorf(c, w, "cannot open %s: %s", c.paths.settings, history.describe(err))
 		return false
+	}
+	if st.read_only {
+		if write {
+			monitor_errorf(c, w, "settings cannot be changed: %s", st.read_only_reason)
+			settings.close(st)
+			return false
+		}
+		aside := c.aside if c.aside.procedure != nil else w
+		monitor_notef(c, aside, "saved settings are read-only: %s", st.read_only_reason)
 	}
 	return true
 }
@@ -292,7 +317,7 @@ monitor_add :: proc(
 	w: io.Writer,
 ) -> int {
 	st: settings.Store
-	if !monitor_open_settings(c, &st, w) {
+	if !monitor_open_settings(c, &st, w, write = true) {
 		return monitor.EXIT_FAILED
 	}
 	defer settings.close(&st)
@@ -318,7 +343,7 @@ monitor_add :: proc(
 @(private)
 monitor_remove :: proc(c: Monitor_Context, path: string, w: io.Writer) -> int {
 	st: settings.Store
-	if !monitor_open_settings(c, &st, w) {
+	if !monitor_open_settings(c, &st, w, write = true) {
 		return monitor.EXIT_FAILED
 	}
 	defer settings.close(&st)
@@ -351,7 +376,7 @@ monitor_heal :: proc(c: Monitor_Context, w: io.Writer) {
 		return
 	}
 	defer settings.close(&st)
-	if !settings.monitoring(&st) {
+	if st.read_only || !settings.monitoring(&st) {
 		return
 	}
 	was := schedule.program(c.host)
@@ -378,11 +403,31 @@ monitor_heal :: proc(c: Monitor_Context, w: io.Writer) {
 // switch_on hands the monitor to the scheduler, then turns monitoring on.
 monitor_switch_on :: proc(c: Monitor_Context, w: io.Writer) -> int {
 	st: settings.Store
-	if !monitor_open_settings(c, &st, w) {
+	if !monitor_open_settings(c, &st, w, write = true) {
 		return monitor.EXIT_FAILED
 	}
 	defer settings.close(&st)
-	problem, state := schedule.install(c.host, c.argv)
+	external := c.host.system == .External
+	line: string
+	if external {
+		if c.host.uid == "0" {
+			monitor_errorf(
+				c,
+				w,
+				"cannot schedule monitoring as root: it would be installed for root, not for you",
+			)
+			return monitor.EXIT_FAILED
+		}
+		problem: string
+		line, problem = schedule.external_cron_line(c.argv)
+		if problem != "" {
+			monitor_errorf(c, w, "%s", problem)
+			return monitor.EXIT_FAILED
+		}
+	}
+	problem: string
+	state := schedule.Linger.Unknown
+	if !external {problem, state = schedule.install(c.host, c.argv)}
 	if problem != "" {
 		monitor_errorf(c, w, "cannot add the %s: %s", schedule.describe(c.host), problem)
 		return monitor.EXIT_FAILED
@@ -391,6 +436,16 @@ monitor_switch_on :: proc(c: Monitor_Context, w: io.Writer) -> int {
 		schedule.remove(c.host)
 		monitor_errorf(c, w, "cannot turn monitoring on: %s", history.describe(err))
 		return monitor.EXIT_FAILED
+	}
+	if external {
+		fmt.wprintln(w, "monitoring is on; no scheduler entry was installed")
+		fmt.wprintln(
+			w,
+			"add this hourly entry with crontab -e, using the same user, HOME and XDG_DATA_HOME:",
+		)
+		fmt.wprintln(w, line)
+		fmt.wprintln(w, "cron runs at the next hourly tick; missed hours are not replayed")
+		return 0
 	}
 	fmt.wprintfln(w, "monitoring is on: the %s runs it every hour", schedule.describe(c.host))
 	switch state {
@@ -418,7 +473,7 @@ monitor_switch_on :: proc(c: Monitor_Context, w: io.Writer) -> int {
 // which disables it before deleting its files.
 monitor_switch_off :: proc(c: Monitor_Context, w: io.Writer) -> int {
 	st: settings.Store
-	if !monitor_open_settings(c, &st, w) {
+	if !monitor_open_settings(c, &st, w, write = true) {
 		return monitor.EXIT_FAILED
 	}
 	defer settings.close(&st)
@@ -430,7 +485,11 @@ monitor_switch_off :: proc(c: Monitor_Context, w: io.Writer) -> int {
 		monitor_errorf(c, w, "cannot remove the %s: %s", schedule.describe(c.host), problem)
 		return monitor.EXIT_FAILED
 	}
-	fmt.wprintln(w, "monitoring is off, and nothing is scheduled")
+	if c.host.system == .External {
+		fmt.wprintln(w, "monitoring is off; remove any external cron entry yourself")
+	} else {
+		fmt.wprintln(w, "monitoring is off, and nothing is scheduled")
+	}
 	return 0
 }
 
@@ -444,6 +503,13 @@ monitor_list :: proc(c: Monitor_Context, w: io.Writer) -> int {
 	switch {
 	case !settings.monitoring(&st):
 		fmt.wprintln(w, "monitoring is off")
+	case st.read_only:
+		fmt.wprintln(w, "monitoring is paused until settings can be saved")
+	case c.host.system == .External:
+		fmt.wprintln(
+			w,
+			"monitoring is on; the external schedule is managed by you and cannot be checked here",
+		)
 	case !schedule.loaded(c.host):
 		fmt.wprintfln(
 			w,

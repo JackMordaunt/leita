@@ -14,6 +14,7 @@ import "core:time"
 
 import "jm:http/loopback"
 
+import "../faults"
 import "../history"
 import "../monitor"
 import "../scan"
@@ -80,12 +81,7 @@ monitor_bench_open :: proc(t: ^testing.T, b: ^Monitor_Bench) {
 	b.dir = dir
 	b.place = monitor_join(dir, "watched")
 	testing.expect(t, os.make_directory_all(monitor_join(b.place, "photos")) == nil)
-	body := make([]byte, 2 << 20, context.temp_allocator)
-	slice.fill(body, 'x')
-	testing.expect(
-		t,
-		os.write_entire_file(monitor_join(b.place, "photos", "big.raw"), body) == nil,
-	)
+	write_payload(t, monitor_join(b.place, "photos", "big.raw"), 2 << 20)
 	// The binary the scheduler is to run, which list looks for.
 	testing.expect(t, os.make_directory_all(monitor_join(dir, "bin")) == nil)
 	testing.expect(t, os.write_entire_file(monitor_join(dir, "bin", "leita"), nil) == nil)
@@ -195,6 +191,31 @@ monitor_a_place_is_added_listed_and_removed :: proc(t: ^testing.T) {
 	code, out = monitor_run_monitor(&b, "remove", b.place)
 	testing.expect_value(t, code, monitor.EXIT_FAILED)
 	testing.expect(t, strings.contains(out, "is not watched"), out)
+}
+
+@(test)
+monitor_external_schedule_enables_runs_without_claiming_a_system_job :: proc(t: ^testing.T) {
+	b: Monitor_Bench
+	monitor_bench_open(t, &b)
+	defer os.remove_all(b.dir)
+	b.c.host.system = .External
+	code, out := monitor_run_monitor(&b, "on")
+	testing.expect_value(t, code, 0)
+	testing.expect(t, strings.contains(out, "no scheduler entry was installed"), out)
+	testing.expect(t, strings.contains(out, "crontab -e"), out)
+	testing.expect(t, strings.contains(out, "0 * * * * "), out)
+	testing.expect_value(t, len(b.commands), 0)
+	code, out = monitor_run_monitor(&b, "list")
+	testing.expect_value(t, code, 0)
+	testing.expect(t, strings.contains(out, "external schedule is managed by you"), out)
+	testing.expect(t, !strings.contains(out, "is missing"), out)
+	code, out = monitor_run_monitor(&b, "off")
+	testing.expect_value(t, code, 0)
+	testing.expect(t, strings.contains(out, "remove any external cron entry yourself"), out)
+	code, out = monitor_run_monitor(&b, "run")
+	testing.expect_value(t, code, 0)
+	testing.expect(t, strings.contains(out, "monitoring is off: nothing to do"), out)
+	testing.expect_value(t, len(b.commands), 0)
 }
 
 @(test)
@@ -321,12 +342,16 @@ monitor_a_run_scans_what_is_due_and_keeps_it_in_history :: proc(t: ^testing.T) {
 	if runs[0].updated {
 		testing.expect(t, strings.contains(out, "read again since"), out)
 	} else {
-		testing.expect(
-			t,
-			runs[0].why == "extent charges require a fresh walk" ||
-			runs[0].why == "clone charges require a fresh walk",
-			out,
-		)
+		when ODIN_OS == .FreeBSD {
+			testing.expect_value(t, runs[0].why, "the system cannot say what changes in this place")
+		} else {
+			testing.expect(
+				t,
+				runs[0].why == "extent charges require a fresh walk" ||
+				runs[0].why == "clone charges require a fresh walk",
+				out,
+			)
+		}
 		testing.expect(t, strings.contains(out, fmt.tprintf("read whole: %s", runs[0].why)), out)
 	}
 
@@ -343,10 +368,18 @@ monitor_a_run_scans_what_is_due_and_keeps_it_in_history :: proc(t: ^testing.T) {
 		context.temp_allocator,
 	)
 	testing.expect(t, baseline != b.c.paths.history && baseline != b.place)
-	testing.expectf(t, os.exists(baseline), "no baseline at %s", baseline)
+	when ODIN_OS == .FreeBSD {
+		testing.expect(t, !os.exists(baseline), "a cursorless run must not keep a reusable baseline")
+	} else {
+		testing.expectf(t, os.exists(baseline), "no baseline at %s", baseline)
+	}
 	code, _ = monitor_run_monitor(&b, "remove", b.place)
 	testing.expect_value(t, code, 0)
-	testing.expect(t, os.exists(baseline), "the baseline went with the place")
+	when ODIN_OS == .FreeBSD {
+		testing.expect(t, !os.exists(baseline), "removing a watch must not manufacture a baseline")
+	} else {
+		testing.expect(t, os.exists(baseline), "the baseline went with the place")
+	}
 	testing.expect_value(t, monitor_snapshot_count(t, &b), 3)
 }
 
@@ -533,7 +566,8 @@ a_monitor_webhook_hears_each_new_alert_and_a_test :: proc(t: ^testing.T) {
 	b.c.post = webhook.post
 	url := loopback.url(srv, "/leita")
 
-	_, _ = monitor_run_monitor(&b, "add", b.place, "--warn-used", "1")
+	// Force a limit independent of how much this fresh filesystem has used.
+	_, _ = monitor_run_monitor(&b, "add", b.place, "--min-free", "1000000TB")
 	_, _ = monitor_run_monitor(&b, "on")
 	_, out := monitor_run_monitor(&b, "run")
 	testing.expect(t, !strings.contains(out, "webhooks:"), out)
@@ -555,14 +589,14 @@ a_monitor_webhook_hears_each_new_alert_and_a_test :: proc(t: ^testing.T) {
 	// The alert fired last run, before the webhook: clear it, and raise it again.
 	_, _ = monitor_run_monitor(&b, "add", b.place)
 	_, _ = monitor_run_monitor(&b, "run", "--all")
-	_, _ = monitor_run_monitor(&b, "add", b.place, "--warn-used", "1")
+	_, _ = monitor_run_monitor(&b, "add", b.place, "--min-free", "1000000TB")
 	_, out = monitor_run_monitor(&b, "run", "--all")
 	testing.expect(t, strings.contains(out, "webhooks: 1 delivered"), out)
 	heard := monitor_hook_heard(&server)
 	testing.expect_value(t, len(heard), 2)
 	if len(heard) == 2 {
 		body := heard[1]
-		testing.expect(t, strings.contains(body, `"event": "warn_used"`), body)
+		testing.expect(t, strings.contains(body, `"event": "low_free"`), body)
 		testing.expect(t, strings.contains(body, `"schema": "leita.report/1"`), body)
 		testing.expect(t, strings.contains(body, `"largest_directories": []`), body)
 		testing.expect(t, !strings.contains(body, "big.raw"), "no path inside the place")
@@ -571,7 +605,7 @@ a_monitor_webhook_hears_each_new_alert_and_a_test :: proc(t: ^testing.T) {
 	_, _ = monitor_run_monitor(&b, "webhook", "add", url, "--paths")
 	_, _ = monitor_run_monitor(&b, "add", b.place)
 	_, _ = monitor_run_monitor(&b, "run", "--all")
-	_, _ = monitor_run_monitor(&b, "add", b.place, "--warn-used", "1")
+	_, _ = monitor_run_monitor(&b, "add", b.place, "--min-free", "1000000TB")
 	_, _ = monitor_run_monitor(&b, "run", "--all")
 	heard = monitor_hook_heard(&server)
 	testing.expect_value(t, len(heard), 3)
@@ -585,4 +619,387 @@ a_monitor_webhook_hears_each_new_alert_and_a_test :: proc(t: ^testing.T) {
 	testing.expect_value(t, code, 0)
 	_, out = monitor_run_monitor(&b, "webhook", "list")
 	testing.expect(t, strings.contains(out, "nothing is sent anywhere"), out)
+}
+
+// A restored readable settings file must not let a diagnostic command heal
+// timers, or let a scheduled run send alerts whose state cannot be saved.
+when ODIN_OS != .Windows {
+	@(private = "file")
+	monitor_capacity_post :: proc(_: string, _: []string, _: string, user: rawptr) -> (int, string) {
+		count := cast(^int)user
+		count^ += 1
+		return 204, ""
+	}
+
+	@(test)
+	read_only_monitor_settings_preserve_diagnosis_without_external_actions :: proc(t: ^testing.T) {
+		if os.get_euid() == 0 {
+			return // root bypasses the fixture's ordinary permission denial
+		}
+		b: Monitor_Bench
+		monitor_bench_open(t, &b)
+		defer os.remove_all(b.dir)
+		code, _ := monitor_run_monitor(&b, "add", b.place, "--min-free", "1000PB")
+		testing.expect_value(t, code, 0)
+		code, _ = monitor_run_monitor(&b, "on")
+		testing.expect_value(t, code, 0)
+		url := "http://127.0.0.1:12345/capacity-test"
+		code, _ = monitor_run_monitor(&b, "webhook", "add", url)
+		testing.expect_value(t, code, 0)
+		st: settings.Store
+		testing.expect(t, settings.open(&st, b.c.paths.settings) == nil)
+		testing.expect_value(t, webhook.queue_test(&st, 1, time.to_unix_seconds(b.c.now)), "")
+		settings.close(&st)
+		// A previous monitor run leaves this file in place. Locking an
+		// existing file can still succeed when its directory cannot grow.
+		testing.expect(t, os.write_entire_file(b.c.paths.lock, nil) == nil)
+		original := read_file(t, b.c.paths.settings)
+		data := filepath.dir(b.c.paths.settings)
+		testing.expect(t, os.change_mode(data, {.Read_User, .Execute_User}) == nil)
+		defer os.change_mode(data, {.Read_User, .Write_User, .Execute_User})
+		open_err := settings.open(&st, b.c.paths.settings)
+		if !testing.expectf(t, open_err == nil, "%s", history.describe(open_err)) {
+			return
+		}
+		if !testing.expect(t, st.read_only) {
+			settings.close(&st)
+			return
+		}
+		reason := st.read_only_reason
+		settings.close(&st)
+		b.c.argv[0] = monitor_join(b.dir, "bin", "moved-leita") // would trigger scheduler healing
+		clear(&b.commands)
+		posts := 0
+		b.c.post, b.c.posted = monitor_capacity_post, &posts
+
+		out: string
+		code, out = monitor_run_monitor(&b, "list")
+		testing.expect_value(t, code, 0)
+		testing.expect(t, strings.contains(out, b.place) && strings.contains(out, reason), out)
+		testing.expect(t, strings.contains(out, "paused"), out)
+		code, out = monitor_run_monitor(&b, "webhook", "list")
+		testing.expect_value(t, code, 0)
+		testing.expect(t, strings.contains(out, url), out)
+		for args in ([][]string{{"on"}, {"off"}, {"add", b.place}, {"remove", b.place}, {"webhook", "add", url}, {"webhook", "remove", url}, {"webhook", "test"}, {"run", "--all"}}) {
+			code, out = monitor_run_monitor(&b, ..args)
+			testing.expect_value(t, code, monitor.EXIT_FAILED)
+			testing.expectf(t, strings.contains(out, reason), "%v: %s", args, out)
+		}
+		testing.expect_value(t, len(b.commands), 0)
+		testing.expect_value(t, len(b.shown), 0)
+		testing.expect_value(t, posts, 0)
+		testing.expect_value(t, read_file(t, b.c.paths.lock), "")
+		testing.expect(t, !os.exists(b.c.paths.history), "the refused run did not scan or save history")
+		testing.expect_value(t, read_file(t, b.c.paths.settings), original)
+	}
+}
+
+// The full monitor command path, using only each test's data directory and
+// fake scheduler. No node_exporter installation or host schedule is changed.
+@(test)
+monitor_metrics_is_opt_in_and_off_and_inspection_stay_free :: proc(t: ^testing.T) {
+	b: Monitor_Bench
+	monitor_bench_open(t, &b)
+	defer os.remove_all(b.dir)
+	path := monitor_join(b.dir, "leita.prom")
+	code, out := monitor_run_monitor(&b, "add", b.place)
+	testing.expect_value(t, code, 0)
+	code, _ = monitor_run_monitor(&b, "on")
+	testing.expect_value(t, code, 0)
+	code, _ = monitor_run_monitor(&b, "run", "--all")
+	testing.expect_value(t, code, 0)
+	testing.expect(t, !os.exists(path), "disabled by default")
+	code, _ = monitor_run_monitor(&b, "metrics", path)
+	testing.expect_value(t, code, 0)
+	testing.expect(t, !os.exists(path), "configuration must not write an output file")
+	b.c.unlocked = false
+	code, out = monitor_run_monitor(&b, "metrics")
+	testing.expect_value(t, code, 0)
+	testing.expect(t, strings.contains(out, path), out)
+	code, _ = monitor_run_monitor(&b, "metrics", monitor_join(b.dir, "other.prom"))
+	testing.expect_value(t, code, monitor.EXIT_FAILED)
+	code, _ = monitor_run_monitor(&b, "run", "--all")
+	testing.expect_value(t, code, monitor.EXIT_FAILED)
+	testing.expect(t, !os.exists(path), "a locked run must not write output")
+	code, _ = monitor_run_monitor(&b, "metrics", "off")
+	testing.expect_value(t, code, 0)
+	b.c.unlocked = true
+	code, _ = monitor_run_monitor(&b, "run", "--all")
+	testing.expect_value(t, code, 0)
+	testing.expect(t, !os.exists(path), "disabled output stays absent")
+	code, _ = monitor_run_monitor(&b, "metrics", "bad.txt")
+	testing.expect_value(t, code, monitor.EXIT_FAILED)
+}
+
+@(test)
+monitor_metrics_keeps_not_due_times_and_reports_a_failed_place :: proc(t: ^testing.T) {
+	b: Monitor_Bench
+	monitor_bench_open(t, &b)
+	defer os.remove_all(b.dir)
+	path := monitor_join(b.dir, "leita.prom")
+	_, _ = monitor_run_monitor(&b, "add", b.place)
+	_, _ = monitor_run_monitor(&b, "on")
+	_, _ = monitor_run_monitor(&b, "metrics", path)
+	code, out := monitor_run_monitor(&b, "run")
+	testing.expect_value(t, code, 0)
+	testing.expect(t, !strings.contains(out, "error: metrics:"), out)
+	first, err := os.read_entire_file(path, context.temp_allocator)
+	testing.expect_value(t, err, nil)
+	testing.expect(t, strings.contains(string(first), "leita_monitor_scan_measurement_known{place="), string(first))
+	b.c.now = time.time_add(b.c.now, 3600 * time.Second)
+	code, _ = monitor_run_monitor(&b, "run")
+	testing.expect_value(t, code, 0)
+	not_due, _ := os.read_entire_file(path, context.temp_allocator)
+	testing.expect(t, strings.contains(string(not_due), "} 1800000000\n"), string(not_due))
+	testing.expect(t, strings.contains(string(not_due), "leita_metrics_generated_timestamp_seconds 1800003600\n"), string(not_due))
+	testing.expect(t, strings.contains(string(not_due), "leita_monitor_scan_charged_bytes{place="), string(not_due))
+	testing.expect_value(t, os.remove_all(b.place), nil)
+	code, out = monitor_run_monitor(&b, "run", "--all")
+	testing.expect_value(t, code, monitor.EXIT_FAILED)
+	failed, _ := os.read_entire_file(path, context.temp_allocator)
+	testing.expect(t, strings.contains(string(failed), "leita_monitor_scan_success{place="), string(failed))
+	testing.expect(t, !strings.contains(string(failed), "leita_monitor_scan_charged_bytes{place="), "failed attempt must remove old quantities")
+	testing.expect(t, strings.contains(string(failed), "} 1800000000\n"), "last success stays at the original scan")
+}
+
+@(test)
+monitor_metrics_output_failure_is_visible_without_losing_the_scan :: proc(t: ^testing.T) {
+	b: Monitor_Bench
+	monitor_bench_open(t, &b)
+	defer os.remove_all(b.dir)
+	path := monitor_join(b.dir, "leita.prom")
+	_, _ = monitor_run_monitor(&b, "add", b.place)
+	_, _ = monitor_run_monitor(&b, "on")
+	_, _ = monitor_run_monitor(&b, "metrics", path)
+	testing.expect_value(t, os.write_entire_file(path, string("old_metric 1\n")), nil)
+	faults.arm({op = .Rename, fault = .Denied, path = "leita.prom.partial-"})
+	code, out := monitor_run_monitor(&b, "run", "--all")
+	faults.disarm()
+	testing.expect_value(t, code, monitor.EXIT_FAILED)
+	testing.expect(t, strings.contains(out, "error: metrics: cannot replace metrics file"), out)
+	testing.expect_value(t, monitor_snapshot_count(t, &b), 1)
+	raw, _ := os.read_entire_file(path, context.temp_allocator)
+	testing.expect_value(t, string(raw), "old_metric 1\n")
+	_, _ = monitor_run_monitor(&b, "off")
+	code, _ = monitor_run_monitor(&b, "run", "--all")
+	testing.expect_value(t, code, 0)
+	raw, _ = os.read_entire_file(path, context.temp_allocator)
+	testing.expect_value(t, string(raw), "old_metric 1\n")
+}
+
+@(test)
+monitor_metrics_invalid_cache_does_not_stop_ordinary_scanning :: proc(t: ^testing.T) {
+	b: Monitor_Bench
+	monitor_bench_open(t, &b)
+	defer os.remove_all(b.dir)
+	path := monitor_join(b.dir, "leita.prom")
+	_, _ = monitor_run_monitor(&b, "add", b.place)
+	_, _ = monitor_run_monitor(&b, "on")
+	_, _ = monitor_run_monitor(&b, "metrics", path)
+	st: settings.Store
+	testing.expect_value(t, settings.open(&st, b.c.paths.settings), nil)
+	testing.expect_value(t, settings.set(&st, "monitor_metrics_state", `{"version":99,"samples":[]}`), nil)
+	settings.close(&st)
+	testing.expect_value(t, os.write_entire_file(path, string("old_metric 1\n")), nil)
+	code, out := monitor_run_monitor(&b, "run", "--all")
+	testing.expect_value(t, code, monitor.EXIT_FAILED)
+	testing.expect(t, strings.contains(out, "unsupported version"), out)
+	testing.expect_value(t, monitor_snapshot_count(t, &b), 1)
+	raw, _ := os.read_entire_file(path, context.temp_allocator)
+	testing.expect_value(t, string(raw), "old_metric 1\n")
+}
+
+@(test)
+monitor_metrics_bounds_directory_series_to_two_levels :: proc(t: ^testing.T) {
+	b: Monitor_Bench
+	monitor_bench_open(t, &b)
+	defer os.remove_all(b.dir)
+	path := monitor_join(b.dir, "leita.prom")
+	for i in 0 ..< 15 {
+		dir := monitor_join(b.place, fmt.tprintf("folder-%02d", i), "second", "deep-third")
+		testing.expect_value(t, os.make_directory_all(dir), nil)
+		write_payload(t, monitor_join(dir, "data"), 4096 + i * 4096)
+	}
+	_, _ = monitor_run_monitor(&b, "add", b.place)
+	_, _ = monitor_run_monitor(&b, "on")
+	_, _ = monitor_run_monitor(&b, "metrics", path)
+	code, out := monitor_run_monitor(&b, "run", "--all")
+	testing.expect_value(t, code, 0)
+	testing.expect(t, !strings.contains(out, "error: metrics:"), out)
+	raw, err := os.read_entire_file(path, context.temp_allocator)
+	testing.expect_value(t, err, nil)
+	count := 0
+	for line in strings.split_lines(string(raw), context.temp_allocator) {
+		if strings.has_prefix(line, "leita_monitor_directory_charged_bytes{") {
+			count += 1
+			testing.expect(t, !strings.contains(line, "deep-third"), "third-level folders are not individual metric series")
+		}
+	}
+	testing.expect_value(t, count, monitor.METRICS_DIRECTORY_LIMIT)
+	testing.expect(t, strings.contains(string(raw), "leita_monitor_directories_omitted{place="), string(raw))
+}
+
+@(test)
+monitor_metrics_does_not_reuse_a_same_second_run :: proc(t: ^testing.T) {
+	for fail in ([]bool{false, true}) {
+		b: Monitor_Bench
+		monitor_bench_open(t, &b)
+		defer os.remove_all(b.dir)
+		path := monitor_join(b.dir, "leita.prom")
+		_, _ = monitor_run_monitor(&b, "add", b.place)
+		_, _ = monitor_run_monitor(&b, "on")
+		_, _ = monitor_run_monitor(&b, "metrics", path)
+		code, _ := monitor_run_monitor(&b, "run", "--all")
+		testing.expect_value(t, code, 0)
+		_, _ = monitor_run_monitor(&b, "metrics", "off")
+		if fail {
+			testing.expect_value(t, os.remove_all(b.place), nil)
+		} else { write_payload(t, monitor_join(b.place, "new.bin"), 3 << 20) }
+		code, _ = monitor_run_monitor(&b, "run", "--all")
+		testing.expect_value(t, code, monitor.EXIT_FAILED if fail else 0)
+		_, _ = monitor_run_monitor(&b, "metrics", path)
+		out: string
+		code, out = monitor_run_monitor(&b, "run")
+		testing.expect_value(t, code, 0)
+		raw, err := os.read_entire_file(path, context.temp_allocator)
+		testing.expect_value(t, err, nil)
+		testing.expect(t, !strings.contains(string(raw), "leita_monitor_scan_charged_bytes{place="), "a different run in the same second has no cached quantity")
+		testing.expect(t, !strings.contains(out, "error: metrics:"), out)
+	}
+}
+
+@(test)
+monitor_metrics_clock_rollback_keeps_the_newest_inserted_attempt :: proc(t: ^testing.T) {
+	b: Monitor_Bench
+	monitor_bench_open(t, &b)
+	defer os.remove_all(b.dir)
+	path := monitor_join(b.dir, "leita.prom")
+	_, _ = monitor_run_monitor(&b, "add", b.place)
+	_, _ = monitor_run_monitor(&b, "on")
+	_, _ = monitor_run_monitor(&b, "metrics", path)
+	code, _ := monitor_run_monitor(&b, "run", "--all")
+	testing.expect_value(t, code, 0)
+	b.c.now = time.unix(1799999900, 0)
+	code, _ = monitor_run_monitor(&b, "run", "--all")
+	testing.expect_value(t, code, 0)
+	code, _ = monitor_run_monitor(&b, "run")
+	testing.expect_value(t, code, 0)
+	raw, err := os.read_entire_file(path, context.temp_allocator)
+	testing.expect_value(t, err, nil)
+	for line in strings.split_lines(string(raw), context.temp_allocator) {
+		if strings.has_prefix(line, "leita_monitor_last_attempt_timestamp_seconds{") {
+			testing.expect(t, strings.has_suffix(line, " 1799999900"), line)
+		}
+	}
+	testing.expect(t, strings.contains(string(raw), "leita_monitor_scan_charged_bytes{place="), "the newest capture survives republishing")
+}
+
+@(test)
+monitor_metrics_identifies_a_synthetic_scan :: proc(t: ^testing.T) {
+	b: Monitor_Bench
+	monitor_bench_open(t, &b)
+	defer os.remove_all(b.dir)
+	path := monitor_join(b.dir, "leita.prom")
+	_, _ = monitor_run_monitor(&b, "add", b.place)
+	_, _ = monitor_run_monitor(&b, "on")
+	_, _ = monitor_run_monitor(&b, "metrics", path)
+	b.c.made_up = 0
+	code, out := monitor_run_monitor(&b, "run", "--all")
+	testing.expect_value(t, code, 0)
+	testing.expect(t, !strings.contains(out, "error: metrics:"), out)
+	raw, err := os.read_entire_file(path, context.temp_allocator)
+	testing.expect_value(t, err, nil)
+	for line in strings.split_lines(string(raw), context.temp_allocator) {
+		if strings.has_prefix(line, "leita_monitor_scan_synthetic{") { testing.expect(t, strings.has_suffix(line, " 1"), line) }
+	}
+}
+
+@(test)
+monitor_metrics_keeps_a_rollback_attempt_when_history_is_full :: proc(t: ^testing.T) {
+	for fail in ([]bool{false, true}) {
+		b: Monitor_Bench
+		monitor_bench_open(t, &b)
+		defer os.remove_all(b.dir)
+		path := monitor_join(b.dir, "leita.prom")
+		_, _ = monitor_run_monitor(&b, "add", b.place)
+		_, _ = monitor_run_monitor(&b, "on")
+		_, _ = monitor_run_monitor(&b, "metrics", path)
+		st: settings.Store
+		testing.expect_value(t, settings.open(&st, b.c.paths.settings), nil)
+		for i in 0 ..< settings.RUNS_KEPT {
+			_, err := settings.record(&st, {place = monitor.place_of(b.place), started = 1_800_000_100 + i64(i), bytes = 1})
+			testing.expect_value(t, err, nil)
+		}
+		settings.close(&st)
+		if fail { testing.expect_value(t, os.remove_all(b.place), nil) }
+		code, _ := monitor_run_monitor(&b, "run", "--all")
+		testing.expect_value(t, code, monitor.EXIT_FAILED if fail else 0)
+		// Scheduling still sees the greatest wall-clock time and stands aside.
+		// Metrics must preserve the newer inserted outcome instead of reverting.
+		b.c.now = time.unix(1_800_000_060, 0)
+		out: string
+		code, out = monitor_run_monitor(&b, "run")
+		testing.expect_value(t, code, 0)
+		testing.expect(t, !strings.contains(out, "error: metrics:"), out)
+		raw, err := os.read_entire_file(path, context.temp_allocator)
+		testing.expect_value(t, err, nil)
+		attempts := 0
+		for line in strings.split_lines(string(raw), context.temp_allocator) {
+			if strings.has_prefix(line, "leita_monitor_last_attempt_timestamp_seconds{") {
+				attempts += 1
+				testing.expect(t, strings.has_suffix(line, " 1800000000"), line)
+			}
+			if strings.has_prefix(line, "leita_monitor_scan_success{") {
+				testing.expect(t, strings.has_suffix(line, " 0" if fail else " 1"), line)
+			}
+		}
+		testing.expect_value(t, attempts, 1)
+		testing.expect_value(t, strings.contains(string(raw), "leita_monitor_scan_charged_bytes{place="), !fail)
+	}
+}
+
+@(test)
+monitor_metrics_config_refuses_a_running_monitor_without_changing_state :: proc(t: ^testing.T) {
+	b: Monitor_Bench
+	monitor_bench_open(t, &b)
+	defer os.remove_all(b.dir)
+	path := monitor_join(b.dir, "leita.prom")
+	other := monitor_join(b.dir, "other.prom")
+	_, _ = monitor_run_monitor(&b, "add", b.place)
+	_, _ = monitor_run_monitor(&b, "on")
+	_, _ = monitor_run_monitor(&b, "metrics", path)
+	code, _ := monitor_run_monitor(&b, "run", "--all")
+	testing.expect_value(t, code, 0)
+	before, err := os.read_entire_file(path, context.temp_allocator)
+	testing.expect_value(t, err, nil)
+	st: settings.Store
+	testing.expect_value(t, settings.open(&st, b.c.paths.settings), nil)
+	configured, _ := settings.get(&st, monitor.METRICS_PATH_KEY, context.temp_allocator)
+	cached, _ := settings.get(&st, "monitor_metrics_state", context.temp_allocator)
+	settings.close(&st)
+	l, taken := monitor.lock(b.c.paths.lock)
+	testing.expect_value(t, taken, monitor.Lock_Result.Taken)
+	out: string
+	code, out = monitor_run_monitor(&b, "metrics", other)
+	testing.expect_value(t, code, monitor.EXIT_FAILED)
+	testing.expect(t, strings.contains(out, "monitoring run is in progress"), out)
+	b.c.unlocked = false
+	code, out = monitor_run_monitor(&b, "metrics", "off")
+	testing.expect_value(t, code, monitor.EXIT_FAILED)
+	testing.expect(t, strings.contains(out, "monitoring run is in progress"), out)
+	code, out = monitor_run_monitor(&b, "metrics")
+	testing.expect_value(t, code, 0)
+	testing.expect(t, strings.contains(out, path), out)
+	testing.expect_value(t, settings.open(&st, b.c.paths.settings), nil)
+	kept_path, _ := settings.get(&st, monitor.METRICS_PATH_KEY, context.temp_allocator)
+	kept_cache, _ := settings.get(&st, "monitor_metrics_state", context.temp_allocator)
+	settings.close(&st)
+	testing.expect_value(t, kept_path, configured)
+	testing.expect_value(t, kept_cache, cached)
+	raw, _ := os.read_entire_file(path, context.temp_allocator)
+	testing.expect_value(t, string(raw), string(before))
+	testing.expect(t, !os.exists(other))
+	monitor.unlock(&l)
+	code, _ = monitor_run_monitor(&b, "metrics", "off")
+	testing.expect_value(t, code, 0)
 }

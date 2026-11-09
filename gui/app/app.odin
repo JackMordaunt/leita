@@ -160,6 +160,7 @@ Scan :: struct {
 Desk :: struct {
 	inbox:               ^ui.Inbox,
 	wake:                proc(),
+	stopping:            ^bool, // the host's flag; the final drain releases needs without starting commands
 	generation:          u32,
 	scan:                ^Scan,
 	made_up:             Maybe(int), // the made-up disk's day to scan in place of any path, nil for real ones
@@ -171,6 +172,7 @@ Desk :: struct {
 	after_list:          proc(path: string, data: rawptr),
 	after_list_data:     rawptr,
 	live:                map[ui.Need_Key]Query,
+	need_allocator:      runtime.Allocator, // owns Search terms from ingress through live-map removal
 	notice:              query.Notice, // its text owned
 	words:               ^msg.Strings, // what the host says, in the window's language (words.odin)
 	// What Reclaim last offered, by node: Clean deletes only these.
@@ -183,11 +185,13 @@ Desk :: struct {
 	// kept as, the one it is compared with, and what each node held in that.
 	history:             ^history.Store,
 	history_path:        string,
+	history_problem:     string, // owned: a failed store open or save
 	snapshot:            i64,
 	compared:            query.Snapshot,
 	was:                 map[u32]u64,
 	// What the person chose, kept between runs (settings.odin); nil when not.
 	settings:            ^settings.Store,
+	settings_problem:    string, // owned: a failed store open or save
 	// Where reports are exported to when the window names no file, and where
 	// its save dialog opens: files.reports_folder unless init was given one, ""
 	// for neither; and each one saved, by the notice that said so (export.odin).
@@ -361,6 +365,7 @@ init :: proc(
 	h.desk = {
 		inbox         = &h.inbox,
 		wake          = wake,
+		stopping      = &h.stopping,
 		made_up       = made_up,
 		live          = make(map[ui.Need_Key]Query, allocator),
 		words         = new(msg.Strings, allocator),
@@ -376,6 +381,7 @@ init :: proc(
 		tested        = &h.tested,
 		scratch       = new(search.Scratch, allocator),
 	}
+	h.desk.need_allocator = allocator
 	if len(update_key) == 32 {
 		copy(h.desk.update_key[:], update_key)
 		h.desk.update_key_set = true
@@ -493,7 +499,7 @@ stop :: proc(h: ^Host) {
 	thumbs_destroy(h)
 	scan_end(&h.desk)
 	stream.destroy(h.p)
-	delete(h.desk.live)
+	live_clear(&h.desk)
 	delete(h.desk.reclaimable)
 	for _, path in h.desk.recycle_paths {
 		delete(path)
@@ -539,7 +545,15 @@ on_need :: proc(user: rawptr, need: ui.Need, added: bool) {
 	case ui.need_is(need, query.Settings):
 		q = query.Settings{}
 	case ui.need_is(need, query.Search):
-		q, _ = ui.need_as(need, query.Search)
+		// The term is unmarshalled into this frame's temp allocator. The
+		// frame frees that before the desk, which may be busy with the
+		// scan, clones it. A search would then run on the length of the
+		// term and zeros for its bytes, and answer no hits.
+		s, ok := ui.need_as(need, query.Search)
+		if added && ok {
+			s.term = strings.clone(s.term, h.desk.need_allocator)
+		}
+		q = s
 	case ui.need_is(need, query.Monitor):
 		q = query.Monitor{}
 	case ui.need_is(need, query.Update):
@@ -550,7 +564,11 @@ on_need :: proc(user: rawptr, need: ui.Need, added: bool) {
 	case:
 		return
 	}
-	stream.port_send(h.need_port, Need_Event{added, need.key, q})
+	if !stream.port_send(h.need_port, Need_Event{added, need.key, q}) && added {
+		if s, ok := q.(query.Search); ok {
+			delete(s.term, h.desk.need_allocator)
+		}
+	}
 }
 
 // on_command decodes the window's command. A Command holds no pointers, so the
@@ -622,7 +640,13 @@ desk_main :: proc(h: ^Host) {
 	defer release_temp()
 	for {
 		sync.sema_wait(&h.desk_wake)
+		// stop joins the pool before it wakes this thread. A Search term
+		// cloned on the UI thread is still in a port until some node takes
+		// the need, and the pool will not. drain is only safe once no other
+		// thread is running the pipeline.
 		if sync.atomic_load(&h.stopping) {
+			stream.drain(h.p)
+			free_all(context.temp_allocator)
 			return
 		}
 		stream.drain_pinned(h.p)
@@ -677,19 +701,44 @@ updated_in :: proc(u: Updated) -> Desk_In {
 	return u
 }
 
+// live_put stores q for key. A Search term was cloned on the UI thread and
+// is this map's to free: find_open clones its own copy for the finding.
+live_put :: proc(d: ^Desk, key: ui.Need_Key, q: Query) {
+	live_free(d, key)
+	d.live[key] = q
+}
+
+// live_free drops key and frees the Search term stored for it.
+live_free :: proc(d: ^Desk, key: ui.Need_Key) {
+	if s, ok := d.live[key].(query.Search); ok {
+		delete(s.term, d.need_allocator)
+	}
+	delete_key(&d.live, key)
+}
+
+// live_clear frees every Search term the map still holds, then the map.
+live_clear :: proc(d: ^Desk) {
+	for _, q in d.live {
+		if s, ok := q.(query.Search); ok {
+			delete(s.term, d.need_allocator)
+		}
+	}
+	delete(d.live)
+}
+
 // desk_step is the desk: one need, command or tick at a time, on the desk thread.
 desk_step :: proc(d: ^Desk, v: Desk_In) {
 	v := v
 	switch &e in v {
 	case Need_Event:
 		if !e.added {
-			delete_key(&d.live, e.key)
+			live_free(d, e.key)
 			if _, is := e.q.(query.Search); is {
 				find_close(d, e.key)
 			}
 			return
 		}
-		d.live[e.key] = e.q
+		live_put(d, e.key, e.q)
 		#partial switch q in e.q {
 		case query.Search:
 			find_open(d, e.key, q)
@@ -699,6 +748,9 @@ desk_step :: proc(d: ^Desk, v: Desk_In) {
 		answer(d, e.key, e.q)
 		notify(d)
 	case Sent_Command:
+		if d.stopping != nil && sync.atomic_load(d.stopping) {
+			return
+		}
 		if d.trace {
 			trace(d, "handle", e)
 		}
@@ -1099,6 +1151,7 @@ progress :: proc(d: ^Desk) -> query.Progress_Result {
 		generation = d.generation,
 		exporting  = d.exporting,
 		reports    = d.reports,
+		storage_problem = storage_problem(d),
 	}
 	s := d.scan
 	if s == nil {

@@ -59,6 +59,13 @@ jobs:
         run: |
           python -m unittest discover -s tools/macos -p 'test_*.py'
           python -m unittest discover -s tools/windows -p 'test_*.py'
+      # POSIX process/allocation fixtures run without building Leita. The RMM
+      # PowerShell adapter is also exercised when that runtime is available.
+      - name: operational tool fixtures (unix)
+        if: runner.os != 'Windows'
+        run: |
+          python3 -m unittest discover -s tools/truth -p 'test_*.py'
+          python3 -m unittest discover -s tools/rmm -p 'test_*.py'
       # Odin, just, SDL3 on Linux and jm's native libraries, cached.
       - uses: ./.github/actions/setup
 
@@ -75,7 +82,12 @@ jobs:
         timeout-minutes: 20
         run: |
           if [ "${{ runner.os }}" = Windows ]; then export SAN=; fi
-          just test
+          # Preserve the active test names if a macOS run reaches the timeout.
+          if [ "${{ runner.os }}" = macOS ]; then
+            just flags="$(just --evaluate flags) -define:ODIN_TEST_LOG_STATE_CHANGES=true" test
+          else
+            just test
+          fi
       # The built command line driven as a process on the made-up disk
       # (journeys/), then the window on the same disk (journeys/gui), on
       # every OS. Windows runs without AddressSanitizer, as the tests do.
@@ -137,6 +149,19 @@ jobs:
             sudo install "$dir"/compsize-1.5/compsize /usr/local/bin/compsize
           ) || echo "compsize not built: its comparison is skipped"
           just btrfs-test --sudo
+      # The delete and walk tests that mount, in a user namespace. Ubuntu 24.04
+      # refuses one to a process without an AppArmor profile. Where the sysctl
+      # is not there or cannot be set, the recipe would exit 0 and say it
+      # skipped. LEITA_MOUNT_REQUIRED makes that skip fail. A developer machine
+      # does not set it, so a local skip still exits 0.
+      - name: mount-test (linux)
+        if: runner.os == 'Linux'
+        timeout-minutes: 10
+        env:
+          LEITA_MOUNT_REQUIRED: "1"
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          just mount-test
       # Warm walk of a seeded tmpfs against the committed baseline. A median
       # past the tolerance fails the job. Ubuntu only; tools/fsbench --ci
       # mounts the tmpfs. The command line, the seed and a few runs stay
@@ -150,6 +175,12 @@ jobs:
         run: |
           if [ "${{ runner.os }}" = Windows ]; then export SAN=; fi
           just gui-test
+      # AppKit's native controls and event monitors need the main thread;
+      # the headless view tests and odin test's workers cannot prove them.
+      - name: native macOS title bar
+        if: runner.os == 'macOS'
+        timeout-minutes: 4
+        run: just native-titlebar-test
       # A release checks licences against the public key it is built with,
       # and its recipes refuse to build without one: first that refusal, then
       # the build, with the key the repository secret LEITA_LICENCE_KEY holds,
