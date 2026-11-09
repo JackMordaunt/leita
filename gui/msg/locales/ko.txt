@@ -431,3 +431,10 @@ webhook_testing = 보내는 중…
 storage_unkept = 설정 또는 기록을 저장할 수 없습니다
 settings_unkept = 설정: {0}
 history_unkept = 기록: {0}
+
+licence_pro = Pro 잠금 해제
+licence_compare = 스캔 및 증가량 비교
+licence_reports = PDF 및 HTML 보고서
+licence_free_summary = 스캔, 정리, 현재 스캔의 CSV/JSON 내보내기는 누구에게나 무료입니다.
+licence_year_summary = 결제한 1년 동안 출시된 버전이 포함됩니다. 갱신을 취소해도 해당 버전에서 Pro를 계속 사용할 수 있습니다.
+licence_more = 약관 및 개인정보 보호

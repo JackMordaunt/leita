@@ -475,3 +475,10 @@ webhook_testing = Invio…
 storage_unkept = Impossibile salvare le impostazioni o la cronologia
 settings_unkept = Impostazioni: {0}
 history_unkept = Cronologia: {0}
+
+licence_pro = Sblocca Pro
+licence_compare = Confronta scansioni e crescita
+licence_reports = Report PDF e HTML
+licence_free_summary = Scansione, pulizia e CSV/JSON della scansione attuale sono gratuiti per tutti.
+licence_year_summary = Un anno pagato copre le nuove versioni. Pro resta su queste versioni dopo la disdetta del rinnovo.
+licence_more = Condizioni e privacy

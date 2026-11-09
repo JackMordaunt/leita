@@ -504,3 +504,10 @@ webhook_testing = Sending…
 storage_unkept = Settings or history cannot be saved
 settings_unkept = Settings: {0}
 history_unkept = History: {0}
+
+licence_pro = Unlock Pro
+licence_compare = Compare scans & growth
+licence_reports = PDF & HTML reports
+licence_free_summary = Scanning, cleanup and CSV/JSON of the current scan are free for everyone.
+licence_year_summary = A paid year covers new releases. Keep Pro on covered versions after cancelling renewal.
+licence_more = Terms & privacy

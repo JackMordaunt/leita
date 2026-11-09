@@ -260,3 +260,62 @@ the_licence_dialog_keeps_its_actions_in_a_small_window :: proc(t: ^testing.T) {
 		testing.expect(t, !m.licence_open, "the visible Close button closes the dialog")
 	}
 }
+
+// The default and a typical activation refusal fit without scrolling. Probe
+// the actual hit tree: a tag alone can also name a clipped widget.
+@(test)
+licence_form_and_summary_fit_without_scrolling :: proc(t: ^testing.T) {
+	for size in ([]ops.Size{{1000, 700}, {360, 640}}) {
+		m: Model
+		model_init(&m, "/top")
+		m.settings_read = true
+		m.licence_open = true
+		defer model_destroy(&m)
+		faces := fonts()
+		defer delete(faces)
+		h: render.Headless
+		render.headless_init(&h, rights_frame, &m, size, faces)
+		defer render.headless_destroy(&h)
+		ui.probe_deliver(&h.p, query.Progress{}, query.Progress_Result{generation = 1, state = .Done, target = "/top"})
+		result := query.Licence_Result{trial_left = 30, unlocked = true}
+		for refusal in ([]bool{false, true}) {
+			if refusal {
+				m.licence_answered = true
+				result.problem = "Leita could not reach the licence server. Check the connection, or open the licence file from your receipt instead."
+			}
+			ui.probe_deliver(&h.p, query.Licence{}, result)
+			ui.text_set(&m.licence_text, "FIXTURE-KEY")
+			ui.probe_advance(&h.p, 30, 1.0 / 60)
+			for name in ([]string{"Licence to add", "Add licence", "Open licence file…", "Buy a licence", "Terms & privacy", "Close"}) {
+				hit, found := ui.probe_find_top(&h.p, name)
+				if !testing.expectf(t, found, "%s is drawn", name) {continue}
+				box := ops.transform_rect(hit.transform, ops.shape_bounds(&h.p.scene, hit.shape))
+				under, visible := ui.hit_test(ui.probe_current(&h.p), {box.x + box.w / 2, box.y + box.h / 2}, .Press)
+				testing.expectf(t, visible && under.area == hit.area, "%s is visible without scrolling at %v (refusal=%v): %v", name, size, refusal, box)
+			}
+			more := ui.probe_bounds(&h.p, "Terms & privacy")
+			for name in ([]string{tr(.Licence_Pro), tr(.Licence_Compare), tr(.Scheduled_Scans), tr(.Licence_Reports), tr(.Licence_Free_Summary), tr(.Licence_Year_Summary), "You can try Pro for 30 more days."}) {
+				box := ui.probe_bounds(&h.p, name)
+				testing.expectf(t, box.w > 0 && box.h > 0 && box.x >= 0 && box.x + box.w <= size.x && box.y >= 0 && box.y + box.h <= more.y,
+					"%s fits above the visible disclosure without scrolling at %v (refusal=%v): %v", name, size, refusal, box)
+			}
+			testing.expect(t, !ui.probe_tagged(&h.p, tr(.Licence_Terms)), "full terms start collapsed")
+		}
+		testing.expect(t, ui.probe_click_top(&h.p, "Licence to add"))
+		ui.probe_key(&h.p, .A, {.Ctrl})
+		ui.probe_type(&h.p, "NEW-KEY")
+		ui.probe_frame(&h.p)
+		testing.expect_value(t, ui.text_string(&m.licence_text), "NEW-KEY")
+		testing.expect(t, ui.probe_click_top(&h.p, "Add licence"))
+		testing.expect(t, m.licence_waiting != nil, "the prominent action submits the key")
+		testing.expect(t, ui.probe_click_top(&h.p, "Terms & privacy"))
+		ui.probe_frame(&h.p)
+		testing.expect(t, m.licence_details, "the legal and privacy disclosure opens")
+		testing.expect(t, ui.probe_tagged(&h.p, tr(.Licence_Terms)), "full licence terms remain available")
+		testing.expect(t, ui.probe_click_top(&h.p, "Close"))
+		ui.probe_frame(&h.p)
+		testing.expect(t, !m.licence_open)
+		licence_show(&m)
+		testing.expect(t, !m.licence_details, "every new opening starts compact")
+	}
+}

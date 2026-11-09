@@ -433,3 +433,10 @@ webhook_testing = 正在发送…
 storage_unkept = 无法保存设置或历史记录
 settings_unkept = 设置：{0}
 history_unkept = 历史记录：{0}
+
+licence_pro = 解锁 Pro
+licence_compare = 比较扫描与增长
+licence_reports = PDF 和 HTML 报告
+licence_free_summary = 扫描、清理及当前扫描的 CSV/JSON 对所有人免费。
+licence_year_summary = 付费的一年涵盖新版本。取消续订后，仍可在这些版本中使用 Pro。
+licence_more = 条款与隐私

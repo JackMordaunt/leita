@@ -39,6 +39,7 @@ licence_item :: proc(gtx: ^ui.Ctx, menu: ^primer.Action_Menu) -> bool {
 @(private)
 licence_show :: proc(m: ^Model, why: Maybe(msg.Msg) = nil) {
 	m.licence_open = true
+	m.licence_details = false
 	m.licence_why = why
 	m.licence_waiting = nil
 	m.licence_answered = false
@@ -83,28 +84,17 @@ licence_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 	}
 	pasted := ui.text_string(&m.licence_text)
 	close, add := false, false
-	buttons := [2]primer.Dialog_Button {
-		{content = tr(.Close), clicked = &close},
-		{
-			content = tr(.Adding) if r.activating else tr(.Add_Licence),
-			type = .Primary,
-			clicked = &add,
-			loading = r.activating,
-			disabled = pasted == "" || r.activating,
-		},
-	}
-	// A fixed-height body leaves room for the actions when the terms or an
-	// activation error need to scroll. Narrow windows use the whole viewport.
+	buttons := [1]primer.Dialog_Button{{content = tr(.Close), clicked = &close}}
 	if primer.dialog(
 		gtx,
 		&m.licence_open,
 		tr(.Licence),
 		footer = buttons[:],
 		width = .Large,
-		height = .Large if gtx.viewport.y < 720 else .Auto,
+		height = .Auto,
 		narrow = .Fullscreen,
 	) {
-		ui.column(gtx, gap = 16, align = .Fill)
+		ui.column(gtx, gap = 12, align = .Fill)
 		if why, ok := m.licence_why.?; ok && !r.unlocked {
 			primer.inline_message(gtx, locked_text(gtx, why), .Warning)
 		}
@@ -122,23 +112,12 @@ licence_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 			if line := build_rights(gtx, r, gtx.allocator); line != "" {
 				primer.text(gtx, line, .Small, color = primer.color(.Fg_Color_Muted))
 			}
-		} else {
-			primer.text(gtx, tr(.Licence_Terms))
-			if r.trial_left > 0 {
-				primer.text(gtx, trial_left(gtx, r), .Small, color = primer.color(.Fg_Color_Muted))
-			}
-			if ui.row(gtx) {
-				if primer.button(gtx, tr(.Buy_Licence), .Primary, trailing = .Link_External) {
-					ui.open_url(gtx, m.buy_url if m.buy_url != "" else BUY_URL)
-				}
-			}
 		}
 		problem := r.problem if m.licence_answered else ""
 		if primer.form_control(
 			gtx,
 			tr(.Replace_Licence) if r.licensed else tr(.Add_A_Licence),
-			caption = tr(.Licence_Caption),
-			validation = problem,
+
 		) {
 			primer.text_input(
 				gtx,
@@ -149,23 +128,82 @@ licence_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 				name = tr(.Licence_To_Add),
 			)
 		}
-		primer.text(
-			gtx,
-			trf(gtx, .Licence_Privacy, version.PRODUCT),
-			.Small,
-			color = primer.color(.Fg_Color_Muted),
-		)
-		if ui.row(gtx) {
+		if problem != "" {
+			// Announce the refusal with compact static text.
+			if ui.column(gtx) {
+				ui.container_semantics(gtx, {role = .Alert, label = ui.frame_string(gtx, problem)})
+				primer.text(gtx, problem, .Small, color = primer.color(.Fg_Color_Danger))
+			}
+		}
+		if ui.wrap(gtx, gap = 8) {
+			if primer.button(gtx, tr(.Adding) if r.activating else tr(.Add_Licence), .Primary,
+				loading = r.activating, state = .Live if pasted != "" && !r.activating else .Disabled) {
+				add = true
+			}
 			if primer.button(gtx, tr(.Open_Licence_File), leading = .File) {
 				ui.pick_file(gtx, LICENCE_PICK)
 			}
 		}
+		if !r.licensed {
+			licence_benefits(gtx)
+			if ui.row(gtx, gap = 12, align = .Center) {
+				if primer.button(gtx, tr(.Buy_Licence), .Primary if pasted == "" else .Default, trailing = .Link_External) {
+					ui.open_url(gtx, m.buy_url if m.buy_url != "" else BUY_URL)
+				}
+				if r.trial_left > 0 {
+					ui.flexible(gtx, 1)
+					primer.text(gtx, trial_left(gtx, r), .Small, color = primer.color(.Fg_Color_Muted))
+				}
+			}
+			primer.text(gtx, tr(.Licence_Free_Summary), .Small, color = primer.color(.Fg_Color_Muted))
+			primer.text(gtx, tr(.Licence_Year_Summary), .Small, color = primer.color(.Fg_Color_Muted))
+		}
+
+		d := primer.details_open(gtx, &m.licence_details)
+		if primer.details_summary(&d, primer.button(gtx, tr(.Licence_More), .Invisible,
+			trailing = .Chevron_Up if m.licence_details else .Chevron_Down)) {
+			primer.text(gtx, tr(.Licence_Caption), .Small)
+			primer.text(gtx, tr(.Licence_Terms), .Small)
+			primer.text(gtx, trf(gtx, .Licence_Privacy, version.PRODUCT), .Small, color = primer.color(.Fg_Color_Muted))
+		}
+
+		primer.details_close(&d)
 	}
 	if close {
 		m.licence_open = false
 	}
 	if add && pasted != "" && !r.activating && len(pasted) <= command.MAX_PATH {
 		send_licence(gtx, m, r, pasted, file = false)
+	}
+}
+
+// Three compact cards make the paid capabilities easy to scan.
+@(private)
+licence_benefits :: proc(gtx: ^ui.Ctx) {
+	ui.column(gtx, gap = 8, align = .Fill)
+	primer.heading(gtx, tr(.Licence_Pro), level = 2, variant = .Small)
+	ui.row(gtx, gap = 8, align = .Start)
+	for feature, i in ([]struct {text: msg.Msg, icon: primer.Icon}{
+		{.Licence_Compare, .Graph}, {.Scheduled_Scans, .Clock}, {.Licence_Reports, .File},
+	}) {
+		scope := ui.scope_open(gtx, i)
+
+		{
+			ui.flexible(gtx, 1)
+			if ui.sized(gtx, {min = {0, 108}, max = {ui.INF, ui.INF}}) {
+				if primer.card(gtx, "", padding = .Condensed) {
+					w := ui.widget_open(gtx)
+
+					primer.icon(gtx, feature.icon, {0, 0}, 20, primer.color(.Fg_Color_Accent))
+
+					ui.widget_close(gtx, &w, {{20, 20}, 0})
+
+					primer.text(gtx, tr(feature.text), .Small)
+				}
+			}
+		}
+
+		ui.scope_close(&scope)
 	}
 }
 

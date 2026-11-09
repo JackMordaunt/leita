@@ -249,6 +249,7 @@ Model :: struct {
 	// the offer count when one was sent until the host answers, whether it has
 	// answered since the dialog opened, and where Buy goes ("" for BUY_URL).
 	licence_open:     bool,
+	licence_details: bool,
 	licence_text:     ui.Text_State,
 	licence_waiting:  Maybe(u32),
 	licence_answered: bool,

@@ -478,3 +478,10 @@ webhook_testing = Enviando…
 storage_unkept = No se pueden guardar los ajustes o el historial
 settings_unkept = Ajustes: {0}
 history_unkept = Historial: {0}
+
+licence_pro = Desbloquea Pro
+licence_compare = Compara análisis y crecimiento
+licence_reports = Informes PDF y HTML
+licence_free_summary = El análisis, la limpieza y CSV/JSON del análisis actual son gratis para todos.
+licence_year_summary = Un año pagado cubre nuevas versiones. Conserva Pro en ellas al cancelar la renovación.
+licence_more = Condiciones y privacidad

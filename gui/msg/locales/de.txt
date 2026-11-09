@@ -454,3 +454,10 @@ webhook_testing = Wird gesendet…
 storage_unkept = Einstellungen oder Verlauf können nicht gespeichert werden
 settings_unkept = Einstellungen: {0}
 history_unkept = Verlauf: {0}
+
+licence_pro = Pro freischalten
+licence_compare = Scans und Wachstum vergleichen
+licence_reports = PDF- und HTML-Berichte
+licence_free_summary = Scannen, Bereinigung und CSV/JSON des aktuellen Scans sind für alle kostenlos.
+licence_year_summary = Ein bezahltes Jahr deckt neue Versionen ab. Pro bleibt nach Kündigung auf diesen Versionen.
+licence_more = Bedingungen & Datenschutz
