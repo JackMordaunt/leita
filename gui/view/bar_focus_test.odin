@@ -108,3 +108,47 @@ the_keyboard_comes_back_to_the_magnifier_when_a_bar_field_closes :: proc(t: ^tes
 		)
 	}
 }
+
+@(test)
+the_location_keeps_both_buttons_inside_while_editing :: proc(t: ^testing.T) {
+	r: Bar_Rig
+	bar_open(&r)
+	defer bar_close(&r)
+	p := &r.h.p
+
+	inside :: proc(t: ^testing.T, p: ^ui.Probe) {
+		bar := ui.probe_bounds(p, "Location")
+		names := []string{tr(.Scan_Choose), "Search"}
+		for name in names {
+			button := ui.probe_bounds(p, name)
+			testing.expectf(t, button.w > 0 && button.x >= bar.x &&
+				button.x + button.w <= bar.x + bar.w && button.y >= bar.y &&
+				button.y + button.h <= bar.y + bar.h,
+				"%s at %v stays inside location %v", name, button, bar)
+		}
+	}
+	inside(t, p)
+	ui.probe_key(p, .L, {ui.SHORTCUT})
+	run_bar_frames(p)
+	testing.expect(t, r.m.editing)
+	inside(t, p)
+	ui.probe_type(p, "/a/long/path/that/needs/to/stay/clear/of/both/buttons")
+	run_bar_frames(p)
+	inside(t, p)
+	testing.expect(t, ui.probe_click(p, tr(.Scan_Choose)))
+	run_bar_frames(p)
+	pick, picking := ui.probe_picking(p)
+	testing.expect(t, picking)
+	testing.expect_value(t, pick.kind, ui.Pick_Kind.Folder)
+	testing.expect_value(t, pick.start, ui.text_string(&r.m.path))
+	testing.expect(t, ui.probe_pick(p, ""))
+	run_bar_frames(p)
+	inside(t, p)
+	testing.expect(t, ui.probe_click(p, "Search"))
+	run_bar_frames(p)
+	testing.expect(t, r.m.searching)
+	testing.expect_value(t, ui.probe_focus_name(p), "Search")
+	ui.probe_key(p, .Escape)
+	run_bar_frames(p)
+	inside(t, p)
+}

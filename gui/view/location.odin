@@ -131,7 +131,7 @@ location :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result, room: f3
 		keep_trail(m, r.crumbs)
 	}
 	if !trail_shows(m, prog) {
-		location_field(gtx, m, len(m.trail) > 0 && m.trail_generation == m.generation)
+		location_field(gtx, m, len(m.trail) > 0 && m.trail_generation == m.generation, prog != nil && prog.generation != 0)
 		return false
 	}
 	trail(gtx, m, steps_of(gtx, m.trail[:]), crumb_path(gtx, m.trail[:]), room)
@@ -334,19 +334,45 @@ edit_location :: proc(m: ^Model, here: string) {
 // location_field is the bar as a field: Enter scans its path, Escape or a click
 // away puts the steps back, when there are steps to put back.
 @(private)
-location_field :: proc(gtx: ^ui.Ctx, m: ^Model, have: bool) {
+location_field :: proc(gtx: ^ui.Ctx, m: ^Model, have, magnifier: bool) {
+	ui.stack(gtx)
+	width := gtx.constraints.max.x
 	field := primer.text_input(
 		gtx,
 		&m.path,
 		placeholder = tr(.Location_Placeholder),
 		leading = .File_Directory,
-		action = .File_Directory,
-		action_name = tr(.Scan_Choose),
+		trailing = .File_Directory if magnifier else .None,
+		action = .Search if magnifier else .File_Directory,
+		action_name = tr(.Search) if magnifier else tr(.Scan_Choose),
 		block = true,
 		name = tr(.Location),
 	)
+	// jm/ui/primer/forms_text.odin: inner_action derives its focus id with 0xac7.
+	action_id := ui.id_mix(field.id, 0xac7)
+	if magnifier {
+		refocus_magnifier(gtx, m, action_id)
+	}
 	if field.action {
-		ui.pick_folder(gtx, SCAN_PICK, strings.trim_space(ui.text_string(&m.path)))
+		if magnifier {
+			open_search(m)
+		} else {
+			ui.pick_folder(gtx, SCAN_PICK, strings.trim_space(ui.text_string(&m.path)))
+		}
+	}
+	button_focus := ui.focused(gtx) == action_id
+	if magnifier && ui.is_finite(width) {
+		// Primer reserves the trailing visual before its 24px action: border,
+		// 4px action inset, action, 4px margin, 8px gap, then the 16px visual.
+		// A transparent button gives that visual its own keyboard and pointer
+		// action without painting the icon twice or covering the input text.
+		folder_inset :: f32(1 + 4 + 24 + 4 + 8 + 16 + 4)
+		if ui.inset(gtx, {left = width - folder_inset, top = 4}) {
+			if primer.icon_button(gtx, .None, tr(.Scan_Choose), .Invisible, .Small) {
+				ui.pick_folder(gtx, SCAN_PICK, strings.trim_space(ui.text_string(&m.path)))
+			}
+			button_focus = button_focus || ui.focused(gtx) == ui.last_widget(gtx).id
+		}
 	}
 	if m.edit_focus {
 		if field.focused {
@@ -380,7 +406,7 @@ location_field :: proc(gtx: ^ui.Ctx, m: ^Model, have: bool) {
 			m.bar_focus = true
 		}
 	}
-	if m.editing && !m.edit_focus && !field.focused && have {
+	if m.editing && !m.edit_focus && !field.focused && !button_focus && have {
 		m.editing, m.path_long = false, false // focus went elsewhere
 	}
 }

@@ -886,8 +886,8 @@ location_bar is the location bar, or the search field in its place. While it
 shows the trail, a folder button and the magnifier sit inside its right end,
 drawn over the trail, which keeps TRAIL_BUTTON clear there for each: the folder
 opens the platform's folder dialog and scans what it chooses, the magnifier
-turns the bar into the search field. While it shows the field, which has a
-folder button of its own, the magnifier sits beside it.
+turns the bar into the search field. The editable field keeps both buttons
+inside its well too.
 */
 @(private)
 location_bar :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
@@ -923,14 +923,7 @@ location_bar :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
 			}
 		}
 	} else {
-		field := width - (tok.CONTROL_MEDIUM_SIZE + 8 if magnifier else 0)
-		if ui.sized(gtx, {min = {field, 0}, max = {field, ui.INF}}) {
-			location(gtx, m, prog)
-		}
-		if magnifier {
-			search_button(gtx, m)
-			refocus_magnifier(gtx, m)
-		}
+		location(gtx, m, prog)
 	}
 	// A field that closed this frame brings the trail back next frame, and
 	// with it the magnifier inside the bar, a widget of its own: the focus
@@ -951,9 +944,9 @@ trail_room :: proc(magnifier: bool) -> f32 {
 // bar field closes. Not while a dialog is open or one the settings menu chose
 // is about to: the keyboard is the dialog's.
 @(private)
-refocus_magnifier :: proc(gtx: ^ui.Ctx, m: ^Model) {
+refocus_magnifier :: proc(gtx: ^ui.Ctx, m: ^Model, id: ops.Area_Id = 0) {
 	if m.bar_focus && !m.editing && !dialog_open(m) && m.settings_dialog == .None {
-		ui.focus_request(gtx, ui.last_widget(gtx).id)
+		ui.focus_request(gtx, id if id != 0 else ui.last_widget(gtx).id)
 	}
 }
 
