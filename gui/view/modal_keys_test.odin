@@ -61,37 +61,40 @@ run_modal_frames :: proc(p: ^ui.Probe) {
 
 @(test)
 the_window_shortcuts_wait_while_a_modal_dialog_is_open :: proc(t: ^testing.T) {
-	r: Modal_Rig
-	modal_open(&r)
-	defer modal_close(&r)
+	for updates in ([2]bool{false, true}) {
+		r: Modal_Rig
+		modal_open(&r)
+		defer modal_close(&r)
 
-	p := &r.h.p
+		p := &r.h.p
 
-	// A way back to walk, so Alt+Left would have somewhere to go.
-	append(&r.m.back, 7)
-	r.m.about_open = true
-	run_modal_frames(p)
-	testing.expect_value(t, ui.probe_focus_name(p), "Close")
+		// A way back to walk, so Alt+Left would have somewhere to go.
+		append(&r.m.back, 7)
+		r.m.updates_open = updates
+		r.m.about_open = !updates
+		run_modal_frames(p)
+		testing.expect_value(t, ui.probe_focus_name(p), "Close")
 
-	ui.probe_key(p, .R, {ui.SHORTCUT})
-	testing.expect(t, sent(p, command.Scan) == nil, "Ctrl+R does not scan behind the dialog")
-	run_modal_frames(p)
-	ui.probe_key(p, .L, {ui.SHORTCUT})
-	run_modal_frames(p)
-	testing.expect(t, !r.m.editing, "Ctrl+L does not open the location behind the dialog")
-	ui.probe_key(p, .F, {ui.SHORTCUT})
-	run_modal_frames(p)
-	testing.expect(t, !r.m.searching, "Ctrl+F does not open the search behind the dialog")
-	ui.probe_key(p, .Left, {.Alt})
-	run_modal_frames(p)
-	testing.expect_value(t, r.m.dir, query.ROOT)
-	testing.expect_value(t, ui.probe_focus_name(p), "Close")
+		ui.probe_key(p, .R, {ui.SHORTCUT})
+		testing.expect(t, sent(p, command.Scan) == nil, "Ctrl+R does not scan behind the dialog")
+		run_modal_frames(p)
+		ui.probe_key(p, .L, {ui.SHORTCUT})
+		run_modal_frames(p)
+		testing.expect(t, !r.m.editing, "Ctrl+L does not open the location behind the dialog")
+		ui.probe_key(p, .F, {ui.SHORTCUT})
+		run_modal_frames(p)
+		testing.expect(t, !r.m.searching, "Ctrl+F does not open the search behind the dialog")
+		ui.probe_key(p, .Left, {.Alt})
+		run_modal_frames(p)
+		testing.expect_value(t, r.m.dir, query.ROOT)
+		testing.expect_value(t, ui.probe_focus_name(p), "Close")
 
-	// Closed, the shortcuts are the window's again.
-	ui.probe_key(p, .Escape)
-	run_modal_frames(p)
-	testing.expect(t, !r.m.about_open)
-	ui.probe_key(p, .R, {ui.SHORTCUT})
-	_, scanned := sent(p, command.Scan).?
-	testing.expect(t, scanned, "Ctrl+R scans again with the dialog closed")
+		// Closed, the shortcuts are the window's again.
+		ui.probe_key(p, .Escape)
+		run_modal_frames(p)
+		testing.expect(t, !r.m.updates_open && !r.m.about_open)
+		ui.probe_key(p, .R, {ui.SHORTCUT})
+		_, scanned := sent(p, command.Scan).?
+		testing.expect(t, scanned, "Ctrl+R scans again with the dialog closed")
+	}
 }

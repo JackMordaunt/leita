@@ -51,6 +51,7 @@ Msg :: enum u16 {
 	Notices,
 	Notices_Intro,
 	Close,
+	Updates,
 	Check_Updates,
 	Checking_Updates,
 	Update_Current,

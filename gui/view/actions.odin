@@ -153,7 +153,7 @@ walk_history :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
 @(private)
 dialog_open :: proc(m: ^Model) -> bool {
 	return(
-		m.about_open ||
+		m.about_open || m.updates_open ||
 		m.notices_open ||
 		m.licence_open ||
 		m.record_open ||

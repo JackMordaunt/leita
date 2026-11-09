@@ -65,7 +65,7 @@ settings_answer :: proc(d: ^Desk, allocator := context.temp_allocator) -> query.
 	r: query.Settings_Result
 	// Absent, unreadable, and anything that is not light or dark follow the OS.
 	r.theme = .Auto
-	// The unsaved flag is reported even when nothing is kept, so About can
+	// The unsaved flag is reported even when nothing is kept, so Updates can
 	// say that checks are off for this session.
 	if d.update_save_failed {
 		r.automatic_checks_unsaved = true
@@ -143,7 +143,7 @@ remember_updates :: proc(d: ^Desk, on: bool) {
 }
 
 // remember_dismiss hides the notice for version until a different one is
-// published. About can still show it.
+// published. Updates can still show it.
 remember_dismiss :: proc(d: ^Desk, version: string, allocator := context.allocator) {
 	if d.settings != nil {
 		keep_setting(d, settings.UPDATE_DISMISSED, version)

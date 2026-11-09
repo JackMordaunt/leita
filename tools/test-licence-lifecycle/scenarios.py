@@ -84,11 +84,11 @@ def show_licence():
     ]
 
 
-def open_about():
+def open_updates():
     return [
         "-await", "Done",
         "-click", "Settings",
-        "-click", "About Leita",
+        "-click", "Updates",
         "-await", host.UPDATE_PRIVACY,
         "-await", AUTOMATIC,
     ]
@@ -355,7 +355,7 @@ def pro_later_ineligible(bins, theme="light", png=None):
 
 def update_explicit_only(bins, theme="light", png=None):
     work = host.make_work("leita-idle-")
-    steps = open_about() + [
+    steps = open_updates() + [
         "-absent", host.CHECKING,
         "-advance", "20",
         "-absent", host.CHECKING,
@@ -379,10 +379,10 @@ def update_explicit_only(bins, theme="light", png=None):
 
 def update_check_available(bins, theme="light", idle_png=None, checking_png=None, available_png=None):
     work = host.make_work("leita-check-")
-    steps = open_about()
+    steps = open_updates()
     if idle_png:
         steps += ["-png", str(idle_png)]
-    steps += ["-click", "Check for updates", "-await", host.CHECKING]
+    steps += ["-click", "Check now", "-await", host.CHECKING]
     if checking_png:
         steps += ["-png", str(checking_png)]
     steps += ["-await", AVAILABLE]
@@ -402,10 +402,10 @@ def update_check_available(bins, theme="light", idle_png=None, checking_png=None
 
 
 def update_apply(bins, theme="light", png=None):
-    """About stays open. Update on the banner is under it, so click the top one."""
+    """Updates stays open. Update on the banner is under it, so click the top one."""
     work = host.make_work("leita-apply-")
-    steps = open_about() + [
-        "-click", "Check for updates",
+    steps = open_updates() + [
+        "-click", "Check now",
         "-await", AVAILABLE,
         "-absent", DOWNLOAD,
         "-click-top", UPDATE_BUTTON,
@@ -431,7 +431,7 @@ def update_apply(bins, theme="light", png=None):
 
 def update_offline(bins, theme="light", png=None):
     work = host.make_work("leita-uoff-")
-    steps = open_about() + ["-click", "Check for updates", "-await", host.UPDATE_UNREACHABLE]
+    steps = open_updates() + ["-click", "Check now", "-await", host.UPDATE_UNREACHABLE]
     if png:
         steps += ["-png", str(png)]
     try:
@@ -442,10 +442,10 @@ def update_offline(bins, theme="light", png=None):
 
 
 def update_ineligible(bins, theme="light", png=None):
-    """About explains a later release and offers Download. The asset is not fetched."""
+    """Updates explains a later release and offers Download. The asset is not fetched."""
     work = host.make_work("leita-inelig-")
-    steps = open_about() + [
-        "-click", "Check for updates",
+    steps = open_updates() + [
+        "-click", "Check now",
         "-await", AVAILABLE_LATE,
         "-await", LATER_CANDIDATE,
         "-await", DOWNLOAD,
@@ -491,7 +491,7 @@ def _release_ok(server):
 def update_opt_in(bins, theme="light", opt_in_png=None, notice_png=None, dismissed_png=None, kept_png=None):
     """Checks stay off, one opted-in signed check runs, and dismissing hides that version."""
     work = host.make_work("leita-opt-")
-    steps = open_about() + [
+    steps = open_updates() + [
         "-advance", "20",
         "-absent", host.CHECKING,
         "-absent", AVAILABLE,
@@ -518,7 +518,7 @@ def update_opt_in(bins, theme="light", opt_in_png=None, notice_png=None, dismiss
         steps += ["-png", str(dismissed_png)]
     steps += [
         "-click", "Settings",
-        "-click", "About Leita",
+        "-click", "Updates",
         "-await", AVAILABLE,
         "-await", COVERED_CANDIDATE,
         "-await", AUTOMATIC,

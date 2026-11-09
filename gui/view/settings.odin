@@ -90,7 +90,7 @@ set_theme :: proc(gtx: ^ui.Ctx, m: ^Model, choice: query.Theme_Choice) {
 /*
 settings_menu is the gear at the end of the toolbar and the menu it opens, which
 holds everything the bar does but search: Export, Stop or Rescan, Monitoring,
-History, the licence, the language, the theme and About. Kept in one menu, the
+History, the licence, the language, the theme, Updates and About. Kept in one menu, the
 bar is the location and the gear whatever the window's width or the scan's
 state.
 
@@ -121,6 +121,8 @@ settings_menu :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result, siz
 			licence_show(m)
 		case .History:
 			m.record_open = true
+		case .Updates:
+			m.updates_open = true
 		case .About:
 			m.about_open = true
 		}
@@ -162,6 +164,9 @@ settings_menu :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result, siz
 	}
 	language_item(&menu, m)
 	theme_item(&menu, m)
+	if primer.action_menu_item(&menu, tr(.Updates), leading = .Sync) {
+		m.settings_dialog = .Updates
+	}
 	if primer.action_menu_item(&menu, trf(gtx, .About, version.PRODUCT), leading = .Info) {
 		m.settings_dialog = .About
 	}
@@ -223,4 +228,5 @@ Settings_Dialog :: enum u8 {
 	Licence,
 	History,
 	About,
+	Updates,
 }

@@ -25,6 +25,7 @@ about_frame :: proc(gtx: ^ui.Ctx, user: rawptr) {
 		settings_menu(gtx, m, nil)
 	}
 	about_dialog(gtx, m)
+	updates_dialog(gtx, m)
 	notices_dialog(gtx, m)
 }
 
@@ -49,6 +50,7 @@ about_names_the_product_and_its_maker :: proc(t: ^testing.T) {
 	testing.expect(t, choose(&h.p, &m, "About Leita"))
 	ui.probe_advance(&h.p, 10, 1.0 / 60)
 	testing.expect(t, m.about_open)
+	testing.expect(t, !ui.probe_tagged(&h.p, "Check now"), "updates have their own settings entry")
 	testing.expect(t, ui.probe_tagged(&h.p, copyright), "the maker and the year")
 	testing.expect(t, ui.probe_tagged(&h.p, "mordaunt.dev/leita"), "the product's page")
 	testing.expect(t, ui.probe_click_top(&h.p, "Close"))
@@ -98,12 +100,12 @@ about_opens_the_licences_of_what_leita_is_built_on :: proc(t: ^testing.T) {
 	testing.expect(t, !m.notices_open, "Close closed it")
 }
 
-// About checks for updates only when asked: opening it sends nothing; Check
-// for updates sends Check_Update; and what the host found is shown, with Update
+// Updates checks only when asked: opening it sends nothing; Check now
+// sends Check_Update; and what the host found is shown, with Update
 // where this copy can be replaced in place and Download, the release page,
 // where it cannot.
 @(test)
-about_checks_for_updates_on_request_and_shows_the_result :: proc(t: ^testing.T) {
+updates_checks_for_updates_on_request_and_shows_the_result :: proc(t: ^testing.T) {
 	m: Model
 	defer model_destroy(&m)
 	fonts := []ops.Font_Ref {
@@ -117,10 +119,13 @@ about_checks_for_updates_on_request_and_shows_the_result :: proc(t: ^testing.T) 
 	defer render.headless_destroy(&h)
 
 	PAGE :: "https://example.test/releases/latest"
-	testing.expect(t, choose(&h.p, &m, "About Leita"))
+	testing.expect(t, choose(&h.p, &m, "Updates"))
 	ui.probe_advance(&h.p, 10, 1.0 / 60)
-	testing.expect(t, ui.probe_tagged(&h.p, "Check for updates"), "the button is there")
-	testing.expect(t, sent(&h.p, command.Check_Update) == nil, "opening About checks nothing")
+	testing.expect(t, ui.probe_tagged(&h.p, "Check now"), "the button is there")
+	auto := ui.probe_bounds(&h.p, "Check for updates automatically")
+	check := ui.probe_bounds(&h.p, "Check now")
+	testing.expect(t, auto.y < check.y + check.h && check.y < auto.y + auto.h, "Auto and Check now share a row")
+	testing.expect(t, sent(&h.p, command.Check_Update) == nil, "opening Updates checks nothing")
 	testing.expect(
 		t,
 		!ui.probe_tagged(&h.p, "This is the latest version of Leita."),
@@ -130,7 +135,7 @@ about_checks_for_updates_on_request_and_shows_the_result :: proc(t: ^testing.T) 
 		t,
 		ui.probe_tagged(
 			&h.p,
-			"Checks stay off until you turn them on. A check asks GitHub for the public release only. Nothing about you or your disks is sent, and Leita never installs a release by itself.",
+			"Checks stay off until you turn them on. A check asks the update server for the public release only. Nothing about you or your disks is sent, and Leita never installs a release by itself.",
 		),
 	)
 	testing.expect(
@@ -138,14 +143,14 @@ about_checks_for_updates_on_request_and_shows_the_result :: proc(t: ^testing.T) 
 		ui.probe_tagged(&h.p, "Check for updates automatically"),
 		"automatic checks are offered, off until chosen",
 	)
-	testing.expect(t, sent(&h.p, command.Automatic_Checks) == nil, "opening About does not opt in")
+	testing.expect(t, sent(&h.p, command.Automatic_Checks) == nil, "opening Updates does not opt in")
 	testing.expect(t, ui.probe_click_top(&h.p, "Check for updates automatically"))
 	if got, ok := sent(&h.p, command.Automatic_Checks).?;
-	   testing.expect(t, ok, "the checkbox opts in") {
+	   testing.expect(t, ok, "the switch opts in") {
 		testing.expect(t, got.on)
 	}
 
-	testing.expect(t, ui.probe_click_top(&h.p, "Check for updates"))
+	testing.expect(t, ui.probe_click_top(&h.p, "Check now"))
 	testing.expect(t, sent(&h.p, command.Check_Update) != nil, "the click asks the host to check")
 	if auto, ok := sent(&h.p, command.Automatic_Checks).?; ok {
 		testing.expect(t, !auto.on, "the manual check does not turn automatic checks on")
@@ -250,7 +255,7 @@ about_checks_for_updates_on_request_and_shows_the_result :: proc(t: ^testing.T) 
 @(private = "file")
 checks_box_line :: proc(p: ^ui.Probe) -> string {
 	said := ui.probe_semantics(p, context.temp_allocator)
-	mark := `checkbox "Check for updates automatically"`
+	mark := `switch "Check for updates automatically"`
 	at := strings.index(said, mark)
 	if at < 0 {
 		return ""
@@ -262,7 +267,7 @@ checks_box_line :: proc(p: ^ui.Probe) -> string {
 	return rest
 }
 
-// The checkbox shows the click at once. A host answer that could not save
+// The switch shows the click at once. A host answer that could not save
 // the choice clears that, leaves the box off, and says checks are off for
 // this session. It does not say the click was kept.
 @(test)
@@ -283,7 +288,7 @@ a_failed_update_choice_clears_the_optimistic_checkbox :: proc(t: ^testing.T) {
 		"Automatic checks are off for this session. The choice could not be saved. The saved choice applies the next time %s opens.",
 		version.PRODUCT,
 	)
-	testing.expect(t, choose(&h.p, &m, "About Leita"))
+	testing.expect(t, choose(&h.p, &m, "Updates"))
 	ui.probe_advance(&h.p, 10, 1.0 / 60)
 	testing.expect(t, !ui.probe_tagged(&h.p, warning), "a saved session shows no warning")
 	testing.expect(t, !strings.contains(checks_box_line(&h.p), " checked"), "the box starts off")

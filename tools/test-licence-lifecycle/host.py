@@ -33,7 +33,7 @@ REPORTS_LOCKED = "PDF and HTML reports need a licence now the 30-day Pro evaluat
 TRIAL_OVER = "Your 30-day Pro evaluation has ended"
 CHECKING = "Checking for updates…"
 UPDATE_PRIVACY = (
-    "Checks stay off until you turn them on. A check asks GitHub for the public release only. "
+    "Checks stay off until you turn them on. A check asks the update server for the public release only. "
     "Nothing about you or your disks is sent, and Leita never installs a release by itself."
 )
 UPDATE_UNREACHABLE = "Leita could not reach the release page. Check the connection."

@@ -22,6 +22,7 @@ every_dialog_opens_says_what_it_is_and_closes :: proc(t: ^testing.T) {
 		item, title, says: string,
 	}
 	dialogs := []Dialog {
+		{"Updates", `dialog "Updates" modal`, `button "Check now"`},
 		{"About Leita", `dialog "About Leita" modal`, `text "Version `},
 		{"Licence", `dialog "Licence" modal`, `text "You can try Pro for 30 more days."`},
 		{"Monitoring", `dialog "Monitoring" modal`, `text "No place is watched yet."`},

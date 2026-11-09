@@ -256,6 +256,7 @@ Model :: struct {
 	trial_seen:       bool, // the trial banner was dismissed, until leita next starts
 	drawn:            bool, // a frame is done: no licence answer now means locked (unlocked)
 	buy_url:          string,
+	updates_open:     bool, // the Updates settings dialog
 	about_open:       bool, // the About dialog (about.odin)
 	record_open:      bool, // the History dialog (record.odin)
 	record_list:      ui.List_State,
@@ -445,6 +446,7 @@ view :: proc(gtx: ^ui.Ctx, user: rawptr) {
 	export_dialog(gtx, m, prog)
 	licence_dialog(gtx, m)
 	about_dialog(gtx, m)
+	updates_dialog(gtx, m)
 	record_dialog(gtx, m)
 	notices_dialog(gtx, m)
 	monitor_dialog(gtx, m)

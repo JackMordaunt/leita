@@ -4025,12 +4025,12 @@ publish_release :: proc(t: ^testing.T, dir, build, version: string, priv: ^ed255
 	testing.expect(t, os.write_entire_file(fmt.tprintf("%s/sha256sums.txt.sig", dir), sig[:]) == nil)
 }
 
-// About asks the release nothing until Check for updates is clicked, then reads
+// Updates asks the release nothing until Check now is clicked, then reads
 // it where the host was told and says what it holds. installed's path contains
 // /.mount_, which install_of reports as an AppImage, so a newer release is
 // Download. A release that cannot be reached says so.
 @(test)
-about_checks_the_release_on_request_only :: proc(t: ^testing.T) {
+updates_checks_the_release_on_request_only :: proc(t: ^testing.T) {
 	root := fixture(t, "update")
 	defer os.remove_all(root)
 	release := fmt.tprintf("%s-release", root)
@@ -4048,10 +4048,10 @@ about_checks_the_release_on_request_only :: proc(t: ^testing.T) {
 	rig_open(&r, root, release_base = release, update_key = pub[:], update_exe = installed)
 	defer rig_close(&r)
 	testing.expect(t, settle(&r, "Done"))
-	testing.expect(t, choose(&r, "About Leita"))
+	testing.expect(t, choose(&r, "Updates"))
 	ui.probe_advance(&r.p, 10, 1.0 / 60)
 	hand_on(&r)
-	testing.expect(t, settle(&r, "Check for updates"), "About offers the check")
+	testing.expect(t, settle(&r, "Check now"), "Updates offers the check")
 	// Given time to have asked, it has not.
 	for _ in 0 ..< 20 {
 		ui.probe_advance(&r.p, 5, 1.0 / 60)
@@ -4064,7 +4064,7 @@ about_checks_the_release_on_request_only :: proc(t: ^testing.T) {
 	)
 	testing.expect(t, !ui.probe_tagged(&r.p, "Checking for updates…"))
 
-	testing.expect(t, ui.probe_click_top(&r.p, "Check for updates"))
+	testing.expect(t, ui.probe_click_top(&r.p, "Check now"))
 	hand_on(&r)
 	testing.expect(
 		t,
@@ -4083,7 +4083,7 @@ about_checks_the_release_on_request_only :: proc(t: ^testing.T) {
 	testing.expect(t, read_err == nil)
 	os.remove_all(release)
 	publish_release(t, release, string(body), "v1.0.0\n", &key)
-	testing.expect(t, ui.probe_click_top(&r.p, "Check for updates"))
+	testing.expect(t, ui.probe_click_top(&r.p, "Check now"))
 	hand_on(&r)
 	testing.expect(
 		t,
@@ -4093,7 +4093,7 @@ about_checks_the_release_on_request_only :: proc(t: ^testing.T) {
 
 	// No release at that base: the failure is said, not a crash or a hang.
 	os.remove_all(release)
-	testing.expect(t, ui.probe_click_top(&r.p, "Check for updates"))
+	testing.expect(t, ui.probe_click_top(&r.p, "Check now"))
 	hand_on(&r)
 	testing.expect(t, settle(&r, "The latest release has no build of Leita for this system."))
 }

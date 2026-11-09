@@ -199,7 +199,7 @@ writes it for a program.
   from the receipt was kept beside it, leita sends that key once more, to the
   same address. If that request cannot reach the server, or the server has no
   line, this copy stays free and says so, and the licence already kept stays.
-  Manual checks in About and `leita update --check`, plus automatic checks
+  Manual checks in Settings → Updates and `leita update --check`, plus automatic checks
   if you enable them, read the latest release on GitHub,
   `releases/latest/download`: a GET for
   `sha256sums.txt`, its signature, `version.txt`, `released.txt` and, if you
@@ -320,12 +320,12 @@ arguments: `/Applications/Leita.app/Contents/MacOS/Leita ~ --report usage.pdf`.
 ## Updating
 
 Leita never installs an update automatically. Automatic checks are off by
-default. Enable them in About to check once when the window opens and once
+default. Enable Auto in Settings → Updates to check once when the window opens and once
 a day while it stays open. A notice offers the release notes and an explicit
 Update or Download action; dismissing it hides that version. Turning checks
 off stops future scheduled checks. No scan or disk data is sent.
 
-You can always check manually in About or run
+You can always check manually in Settings → Updates or run
 `leita update --check`: it prints this version and the latest release's, and
 exits 0 when they match, 2 when a newer one is out and 1 when it could not
 ask or the release signature did not verify. `leita update` downloads the new
@@ -336,7 +336,7 @@ again to use the new one. The updater locks the installation, keeps the old
 program beside it as `leita.old` (`leita.exe.old` on Windows), and replaces
 the executable in one filesystem operation. An empty `<program>.update.lock`
 stays beside it so later updates lock the same file. An interruption before
-replacement leaves the installed program in place. In the window, About has Check for updates; a
+replacement leaves the installed program in place. In the window, Settings → Updates has Check now; a
 newer release is offered as Update, which replaces the window the same way,
 or as Download, the release page, for a copy that is not replaced in place.
 

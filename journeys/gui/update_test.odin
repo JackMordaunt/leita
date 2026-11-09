@@ -47,7 +47,7 @@ publish :: proc(t: ^testing.T, dir, build, version: string, priv: ^ed25519.Priva
 }
 
 /*
-Story: a person updates Leita when they choose to. About checks the release
+Story: a person updates Leita when they choose to. Updates checks the release
 page only when asked; a newer signed release is named, Update installs it over
 this copy, and the window says to restart. Asked again, it is the latest. A
 release signed by anyone else is refused and replaces nothing.
@@ -87,15 +87,15 @@ an_update_is_found_and_installed_when_asked :: proc(t: ^testing.T) {
 	testing.expect(t, settle(&w, "Done"))
 	testing.expect(t, click(&w, "Settings"))
 	frames(&w, 10)
-	testing.expect(t, click_top(&w, "About Leita"))
+	testing.expect(t, click_top(&w, "Updates"))
 	frames(&w, 20)
 	testing.expectf(
 		t,
-		settle(&w, "Check for updates", seconds = 10),
-		"About offers the check:\n%s",
+		settle(&w, "Check now", seconds = 10),
+		"Updates offers the check:\n%s",
 		show(&w),
 	)
-	testing.expect(t, click_top(&w, "Check for updates"))
+	testing.expect(t, click_top(&w, "Check now"))
 	testing.expectf(
 		t,
 		settle(&w, "Version v9.9.9 of Leita is available.", seconds = 30),
@@ -115,7 +115,7 @@ an_update_is_found_and_installed_when_asked :: proc(t: ^testing.T) {
 	testing.expect_value(t, string(body), "the newer window")
 
 	// Asked again, the copy is the release's.
-	testing.expect(t, click_top(&w, "Check for updates"))
+	testing.expect(t, click_top(&w, "Check now"))
 	testing.expectf(
 		t,
 		settle(&w, "This is the latest version of Leita.", seconds = 30),
@@ -127,7 +127,7 @@ an_update_is_found_and_installed_when_asked :: proc(t: ^testing.T) {
 	other: ed25519.Private_Key
 	testing.expect(t, ed25519.private_key_generate(&other), "a forger's key")
 	publish(t, release, "a forged window", "v9.9.10\n", &other)
-	testing.expect(t, click_top(&w, "Check for updates"))
+	testing.expect(t, click_top(&w, "Check now"))
 	testing.expectf(
 		t,
 		settle(

@@ -199,7 +199,7 @@ Unwatch :: struct {
 }
 
 // Check_Update asks the release page whether a newer Leita is out, and says what
-// it found in query.Update. About sends it when a person asks. An opted-in
+// it found in query.Update. Updates sends it when a person asks. An opted-in
 // window also sends the same check at startup and once a day; that path is
 // the host's, and it never installs.
 Check_Update :: struct {}
@@ -218,7 +218,7 @@ Automatic_Checks :: struct {
 }
 
 // Dismiss_Update hides the quiet notice for version until a different release
-// is published. About can still show that release.
+// is published. Updates can still show that release.
 Dismiss_Update :: struct {
 	version: Text,
 }

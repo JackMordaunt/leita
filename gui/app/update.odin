@@ -11,7 +11,7 @@ import "../../version"
 import "../query"
 
 /*
-Updates, on the desk: About's Check for updates, and the one startup check
+Updates, on the desk: Updates' Check now, and the one startup check
 and one daily check when the person has opted in. Nothing installs unless
 they click Update, and an ineligible release is not that click.
 
@@ -225,7 +225,7 @@ update_answer :: proc(d: ^Desk) -> query.Update_Result {
 }
 
 // update_notice_due is the quiet banner: a release we can name, not the one
-// whose notice was dismissed. About still shows that release.
+// whose notice was dismissed. Updates still shows that release.
 @(private)
 update_notice_due :: proc(d: ^Desk, latest: string, coverage: query.Update_Coverage) -> bool {
 	if latest == "" || latest == d.update_dismissed {

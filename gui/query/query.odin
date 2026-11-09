@@ -331,7 +331,7 @@ Licence_Result :: struct {
 	build_covered: bool,
 }
 
-// Update is where a check for a newer Leita stands, which About and the
+// Update is where a check for a newer Leita stands, which Updates and the
 // release notice show. It stays Idle until a person asks, or until they have
 // opted in and the startup or daily check runs. A check does not install.
 Update :: struct {}
@@ -391,7 +391,7 @@ Update_Result :: struct {
 	detail:    string, // English, from the update package, when problem is Other
 	page:      string, // where to download a release by hand
 	// notice is the quiet banner. A dismissed version leaves it false while
-	// About still shows the same release.
+	// Updates still shows the same release.
 	notice:       bool,
 	coverage:     Update_Coverage,
 	paid_through: string, // canonical instant, "" when coverage is None

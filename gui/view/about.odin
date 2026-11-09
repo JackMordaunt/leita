@@ -1,4 +1,3 @@
-//review:ignore history-coupled-file this layout-only change wraps the existing caption; checkbox commands and existing About assertions are unchanged
 package leita_view
 
 import "core:fmt"
@@ -18,9 +17,8 @@ About: About in the settings menu opens a dialog that says what this is and
 whose: the mark and the name, the version, the business that makes it, what
 it is for, the licence it runs under as the licence dialog says it, where to
 read more, and a link to the licences of what it is built on, which opens a
-dialog of every component's notice in its place. Under the version it offers
-to check for updates when asked, and to opt in to one check at startup and
-one a day. Neither check installs a release.
+dialog of every component's notice in its place. Updates has its own settings
+entry, with explicit installation and optional startup and daily checks.
 */
 
 // BUSINESS is who makes and sells leita, as LICENSE.md names the Licensor.
@@ -61,7 +59,6 @@ about_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 				)
 			}
 		}
-		update_check(gtx, m)
 		primer.text(gtx, tr(.Tagline), weight = .Semibold)
 		primer.text(gtx, tr(.Explainer))
 		if line := licence_line(gtx); line != "" {
@@ -86,11 +83,28 @@ about_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 	}
 }
 
+// updates_dialog keeps update preferences and explicit actions together.
+@(private)
+updates_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
+	if !m.updates_open {
+		return
+	}
+	close := false
+	buttons := [1]primer.Dialog_Button{{content = tr(.Close), clicked = &close}}
+	if primer.dialog(gtx, &m.updates_open, tr(.Updates), footer = buttons[:], width = .Medium) {
+		ui.column(gtx, gap = 12, align = .Start)
+		update_check(gtx, m)
+	}
+	if close {
+		m.updates_open = false
+	}
+}
+
 /*
-update_check is the Check for updates button and what the host found. The
+update_check is the Check now button and what the host found. The
 button sends command.Check_Update. A newer release that this copy may take
 is Update; one a package owns, or one outside the paid-through date, is
-Download, which opens the release page. The checkbox is the opt-in, off
+Download, which opens the release page. The switch is the opt-in, off
 until the person turns it on.
 */
 @(private)
@@ -98,7 +112,7 @@ update_check :: proc(gtx: ^ui.Ctx, m: ^Model) {
 	r, _ := ui.need(gtx, query.Update{}, query.Update_Result)
 	s, _ := ui.need(gtx, query.Settings{}, query.Settings_Result)
 	if s != nil {
-		// A failed write is off for this session, so the optimistic box
+		// A failed write is off for this session, so the optimistic switch
 		// follows that instead of the click. A saved answer drops it once
 		// the host agrees.
 		if s.automatic_checks_unsaved {
@@ -111,24 +125,31 @@ update_check :: proc(gtx: ^ui.Ctx, m: ^Model) {
 	busy := state == .Checking || state == .Applying
 	offer := r != nil && (state == .Available || (state == .Failed && r.problem == .Ineligible))
 	may_apply := offer && r.can_apply && r.coverage != .Later && r.coverage != .Unstamped
+	on := m.checks_want.? or_else (s != nil && s.automatic_checks)
 	if ui.row(gtx, gap = 8, align = .Center) {
+		primer.text(gtx, tr(.Theme_Auto))
+		if primer.toggle_switch(gtx, &on, tr(.Automatic_Checks), size = .Small, label_on = "", label_off = "") {
+			m.checks_want = on
+			ui.command(gtx, command.Command(command.Automatic_Checks{on = on}))
+		}
 		if primer.button(gtx, tr(.Check_Updates), size = .Small, inactive = busy) && !busy {
 			ui.command(gtx, command.Command(command.Check_Update{}))
 		}
-		if offer {
-			if may_apply {
-				if primer.button(gtx, tr(.Update_Now), .Primary, .Small) {
-					ui.command(gtx, command.Command(command.Apply_Update{}))
-				}
-			} else if primer.button(
-				gtx,
-				tr(.Download_Update),
-				.Primary,
-				.Small,
-				trailing = .Link_External,
-			) {
-				ui.open_url(gtx, r.page)
+	}
+	if offer {
+		ui.row(gtx, gap = 8, align = .Center)
+		if may_apply {
+			if primer.button(gtx, tr(.Update_Now), .Primary, .Small) {
+				ui.command(gtx, command.Command(command.Apply_Update{}))
 			}
+		} else if primer.button(
+			gtx,
+			tr(.Download_Update),
+			.Primary,
+			.Small,
+			trailing = .Link_External,
+		) {
+			ui.open_url(gtx, r.page)
 		}
 	}
 	if line := update_line(gtx, r); line != "" {
@@ -149,15 +170,6 @@ update_check :: proc(gtx: ^ui.Ctx, m: ^Model) {
 		.Small,
 		color = primer.color(.Fg_Color_Muted),
 	)
-	on := m.checks_want.? or_else (s != nil && s.automatic_checks)
-	if primer.checkbox(
-		gtx,
-		&on,
-		tr(.Automatic_Checks),
-	) {
-		m.checks_want = on
-		ui.command(gtx, command.Command(command.Automatic_Checks{on = on}))
-	}
 	primer.text(
 		gtx,
 		trf(gtx, .Automatic_Checks_Caption, version.PRODUCT),
