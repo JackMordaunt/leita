@@ -1,0 +1,52 @@
+package leita_app
+
+import "core:fmt"
+import "core:os"
+import "core:testing"
+
+import "../../history"
+import "../query"
+
+// The record names what each action did, so the window can tell a move to the
+// Trash from a deletion, and a store that would not open is named with its reason.
+@(test)
+the_record_carries_each_actions_kind_and_a_missing_stores_reason :: proc(t: ^testing.T) {
+	dir := fmt.tprintf("/tmp/leita-record-kind-%d", os.get_pid())
+	_ = os.make_directory(dir)
+	defer os.remove_all(dir)
+
+	path := fmt.tprintf("%s/history.db", dir)
+	st: history.Store
+	testing.expect(t, history.open(&st, path) == nil)
+	defer history.close(&st)
+
+	done := []history.Action {
+		{1, .Trash, "/a", "", 1, false},
+		{2, .Rename, "/b", "c", 1, false},
+		{3, .Delete, "/d", "", 1, false},
+		{4, .Empty_Trash, "/e", "", 1, false},
+	}
+	testing.expect(t, history.record(&st, done) == nil)
+	d := Desk {
+		history = &st,
+	}
+	r := record_answer(&d)
+	testing.expect(t, r.kept)
+	testing.expect_value(t, len(r.actions), 4)
+	// Newest first.
+	kinds := [4]query.Action_Kind{.Empty_Trash, .Delete, .Rename, .Trash}
+	for k, i in kinds {
+		if i < len(r.actions) {
+			testing.expect_value(t, r.actions[i].kind, k)
+		}
+	}
+
+	missing := Desk {
+		history_wanted  = "/x/history.db",
+		history_problem = "unable to open",
+	}
+	got := record_answer(&missing)
+	testing.expect(t, !got.kept)
+	testing.expect_value(t, got.store, "/x/history.db")
+	testing.expect_value(t, got.why, "unable to open")
+}

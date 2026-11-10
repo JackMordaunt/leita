@@ -6,6 +6,7 @@ import "core:unicode/utf8"
 
 import "jm:ui"
 import "jm:ui/design"
+import "jm:ui/ops"
 import "jm:ui/primer"
 import tok "jm:ui/primer/tokens"
 
@@ -37,9 +38,14 @@ reclaim_panel :: proc(gtx: ^ui.Ctx, m: ^Model) {
 		query.Reclaim_Result,
 	)
 	if r == nil || r.generation != m.generation || !r.ready {
+		// Reclaim looks once the scan is over: say so only while one runs, not in
+		// the moment after it, while the host is still looking.
+		prog, _ := ui.need(gtx, query.Progress{}, query.Progress_Result)
 		if ui.row(gtx, gap = 8, align = .Center) {
 			primer.spinner(gtx, .Small, label = tr(.Looking))
-			primer.text(gtx, tr(.Reclaim_After_Scan), color = primer.color(.Fg_Color_Muted))
+			if prog != nil && prog.state == .Scanning {
+				primer.text(gtx, tr(.Reclaim_After_Scan), color = primer.color(.Fg_Color_Muted))
+			}
 		}
 		return
 	}
@@ -49,7 +55,20 @@ reclaim_panel :: proc(gtx: ^ui.Ctx, m: ^Model) {
 		return
 	}
 	here := crumb_path(gtx, m.trail[:]) if len(m.trail) > 0 else ""
-	primer.text(gtx, trf(gtx, .Reclaim_Total, human.bytes(r.bytes)), weight = .Semibold)
+	// What is reclaimable stays in view; the caveat on how much a delete frees
+	// sits behind the icon.
+	if ui.row(gtx, gap = 4, align = .Center) {
+		primer.text(gtx, trf(gtx, .Reclaim_Total, human.bytes(r.bytes)), weight = .Semibold)
+		primer.icon_button(
+			gtx,
+			.Info,
+			trf(gtx, .About, tr(.Reclaim_Info_Topic)),
+			.Invisible,
+			size = .Small,
+			description = tr(.Reclaim_Info),
+			tooltip_direction = .E,
+		)
+	}
 
 	// The Trash is one thing with one action, so it stands above the list, always
 	// in view, rather than at the end of it to be scrolled to.
@@ -130,81 +149,153 @@ reclaim_row :: proc(gtx: ^ui.Ctx, i: int, user: rawptr) {
 	if row.item >= 0 {
 		it := g.items[row.item]
 		size := human.bytes(it.bytes)
-		room := width - text_width(gtx, size, .Small) - 12 - primer.CHOICE_BOX - primer.CHOICE_GAP
+		room := width - SIZE_WIDTH - 12 - primer.CHOICE_BOX - primer.CHOICE_GAP
 		if ui.row(gtx, gap = 12, align = .Center) {
 			ui.flexible(gtx, 1)
 			tick := is_chosen(m, it)
-			if primer.checkbox(
-				gtx,
-				&tick,
-				label = cut_path(gtx, safe(gtx, relative_path(it.path, l.here)), room),
-				caption = modified_caption(it),
-			) {
-				m.reclaim_pick[it.node] = tick
+			shown := safe(gtx, relative_path(it.path, l.here))
+			label := cut_path(gtx, shown, room)
+			cut := label != shown
+			// A path cut to its room says the whole in a tooltip, and to a reader
+			// as its name; a path that fits says nothing more. The stack puts the
+			// tooltip over the checkbox, not at the row's start.
+			if ui.stack(gtx) {
+				if primer.checkbox(
+					gtx,
+					&tick,
+					label = label,
+					caption = modified_caption(it),
+					name = safe(gtx, it.path) if cut else "",
+				) {
+					m.reclaim_pick[it.node] = tick
+				}
+				if cut {
+					primer.tooltip(gtx, raw_tip_text(gtx, it.path), ui.last_widget(gtx))
+				}
 			}
-			primer.text(gtx, size, .Small)
-			primer.tooltip(gtx, tr(.Folder_Charged), ui.last_widget(gtx))
+			size_cell(gtx, size)
 		}
 		return
 	}
 
 	total := human.bytes(g.bytes)
-	room := width - text_width(gtx, total, .Medium, .Semibold) - 12
 	if ui.row(gtx, gap = 12, align = .Center) {
 		ui.flexible(gtx, 1)
-		tick := true
-		for it in g.items {
-			tick &&= is_chosen(m, it)
-		}
-		// The reason under the box rather than as its caption, so it is cut to
-		// the room the total leaves.
-		if ui.column(gtx, gap = 2) {
-			if primer.checkbox(gtx, &tick, label = trf(gtx, .Reclaim_All, g.name)) {
-				for it in g.items {
-					m.reclaim_pick[it.node] = tick
-				}
+		all, some := header_state(m, g)
+		tick := all
+		// Why it is safe sits behind the icon: a sentence among the folders
+		// would be cut, or push them down.
+		if ui.row(gtx, gap = 4, align = .Center) {
+			if primer.checkbox(
+				gtx,
+				&tick,
+				label = trf(gtx, .Reclaim_All, g.name),
+				indeterminate = some,
+			) {
+				header_toggle(m, g)
 			}
-			if ui.inset(gtx, {left = primer.CHOICE_BOX + primer.CHOICE_GAP}) {
-				primer.truncate(
-					gtx,
-					g.reason,
-					max_width = room - primer.CHOICE_BOX - primer.CHOICE_GAP,
-					size = .Small,
-					color = primer.color(.Fg_Color_Muted),
-				)
-			}
+			reason_info(gtx, g)
 		}
-		primer.text(gtx, total, weight = .Semibold)
+		size_cell(gtx, total, .Medium, .Semibold)
+	}
+}
+
+// reason_info is the info icon that says why a group is safe to delete.
+@(private)
+reason_info :: proc(gtx: ^ui.Ctx, g: query.Reclaim_Group, loc := #caller_location) {
+	primer.icon_button(
+		gtx,
+		.Info,
+		trf(gtx, .About, g.name),
+		.Invisible,
+		size = .Small,
+		description = g.reason,
+		tooltip_direction = .E,
+		loc = loc,
+	)
+}
+
+// size_cell is a size right-aligned in the column the sizes of Reclaim share.
+@(private)
+size_cell :: proc(
+	gtx: ^ui.Ctx,
+	size: string,
+	text_size := primer.Text_Size.Small,
+	weight := primer.Text_Weight.Normal,
+	color := ops.Color{},
+) {
+	if ui.sized(gtx, {min = {SIZE_WIDTH, 0}, max = {SIZE_WIDTH, ui.INF}}) {
+		if ui.column(gtx, align = .End) {
+			primer.text(gtx, size, text_size, weight, color = color)
+		}
+	}
+}
+
+// header_state is whether every folder of group g is chosen, and whether some are
+// and some not, which the group's box shows as a dash.
+@(private)
+header_state :: proc(m: ^Model, g: query.Reclaim_Group) -> (all, some: bool) {
+	chosen := 0
+	for it in g.items {
+		if is_chosen(m, it) {
+			chosen += 1
+		}
+	}
+	return chosen == len(g.items) && chosen > 0, chosen > 0 && chosen < len(g.items)
+}
+
+/*
+header_toggle is a click on a group's box. It chooses the group's folders that are
+not likely in use, leaving each of those that is, since deleting what is in use is
+the case that costs something; and when every one of those is chosen already, it
+clears the group instead. A group whose folders are all likely in use has no
+other kind to choose, so a click there chooses them all and the next clears.
+*/
+@(private)
+header_toggle :: proc(m: ^Model, g: query.Reclaim_Group) {
+	idle := 0
+	for it in g.items {
+		if !it.recent {
+			idle += 1
+		}
+	}
+	chosen_all := true
+	for it in g.items {
+		if (idle == 0 || !it.recent) && !is_chosen(m, it) {
+			chosen_all = false
+		}
+	}
+	for it in g.items {
+		if chosen_all {
+			m.reclaim_pick[it.node] = false
+		} else if idle == 0 || !it.recent {
+			m.reclaim_pick[it.node] = true
+		}
 	}
 }
 
 // trash_row is the Trash: what it holds, why emptying it is safe, and the button
-// that empties it.
+// that empties it. Its size and its button share one right edge, the list's, so
+// the sizes of Reclaim line up under it.
 @(private)
 trash_row :: proc(gtx: ^ui.Ctx, m: ^Model, g: query.Reclaim_Group) {
 	total := human.bytes(g.bytes)
-	width := gtx.constraints.max.x if ui.is_finite(gtx.constraints.max.x) else 480
-	room :=
-		width -
-		text_width(gtx, total, .Medium, .Semibold) -
-		text_width(gtx, tr(.Empty_Trash), .Small) -
-		2 * 12 -
-		16
-	if ui.row(gtx, gap = 12, align = .Center) {
-		ui.flexible(gtx, 1)
-		if ui.column(gtx, gap = 2) {
-			primer.text(gtx, g.name, weight = .Semibold)
-			primer.truncate(
-				gtx,
-				g.reason,
-				max_width = room,
-				size = .Small,
-				color = primer.color(.Fg_Color_Muted),
-			)
-		}
-		primer.text(gtx, total, weight = .Semibold)
-		if primer.button(gtx, tr(.Empty_Trash), .Danger, .Small) {
-			m.trash_node, m.trash_bytes, m.empty_open = g.items[0].node, g.bytes, true
+	// Clear of the list's scroll bar, as the rows under it are.
+	if ui.inset(gtx, {right = PAD}) {
+		if ui.row(gtx, gap = 12, align = .Start) {
+			ui.flexible(gtx, 1)
+			if ui.column(gtx, gap = 2) {
+				if ui.row(gtx, gap = 4, align = .Center) {
+					primer.text(gtx, g.name, weight = .Semibold)
+					reason_info(gtx, g)
+				}
+			}
+			if ui.column(gtx, gap = 4, align = .End) {
+				size_cell(gtx, total, .Medium, .Semibold)
+				if primer.button(gtx, tr(.Empty_Trash), .Danger, leading = .Trash) {
+					m.trash_node, m.trash_bytes, m.empty_open = g.items[0].node, g.bytes, true
+				}
+			}
 		}
 	}
 }
@@ -228,7 +319,7 @@ by letters rather than names, since the names above are what tell one folder fro
 another of the same name. Bisects on the letters kept.
 */
 @(private)
-cut_path :: proc(gtx: ^ui.Ctx, path: string, room: f32) -> string {
+cut_path :: proc(gtx: ^ui.Ctx, path: string, room: f32, separators := SEPARATORS) -> string {
 	st := primer.text_style(.Medium)
 	fits :: proc(gtx: ^ui.Ctx, s: string, st: tok.Type_Style, room: f32) -> bool {
 		return design.layout_style(gtx, s, st, primer.font_for(gtx, st.weight)).width <= room
@@ -236,7 +327,7 @@ cut_path :: proc(gtx: ^ui.Ctx, path: string, room: f32) -> string {
 	if !ui.is_finite(room) || fits(gtx, path, st, room) {
 		return path
 	}
-	at := strings.last_index_any(path, SEPARATORS)
+	at := strings.last_index_any(path, separators)
 	if at <= 0 {
 		return middle_cut(gtx, path, st, room)
 	}
@@ -306,7 +397,7 @@ CLEAN_FITS :: 8
 
 // CLEAN_ROOM is the width a path has in the confirmation: the dialog's, less the
 // padding of its body and the scroll bar.
-CLEAN_ROOM :: f32(480 - 2 * 16 - 12)
+CLEAN_ROOM :: f32(480 - 2 * 16 - 12) - SIZE_WIDTH - 12
 
 // clean_dialog asks before the chosen candidates are deleted for good, naming
 // each by its path: a count and a size alone say nothing of what is about to go.
@@ -331,7 +422,14 @@ clean_dialog :: proc(gtx: ^ui.Ctx, m: ^Model, r: ^query.Reclaim_Result) {
 		// One column, the paths close under the warning: the body lays its
 		// children one over another otherwise.
 		ui.column(gtx, gap = 4, align = .Fill)
-		primer.text(gtx, trf(gtx, .Delete_Body, human.bytes(bytes)))
+		// The warning first and short: this is not the Trash.
+		primer.text(gtx, tr(.Delete_Body))
+		primer.text(
+			gtx,
+			trf(gtx, .Delete_Charged, human.bytes(bytes)),
+			.Small,
+			color = primer.color(.Fg_Color_Muted),
+		)
 		ui.spacer(gtx, 8)
 		listed := 0
 		for g in r.groups {
@@ -343,7 +441,11 @@ clean_dialog :: proc(gtx: ^ui.Ctx, m: ^Model, r: ^query.Reclaim_Result) {
 					continue
 				}
 				path := cut_path(gtx, safe(gtx, it.path), CLEAN_ROOM)
-				primer.text(gtx, path, .Small, color = primer.color(.Fg_Color_Muted))
+				if ui.row(gtx, gap = 12, align = .Center) {
+					ui.flexible(gtx, 1)
+					primer.text(gtx, path, .Small, color = primer.color(.Fg_Color_Muted))
+					size_cell(gtx, human.bytes(it.bytes), color = primer.color(.Fg_Color_Muted))
+				}
 				listed += 1
 			}
 		}
@@ -432,11 +534,11 @@ SEPARATORS :: `\/` when ODIN_OS == .Windows else "/"
 
 // relative_path is path from under here, the directory shown, or path whole.
 @(private)
-relative_path :: proc(path, here: string) -> string {
+relative_path :: proc(path, here: string, separators := SEPARATORS) -> string {
 	if here != "" &&
 	   strings.has_prefix(path, here) &&
 	   len(path) > len(here) + 1 &&
-	   strings.index_byte(SEPARATORS, path[len(here)]) >= 0 {
+	   strings.index_byte(separators, path[len(here)]) >= 0 {
 		return path[len(here) + 1:]
 	}
 	return path

@@ -238,9 +238,11 @@ open = Open
 open_file = Open file
 locate = Locate
 rename = Rename
-trash = Trash
+trash = Move to Trash
 cancel = Cancel
 new_name = New name
+rename_empty = Enter a name.
+rename_same = That is already its name.
 trash_title = Trash {0}?
 trash_body = {0} and everything in it will be moved to the Trash, where it can be restored.
 
@@ -249,7 +251,9 @@ looking = Looking
 reclaim_after_scan = Reclaim looks once the scan is done.
 reclaim_nothing = Nothing here is safe to reclaim.
 reclaim_explains = Reclaim finds what builds and tools made and will make again: installed dependencies, build output, caches.
-reclaim_total = {0} charged here. Deleting a folder does not always free that.
+reclaim_total = {0} reclaimable
+reclaim_info = Sizes are each folder's charged share. Deleting a folder does not always free that much.
+reclaim_info_topic = reclaimable size
 # {0} how many folders, {1} their size
 reclaim_chosen.one = {1} in {0} folder chosen
 reclaim_chosen = {1} in {0} folders chosen
@@ -259,8 +263,9 @@ reclaim_all = All {0}
 empty_trash = Empty Trash
 delete_title.one = Delete {0} folder for good?
 delete_title = Delete {0} folders for good?
+delete_body = Deleted permanently, not moved to the Trash. Each comes back when it is next built, installed or run.
 # {0} a size
-delete_body = How much disk space this frees is unknown. The {0} shown is the charged share, and another name or a snapshot can keep the data. Nothing is moved to the Trash: each comes back by itself when the project is next built or installed, or the tool next runs.
+delete_charged = {0} charged. The disk space freed can be less.
 # {0} how many more folders than the list shows
 delete_more.one = and {0} more folder
 delete_more = and {0} more folders
@@ -354,6 +359,7 @@ made_up = Nothing was changed: this disk is made up, so its files are not on dis
 # {1} why, one of the file_ messages below
 trash_failed = Could not move {0} to the Trash: {1}
 trashed = Moved {0} to the Trash
+show_in_trash = Show in Trash
 rename_failed = Could not rename {0}: {1}
 # {0} the old name, {1} the new
 renamed = Renamed {0} to {1}
@@ -485,7 +491,10 @@ history = History
 history_empty = Nothing has been deleted, moved to the Trash or renamed yet. Each such change appears here, newest first, whether it worked or not.
 history_unavailable = The record cannot be shown: the file that holds it could not be opened.
 history_failed = Failed: {0}
-history_renamed = renamed to {0}
+history_renamed = Renamed to {0}
+history_trashed = Moved to Trash
+history_deleted = Deleted permanently
+history_emptied = Emptied from Trash
 copy_path = Copy path
 # Webhooks: the person's own servers alerts are sent to. {0} of webhooks_explain is the product's name; of webhook_waiting a count; of the rest a URL, a date, or why a delivery failed.
 webhooks = Webhooks

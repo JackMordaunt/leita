@@ -42,6 +42,8 @@ Command :: union {
 	Baseline,
 	Export,
 	Reveal,
+	Show_Trash,
+	Reopen_History,
 	Add_Licence,
 	Language,
 	Theme,
@@ -149,6 +151,14 @@ Export :: struct {
 Reveal :: struct {
 	notice: u32,
 }
+
+// Show_Trash opens the Trash in the system's file manager, where what a notice
+// said was moved there can be put back.
+Show_Trash :: struct {}
+
+// Reopen_History asks the host to try again the history store it could not open,
+// for History's Try again.
+Reopen_History :: struct {}
 
 // Add_Licence offers a licence to use from now on, in place of any before it:
 // the licence itself as pasted, the licence key the shop's receipt gives, which

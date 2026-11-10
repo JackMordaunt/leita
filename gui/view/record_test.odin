@@ -6,6 +6,7 @@ import "jm:ui"
 import "jm:ui/ops"
 import "jm:ui/render"
 
+import "../command"
 import "../query"
 
 @(private = "file")
@@ -131,4 +132,82 @@ an_empty_or_missing_record_says_so :: proc(t: ^testing.T) {
 	recorded(&r, {})
 	testing.expect(t, ui.probe_tagged(p, tr(.History_Unavailable)), "no store")
 	testing.expect(t, !ui.probe_tagged(p, tr(.History_Empty)), "and no empty state")
+}
+
+// Each row says what was done, so a move to the Trash, which can be put back, is
+// told from a deletion, which cannot.
+@(test)
+each_row_says_what_was_done :: proc(t: ^testing.T) {
+	r: Record_Rig
+	record_rig_open(&r)
+	defer record_rig_close(&r)
+	p := &r.h.p
+
+	r.m.record_open = true
+	recorded(
+		&r,
+		{
+			kept = true,
+			actions = {
+				{taken = 5, kind = .Trash, path = "/top/a", bytes = 1},
+				{taken = 4, kind = .Delete, path = "/top/b", bytes = 1},
+				{taken = 3, kind = .Empty_Trash, path = "/top/c", bytes = 1},
+				{taken = 2, kind = .Rename, path = "/top/d", bytes = 1, renamed_to = "/top/e"},
+				{taken = 1, kind = .Trash, path = "/top/f", bytes = 1, failed = true, why = "denied"},
+			},
+		},
+	)
+	testing.expect(t, ui.probe_tagged(p, "Moved to Trash"))
+	testing.expect(t, ui.probe_tagged(p, "Deleted permanently"))
+	testing.expect(t, ui.probe_tagged(p, "Emptied from Trash"))
+	testing.expect(t, ui.probe_tagged(p, "Renamed to /top/e"))
+	testing.expect(t, ui.probe_tagged(p, "Failed: denied"), "a failure says why, not that it was done")
+}
+
+// The rows start at the top of the dialog, under its title: no blank band stands
+// above them, whatever their number.
+@(test)
+the_record_has_no_blank_band_above_its_rows :: proc(t: ^testing.T) {
+	r: Record_Rig
+	record_rig_open(&r)
+	defer record_rig_close(&r)
+	p := &r.h.p
+
+	r.m.record_open = true
+	recorded(
+		&r,
+		{
+			kept = true,
+			actions = {
+				{taken = 3, path = "/top/a", bytes = 1},
+				{taken = 2, path = "/top/b", bytes = 1},
+				{taken = 1, path = "/top/c", bytes = 1},
+			},
+		},
+	)
+	dialog, first := ui.probe_bounds(p, "History"), ui.probe_bounds(p, "/top/a")
+	testing.expect(t, dialog.h > 0 && first.h > 0, "the dialog and its first row are drawn")
+	testing.expectf(t, first.y - dialog.y < 100, "the first row is %v under the dialog's top", first.y - dialog.y)
+	// And the dialog is no taller than its rows need.
+	testing.expectf(t, dialog.h < 3 * RECORD_ROW + 160, "the dialog is %v tall", dialog.h)
+}
+
+// With no store the dialog names the file and the reason, and Try again asks the
+// host to open it afresh.
+@(test)
+a_missing_record_names_the_store_and_offers_to_try_again :: proc(t: ^testing.T) {
+	r: Record_Rig
+	record_rig_open(&r)
+	defer record_rig_close(&r)
+	p := &r.h.p
+
+	r.m.record_open = true
+	recorded(&r, {store = "/data/leita/history.db", why = "unable to open database file"})
+	testing.expect(t, ui.probe_tagged(p, tr(.History_Unavailable)))
+	testing.expect(t, ui.probe_tagged(p, "/data/leita/history.db"), "the file")
+	testing.expect(t, ui.probe_tagged(p, "unable to open database file"), "and why")
+	testing.expect(t, sent(p, command.Reopen_History) == nil)
+	testing.expect(t, ui.probe_click(p, "Try again"))
+	_, asked := sent(p, command.Reopen_History).?
+	testing.expect(t, asked, "Try again asks the host")
 }

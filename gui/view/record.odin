@@ -7,6 +7,7 @@ import "jm:ui"
 import "jm:ui/primer"
 
 import "../../human"
+import "../command"
 import "../query"
 
 /*
@@ -31,6 +32,10 @@ RECORD_ROW :: f32(52)
 // RECORD_WHEN is the room a row's time has, in the dialog's layout; the sizes
 // beside it are shorter than this.
 RECORD_WHEN :: f32(132)
+
+// RECORD_ROOM is the width a path has under the unavailable record's warning: an
+// XLarge dialog's 640px, less the padding of its body.
+RECORD_ROOM :: f32(640 - 2 * 16)
 
 // RECORD_COPY is the room Copy path takes: a medium icon button.
 RECORD_COPY :: f32(32)
@@ -57,12 +62,13 @@ record_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 		width = .XLarge,
 		align = .Top,
 	) {
-		ui.column(gtx, gap = 12, align = .Fill)
+		// One child at a time, so no column: one around the list takes all the
+		// height the dialog may have, and the rows sit at its foot.
 		switch {
 		case r == nil:
 			primer.text(gtx, tr(.Looking), color = primer.color(.Fg_Color_Muted))
 		case !r.kept:
-			primer.inline_message(gtx, tr(.History_Unavailable), .Warning)
+			record_unavailable(gtx, r)
 		case len(r.actions) == 0:
 			primer.text(gtx, tr(.History_Empty), color = primer.color(.Fg_Color_Muted))
 		case:
@@ -71,6 +77,27 @@ record_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 	}
 	if close {
 		m.record_open = false
+	}
+}
+
+// record_unavailable is why there is no record and what can be done: the store
+// that could not be opened, the system's reason, and a Try again, which asks the
+// host to open it afresh.
+@(private)
+record_unavailable :: proc(gtx: ^ui.Ctx, r: ^query.Record_Result) {
+	ui.column(gtx, gap = 8, align = .Fill)
+	primer.inline_message(gtx, tr(.History_Unavailable), .Warning)
+	muted := primer.color(.Fg_Color_Muted)
+	if r.store != "" {
+		primer.text(gtx, cut_path(gtx, safe(gtx, r.store), RECORD_ROOM), .Small, color = muted)
+	}
+	if r.why != "" {
+		primer.text(gtx, safe(gtx, r.why), .Small, color = muted)
+	}
+	if ui.row(gtx, gap = 8, align = .Center) {
+		if primer.button(gtx, tr(.Try_Again), leading = .Sync) {
+			ui.command(gtx, command.Command(command.Reopen_History{}))
+		}
 	}
 }
 
@@ -139,8 +166,10 @@ record_time :: proc(taken: i64) -> string {
 	return timefmt.local(time.unix(taken, 0), "%Y-%m-%d %H:%M", context.temp_allocator)
 }
 
-// record_how says how an action went when that is more than that it did: why it
-// failed, or what a rename gave. "" for one that simply worked.
+// record_how says what an action did and how it went: why it failed, or what it
+// came to, so that a move to the Trash, which can be put back, is told from a
+// deletion, which cannot. "" only for a rename of an old record, which kept no
+// new name.
 @(private)
 record_how :: proc(gtx: ^ui.Ctx, a: query.Action) -> string {
 	switch {
@@ -148,8 +177,18 @@ record_how :: proc(gtx: ^ui.Ctx, a: query.Action) -> string {
 		return trf(gtx, .History_Failed, a.why)
 	case a.failed:
 		return tr(.Failed)
-	case a.renamed_to != "":
-		return trf(gtx, .History_Renamed, a.renamed_to)
+	}
+	switch a.kind {
+	case .Trash:
+		return tr(.History_Trashed)
+	case .Delete:
+		return tr(.History_Deleted)
+	case .Empty_Trash:
+		return tr(.History_Emptied)
+	case .Rename:
+		if a.renamed_to != "" {
+			return trf(gtx, .History_Renamed, a.renamed_to)
+		}
 	}
 	return ""
 }

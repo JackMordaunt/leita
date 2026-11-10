@@ -375,7 +375,7 @@ a_name_with_a_newline_stays_on_one_line_in_the_dialogs :: proc(t: ^testing.T) {
 	testing.expect(t, strings.contains(said, safe), said)
 	testing.expect(t, !strings.contains(said, `menu "Actions for evil\nname`), "the menu name does not split a line")
 
-	testing.expect(t, ui.probe_click(p, "Trash"))
+	testing.expect(t, ui.probe_click(p, "Move to Trash"))
 	ui.probe_advance(p, 3, 1.0 / 60)
 	said = ui.probe_semantics(p, context.temp_allocator)
 	testing.expect(t, strings.contains(said, safe), said)

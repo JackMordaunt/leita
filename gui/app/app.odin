@@ -186,6 +186,7 @@ Desk :: struct {
 	history:             ^history.Store,
 	history_path:        string,
 	history_problem:     string, // owned: a failed store open or save
+	history_wanted:      string, // owned: the store History last tried to open
 	snapshot:            i64,
 	compared:            query.Snapshot,
 	was:                 map[u32]u64,
@@ -780,6 +781,11 @@ desk_step :: proc(d: ^Desk, v: Desk_In) {
 			answer_all(d)
 		case command.Reveal:
 			reveal(d, c)
+		case command.Show_Trash:
+			errand_keep(d.errands, files.show_trash())
+		case command.Reopen_History:
+			history_reopen(d)
+			answer_all(d)
 		case command.Add_Licence:
 			add_licence(d, &c)
 			answer_all(d)

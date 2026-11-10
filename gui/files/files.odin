@@ -344,6 +344,17 @@ locate :: proc(path: string) -> ^thread.Thread {
 	return run_in_background(path, reveal, detach = false)
 }
 
+/*
+show_trash opens the Trash in the system's file manager, where an entry moved
+there can be put back: the host has no restore of its own, and the file manager
+puts it back as the system does. It hands the asking to a thread of its own and
+returns at once, as locate does; the caller joins and destroys the thread
+returned, nil when none started.
+*/
+show_trash :: proc() -> ^thread.Thread {
+	return run_in_background("", show_trash_now, detach = false)
+}
+
 // Job is work on a path that runs on a thread of its own, holding its own copy of
 // the path.
 @(private)

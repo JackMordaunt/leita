@@ -707,10 +707,10 @@ a_right_click_moves_an_entry_to_the_trash_and_out_of_the_totals :: proc(t: ^test
 	ui.probe_click_at(&r.p, ring_point(&r, 0.9925), .Right)
 	press_and_hand_on(&r)
 	press_and_hand_on(&r)
-	testing.expect(t, ui.probe_click(&r.p, "Trash"), "the menu offers the Trash")
+	testing.expect(t, ui.probe_click(&r.p, "Move to Trash"), "the menu offers the Trash")
 	press_and_hand_on(&r)
 	press_and_hand_on(&r)
-	testing.expect(t, ui.probe_click(&r.p, "Trash"), "the dialog asks first")
+	testing.expect(t, ui.probe_click(&r.p, "Move to Trash"), "the dialog asks first")
 	press_and_hand_on(&r)
 
 	said := fmt.tprintf("Moved %s to the Trash", name)
@@ -752,10 +752,10 @@ a_right_click_on_a_contents_row_trashes_it :: proc(t: ^testing.T) {
 
 	open_row(&r, name, .Right)
 	press_and_hand_on(&r)
-	testing.expect(t, ui.probe_click(&r.p, "Trash"), "the row's menu offers Trash")
+	testing.expect(t, ui.probe_click(&r.p, "Move to Trash"), "the row's menu offers Trash")
 	press_and_hand_on(&r)
 	press_and_hand_on(&r)
-	testing.expect(t, ui.probe_click(&r.p, "Trash"), "the dialog asks first")
+	testing.expect(t, ui.probe_click(&r.p, "Move to Trash"), "the dialog asks first")
 	press_and_hand_on(&r)
 	testing.expect(t, settle(&r, "270.3 kB in 1 item"), "the row is gone from the totals")
 	when ODIN_OS == .Windows {
@@ -801,10 +801,10 @@ forward_does_not_enter_a_trashed_directory :: proc(t: ^testing.T) {
 
 	open_row(&r, "photos", .Right)
 	press_and_hand_on(&r)
-	testing.expect(t, ui.probe_click(&r.p, "Trash"), "the row's menu offers Trash")
+	testing.expect(t, ui.probe_click(&r.p, "Move to Trash"), "the row's menu offers Trash")
 	press_and_hand_on(&r)
 	press_and_hand_on(&r)
-	testing.expect(t, ui.probe_click(&r.p, "Trash"), "the dialog asks first")
+	testing.expect(t, ui.probe_click(&r.p, "Move to Trash"), "the dialog asks first")
 	press_and_hand_on(&r)
 	testing.expect(t, settle(&r, "Moved photos to the Trash"), "the notice says so")
 

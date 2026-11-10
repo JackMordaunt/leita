@@ -67,6 +67,7 @@ act :: proc(d: ^Desk, c: ^command.Command) {
 		note(&done, .Trash, path, "", bytes, false)
 		survey.forget(&d.scan.roll, &d.scan.tree, c.entry.node)
 		tell(d, false, .Trashed, name_of(d, c.entry))
+		d.notice.trashed = true
 	case command.Clean:
 		clean(d, &c, &done)
 	case command.Empty_Trash:

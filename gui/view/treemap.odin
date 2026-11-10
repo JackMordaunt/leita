@@ -484,7 +484,16 @@ blocks :: proc(
 		if i := box_at(boxes, m.pointer); i >= 0 {
 			if b := boxes[i]; b.arc >= 0 {
 				a := r.arcs[b.arc]
-				aim(m, {node = a.node, name = a.name, directory = a.directory})
+				aim(
+					m,
+					{
+						node = a.node,
+						name = a.name,
+						directory = a.directory,
+						path = arc_path(gtx, r, b.arc),
+						bytes = a.bytes,
+					},
+				)
 			} else {
 				aim(m, {node = r.dir, name = here, directory = true, hub = true})
 			}

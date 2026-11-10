@@ -7,6 +7,7 @@ import "jm:ui"
 import "jm:ui/ops"
 import "jm:ui/primer"
 
+import "../../human"
 import "../command"
 import "../query"
 
@@ -40,6 +41,8 @@ Target :: struct {
 	name:      string, // owned
 	directory: bool,
 	hub:       bool, // the directory at the centre, not an arc
+	path:      string, // owned; whole, "" when the view does not know it
+	bytes:     u64,
 }
 
 // open makes dir the one shown, in the sunburst and the listing both, and
@@ -188,8 +191,10 @@ rescan :: proc(gtx: ^ui.Ctx, prog: ^query.Progress_Result) {
 @(private)
 aim :: proc(m: ^Model, t: Target) {
 	delete(m.target.name)
+	delete(m.target.path)
 	m.target = t
 	m.target.name = strings.clone(t.name)
+	m.target.path = strings.clone(t.path)
 }
 
 @(private)
@@ -234,7 +239,7 @@ entry_menu :: proc(gtx: ^ui.Ctx, m: ^Model, anchor: ui.Last_Widget, at := ops.Po
 	if !t.directory && primer.action_menu_item(&menu, tr(.Open_File), leading = .File) {
 		open_file(gtx, m, t.node)
 	}
-	if primer.action_menu_item(&menu, tr(.Locate), leading = .Link_External) {
+	if primer.action_menu_item(&menu, tr(.Locate), leading = .File_Directory_Symlink) {
 		ui.command(gtx, command.Command(command.Locate{entry = entry_of(m)}))
 	}
 	if t.hub {
@@ -270,31 +275,27 @@ row_menu :: proc(gtx: ^ui.Ctx, m: ^Model, from: Menu_From, name: ui.Last_Widget,
 // dialogs are the questions a menu choice asks before it becomes a command.
 @(private)
 dialogs :: proc(gtx: ^ui.Ctx, m: ^Model) {
-	answer := primer.confirmation_dialog(
-		gtx,
-		&m.trash_open,
-		trf(gtx, .Trash_Title, safe(gtx, m.target.name)),
-		trf(gtx, .Trash_Body, safe(gtx, m.target.name)),
-		confirm_content = tr(.Trash),
-		confirm_type = .Danger,
-	)
-	if answer == .Confirm {
-		ui.command(gtx, command.Command(command.Trash{entry = entry_of(m)}))
-	}
+	trash_dialog(gtx, m)
 
 	cancel, rename := false, false
 	buttons := [2]primer.Dialog_Button {
 		{content = tr(.Cancel), clicked = &cancel},
 		{content = tr(.Rename), type = .Primary, clicked = &rename},
 	}
+	// Rename needs a name that is not the one it has: say which it lacks beside
+	// the field, and leave the button out of reach until it has it.
+	typed := ui.text_string(&m.rename)
+	reason := rename_reason(typed, m.target.name)
+	buttons[1].disabled = reason != .None
 	if primer.dialog(
 		gtx,
 		&m.rename_open,
 		tr(.Rename),
-		safe(gtx, m.target.name),
+		cut_path(gtx, safe(gtx, parent_of(m.target.path, m.target.name)), RENAME_ROOM),
 		footer = buttons[:],
 		width = .Medium,
 	) {
+		ui.column(gtx, gap = 8, align = .Fill)
 		field := primer.text_input(gtx, &m.rename, block = true, name = tr(.New_Name))
 		// The name is what the dialog is for, so typing goes straight into it. The
 		// menu that opened the dialog hands focus back to the sunburst a frame after
@@ -306,7 +307,15 @@ dialogs :: proc(gtx: ^ui.Ctx, m: ^Model) {
 				ui.focus_request(gtx, field.id)
 			}
 		}
-		rename ||= field.submitted
+		// The reason keeps its line, so the dialog does not move as it comes and goes.
+		primer.text(
+			gtx,
+			rename_reason_text(reason),
+			.Small,
+			color = primer.color(.Fg_Color_Muted),
+		)
+		rename &&= reason == .None
+		rename ||= field.submitted && reason == .None
 	}
 	if cancel {
 		m.rename_open = false
@@ -314,7 +323,7 @@ dialogs :: proc(gtx: ^ui.Ctx, m: ^Model) {
 	if rename {
 		m.rename_open = false
 		name := ui.text_string(&m.rename)
-		if name != "" && name != m.target.name {
+		if rename_reason(name, m.target.name) == .None {
 			ui.command(
 				gtx,
 				command.Command(
@@ -322,6 +331,112 @@ dialogs :: proc(gtx: ^ui.Ctx, m: ^Model) {
 				),
 			)
 		}
+	}
+}
+
+// TRASH_TOAST marks a toast kept in saved_toasts as the one for an entry moved to
+// the Trash, whose action opens the Trash, where the others' show a saved file.
+// Notice ids count up from 1 and never reach it.
+@(private)
+TRASH_TOAST :: u32(1) << 31
+
+// TRASH_ROOM is the width a path has in the Trash confirmation: a Medium dialog's
+// 320px, less the padding of its body and the size beside the path.
+@(private)
+TRASH_ROOM :: f32(320 - 2 * 16 - 12) - SIZE_WIDTH
+
+// RENAME_ROOM is the width the folder has under Rename's title, short of its
+// close button.
+@(private)
+RENAME_ROOM :: f32(240)
+
+// Rename_Reason is why a name typed into the Rename dialog cannot be used.
+@(private)
+Rename_Reason :: enum u8 {
+	None,
+	Empty,
+	Same,
+}
+
+// rename_reason is why typed cannot rename an entry called was: it is empty, or
+// is the name it has.
+@(private)
+rename_reason :: proc(typed, was: string) -> Rename_Reason {
+	switch {
+	case typed == "":
+		return .Empty
+	case typed == was:
+		return .Same
+	}
+	return .None
+}
+
+// rename_reason_text says r in words, "" for none.
+@(private)
+rename_reason_text :: proc(r: Rename_Reason) -> string {
+	switch r {
+	case .None:
+		return ""
+	case .Empty:
+		return tr(.Rename_Empty)
+	case .Same:
+		return tr(.Rename_Same)
+	}
+	return ""
+}
+
+// parent_of is the folder holding the entry called name at path, or name when the
+// path is not known or does not end in it.
+@(private)
+parent_of :: proc(path, name: string) -> string {
+	if strings.has_suffix(path, name) && len(path) > len(name) {
+		parent := path[:len(path) - len(name)]
+		if len(parent) > 1 {
+			parent = strings.trim_right(parent, SEPARATORS)
+		}
+		return parent
+	}
+	return name
+}
+
+// trash_dialog asks before an entry is moved to the Trash, naming it and, under
+// the question, where it is and what it holds, since two entries share a name.
+@(private)
+trash_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
+	cancel, confirm := false, false
+	buttons := [2]primer.Dialog_Button {
+		{content = tr(.Cancel), auto_focus = true, clicked = &cancel},
+		{content = tr(.Trash), type = .Danger, clicked = &confirm},
+	}
+	if primer.dialog(
+		gtx,
+		&m.trash_open,
+		trf(gtx, .Trash_Title, safe(gtx, m.target.name)),
+		footer = buttons[:],
+		width = .Medium,
+	) {
+		ui.column(gtx, gap = 4, align = .Fill)
+		primer.text(gtx, trf(gtx, .Trash_Body, safe(gtx, m.target.name)))
+		if m.target.path != "" {
+			ui.spacer(gtx, 4)
+			if ui.row(gtx, gap = 12, align = .Center) {
+				ui.flexible(gtx, 1)
+				primer.text(
+					gtx,
+					cut_path(gtx, safe(gtx, m.target.path), TRASH_ROOM),
+					.Small,
+					color = primer.color(.Fg_Color_Muted),
+				)
+				size_cell(gtx, human.bytes(m.target.bytes), color = primer.color(.Fg_Color_Muted))
+			}
+		}
+	}
+	if cancel {
+		m.trash_open = false
+	}
+	if confirm {
+		m.trash_open = false
+		ui.command(gtx, command.Command(command.Trash{entry = entry_of(m)}))
 	}
 }
 
@@ -334,8 +449,11 @@ notice :: proc(gtx: ^ui.Ctx, m: ^Model, n: query.Notice) {
 	if n.id != 0 && n.id != m.notice_seen {
 		m.notice_seen = n.id
 		opts: primer.Toast_Options
-		if n.saved {
+		switch {
+		case n.saved:
 			opts.action = tr(.Locate)
+		case n.trashed:
+			opts.action = tr(.Show_In_Trash)
 		}
 		toast := primer.toast_push(
 			&m.toasts,
@@ -345,11 +463,17 @@ notice :: proc(gtx: ^ui.Ctx, m: ^Model, n: query.Notice) {
 		)
 		if n.saved {
 			m.saved_toasts[toast] = n.id
+		} else if n.trashed {
+			m.saved_toasts[toast] = n.id | TRASH_TOAST
 		}
 	}
 	ev := primer.toaster(gtx, &m.toasts, .Bottom_Start)
 	if notice, ok := m.saved_toasts[ev.action]; ok && ev.action != 0 {
-		ui.command(gtx, command.Command(command.Reveal{notice = notice}))
+		if notice & TRASH_TOAST != 0 {
+			ui.command(gtx, command.Command(command.Show_Trash{}))
+		} else {
+			ui.command(gtx, command.Command(command.Reveal{notice = notice}))
+		}
 	}
 	// A toast gone, timed out or dismissed, has no Locate to press.
 	gone := make([dynamic]int, gtx.allocator)

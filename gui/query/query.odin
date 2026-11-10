@@ -71,12 +71,14 @@ Progress_Result :: struct {
 // Notice is what came of a request the window made: an entry moved to the
 // Trash, renamed, a report saved, or why not. id moves on with each, so a
 // dismissed notice stays dismissed until there is a new one. saved is set when
-// it names a file just written, which command.Reveal shows.
+// it names a file just written, which command.Reveal shows; trashed when it says
+// an entry went to the Trash, which command.Show_Trash opens.
 Notice :: struct {
-	id:     u32,
-	failed: bool,
-	saved:  bool,
-	text:   string,
+	id:      u32,
+	failed:  bool,
+	saved:   bool,
+	trashed: bool,
+	text:    string,
 }
 
 // Listing is a directory's contents, largest first.
@@ -286,10 +288,21 @@ Record :: struct {}
 // RECORD_LIMIT is the most actions a Record_Result carries: the newest.
 RECORD_LIMIT :: 1000
 
-// Action is one change leita made, or tried to: when, in Unix seconds, the path,
-// what it held, and how it went.
+// Action_Kind is what an Action did: moved to the Trash, which can be restored;
+// renamed; deleted for good by Reclaim; or deleted for good from the Trash as it
+// was emptied.
+Action_Kind :: enum u8 {
+	Trash,
+	Rename,
+	Delete,
+	Empty_Trash,
+}
+
+// Action is one change leita made, or tried to: when, in Unix seconds, what it
+// did, the path, what it held, and how it went.
 Action :: struct {
 	taken:      i64,
+	kind:       Action_Kind,
 	path:       string,
 	bytes:      u64,
 	failed:     bool,
@@ -299,6 +312,8 @@ Action :: struct {
 
 Record_Result :: struct {
 	kept:    bool, // whether there is a record at all: the store could be opened
+	store:   string, // when not kept: the file that could not be opened, "" for none
+	why:     string, // and why, as the system said it; "" when no reason is known
 	actions: []Action,
 }
 

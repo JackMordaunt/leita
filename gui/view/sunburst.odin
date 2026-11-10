@@ -565,7 +565,16 @@ sunburst :: proc(
 		switch u, at := hit_at(r, b, m.pointer); u {
 		case .Arc:
 			a := r.arcs[at]
-			aim(m, {node = a.node, name = a.name, directory = a.directory})
+			aim(
+				m,
+				{
+					node = a.node,
+					name = a.name,
+					directory = a.directory,
+					path = arc_path(gtx, r, at),
+					bytes = a.bytes,
+				},
+			)
 			m.menu_open, m.menu_at, m.menu_from = true, m.pointer, .Sunburst
 		case .Hub:
 			here := r.crumbs[len(r.crumbs) - 1]

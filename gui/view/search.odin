@@ -572,7 +572,7 @@ hit_close :: proc(
 		m,
 		.Search,
 		ui.last_widget(gtx),
-		{node = h.node, name = name, directory = h.directory},
+		{node = h.node, name = name, directory = h.directory, path = h.path, bytes = h.bytes},
 	)
 	switch {
 	case c.press && c.clicks >= 2:

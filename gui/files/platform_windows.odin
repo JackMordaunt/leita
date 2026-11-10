@@ -186,6 +186,12 @@ reveal :: proc(path: string) {
 	run({"explorer.exe", strings.concatenate({"/select,", path}, context.temp_allocator)})
 }
 
+// show_trash_now opens the Recycle Bin in Explorer.
+@(private)
+show_trash_now :: proc(_: string) {
+	run({"explorer.exe", "shell:RecycleBinFolder"})
+}
+
 @(private)
 win32_error :: proc(code: win32.DWORD) -> Error {
 	switch code {

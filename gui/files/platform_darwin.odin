@@ -407,6 +407,15 @@ reveal :: proc(path: string) {
 	run({"open", "-R", path})
 }
 
+// show_trash_now opens the Trash folder in the Finder.
+@(private)
+show_trash_now :: proc(_: string) {
+	home, _ := os.user_home_dir(context.temp_allocator)
+	//review:ignore odin-allocator-parameter fixed callback signature for run_in_background; the path is used at once
+	folder, _ := filepath.join({home, ".Trash"}, context.temp_allocator)
+	run({"open", folder})
+}
+
 @(private = "file")
 errno_error :: proc(errno: posix.Errno) -> Error {
 	#partial switch errno {

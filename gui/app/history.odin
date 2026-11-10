@@ -24,6 +24,8 @@ history_open :: proc(d: ^Desk, path: string) {
 	if path == "" {
 		return
 	}
+	delete(d.history_wanted)
+	d.history_wanted = strings.clone(path)
 	st := new(history.Store)
 	if err := history.open(st, path); err != nil {
 		fmt.eprintln("leita: scans will not be kept:", path, err)
@@ -33,6 +35,17 @@ history_open :: proc(d: ^Desk, path: string) {
 	}
 	d.history = st
 	d.history_path = strings.clone(path)
+	storage_problem_set(&d.history_problem, "")
+}
+
+// history_reopen tries again the store the last open could not open; the window
+// asks when History says it cannot be shown. A store already open is left be.
+history_reopen :: proc(d: ^Desk, allocator := context.temp_allocator) {
+	if d.history != nil || d.history_wanted == "" {
+		return
+	}
+	path := strings.clone(d.history_wanted, allocator)
+	history_open(d, path)
 }
 
 history_close :: proc(d: ^Desk) {
@@ -45,6 +58,8 @@ history_close :: proc(d: ^Desk) {
 	}
 	delete(d.history_path)
 	d.history_path = ""
+	delete(d.history_wanted)
+	d.history_wanted = ""
 	delete(d.was)
 }
 
@@ -177,11 +192,20 @@ history_answer :: proc(d: ^Desk, q: query.History) -> query.History_Result {
 	return r
 }
 
+// ACTION_KINDS are the history's kinds of action as the window names them.
+@(rodata)
+ACTION_KINDS := [history.Action_Kind]query.Action_Kind {
+	.Trash       = .Trash,
+	.Rename      = .Rename,
+	.Delete      = .Delete,
+	.Empty_Trash = .Empty_Trash,
+}
+
 // record_answer is the audit trail, the newest RECORD_LIMIT of it. A rename that
 // went through keeps its new name where a failed one keeps its reason.
 record_answer :: proc(d: ^Desk) -> query.Record_Result {
 	if d.history == nil {
-		return {}
+		return {store = d.history_wanted, why = d.history_problem}
 	}
 	done, err := history.actions(d.history, limit = query.RECORD_LIMIT)
 	if err != nil {
@@ -192,6 +216,7 @@ record_answer :: proc(d: ^Desk) -> query.Record_Result {
 	for a, i in done {
 		actions[i] = {
 			taken  = a.taken,
+			kind   = ACTION_KINDS[a.kind],
 			path   = a.path,
 			bytes  = a.bytes,
 			failed = a.failed,

@@ -305,6 +305,14 @@ reveal :: proc(path: string) {
 	}
 }
 
+// show_trash_now opens the home Trash's files folder with xdg-open.
+@(private)
+show_trash_now :: proc(_: string) {
+	//review:ignore odin-allocator-parameter fixed callback signature for run_in_background; the path is used at once
+	files, _ := filepath.join({trash_root(), "files"}, context.temp_allocator)
+	run({"xdg-open", files})
+}
+
 @(private = "file")
 trash_root :: proc() -> string {
 	data := os.get_env("XDG_DATA_HOME", context.temp_allocator)
