@@ -968,10 +968,13 @@ the_grips_share_the_window_and_fold_the_side_column_away :: proc(t: ^testing.T) 
 	)
 
 	// The grip between the lists gives the contents more of the column.
-	largest := ui.probe_bounds(&r.p, "Largest files")
+	// Its heading names the place whose files it lists, "Largest files in <place>".
+	heading := fmt.tprintf("Largest files in %s", filepath.base(root))
+	largest := ui.probe_bounds(&r.p, heading)
+	testing.expect(t, largest.h > 0, "the largest files are headed with their place")
 	testing.expect(t, ui.probe_drag(&r.p, "Resize lists", 0, 80))
 	ui.probe_advance(&r.p, 10, 1.0 / 60)
-	lower := ui.probe_bounds(&r.p, "Largest files")
+	lower := ui.probe_bounds(&r.p, heading)
 	testing.expectf(
 		t,
 		lower.y > largest.y + 40,
@@ -4872,6 +4875,51 @@ stop_ends_the_walk_while_the_desk_is_busy :: proc(t: ^testing.T) {
 
 	testing.expectf(t, took < STOP_BOUND, "the walk ended %v after the click", took)
 	testing.expect(t, settle(&r, "Stopped"), "the scan was stopped, not finished")
+}
+
+// A folder keeps its colour wherever the chart is drilled to: every arc under the
+// second folder of the top has that folder's hue index, in the rings of the top
+// and in the rings of the folder opened.
+@(test)
+a_folder_keeps_its_hue_when_the_chart_opens_it :: proc(t: ^testing.T) {
+	root := under(scratch(t), fmt.tprintf("leita_gui_hue_%d", os.get_pid()))
+	os.remove_all(root)
+	defer os.remove_all(root)
+	write :: proc(t: ^testing.T, path: string, size: int) {
+		body := make([]byte, size, context.temp_allocator)
+		slice.fill(body, 'x')
+		testing.expectf(t, os.write_entire_file(path, body) == nil, "could not write %s", path)
+	}
+	testing.expect(t, os.make_directory(root) == nil, "could not make the root")
+	for it in ([?]struct {
+			name: string,
+			size: int,
+		}{{"big", 512 * 1024}, {"small", 64 * 1024}}) {
+		dir := fmt.tprintf("%s/%s", root, it.name)
+		testing.expect(t, os.make_directory(dir) == nil)
+		write(t, fmt.tprintf("%s/one.bin", dir), it.size)
+		write(t, fmt.tprintf("%s/two.bin", dir), it.size / 2)
+	}
+	r: Rig
+	rig_open(&r, stored_path(root))
+	defer rig_close(&r)
+	testing.expect(t, settle(&r, "Done"), "the scan finished")
+
+	top := rings(&r.h.desk, query.Rings{generation = r.m.generation, dir = query.ROOT})
+	small := -1
+	for a, i in top.arcs {
+		if a.name == "small" {
+			small = i
+		}
+	}
+	testing.expect(t, small >= 0, "small has an arc")
+	testing.expect_value(t, top.arcs[small].branch, 1)
+
+	inside := rings(&r.h.desk, query.Rings{generation = r.m.generation, dir = top.arcs[small].node})
+	testing.expect_value(t, len(inside.arcs), 2)
+	for a in inside.arcs {
+		testing.expect_value(t, a.branch, 1)
+	}
 }
 
 // update_notice is the notice of a newer release, as the person reads it: the

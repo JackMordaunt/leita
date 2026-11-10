@@ -81,6 +81,7 @@ scan_failed = スキャンに失敗しました
 scan_failed_why = スキャンに失敗したため、グラフは不完全です: {0}
 stopped_incomplete = スキャンが停止されたため、グラフは不完全です。枠線で囲まれたフォルダーは最後まで読み込まれていません。
 incomplete = 未完了
+entry_incomplete = この中の一部のフォルダーを読み取れなかったため、サイズは最小値です。
 slow_hint = デバイスを開く権限があれば、このボリューム自体のテーブルを読み取ってはるかに高速にスキャンできます。
 unread_folders = {0} 個のフォルダーを読み取れませんでした。
 unread_hint = システム設定 › プライバシーとセキュリティ › フルディスクアクセス で {0} にフルディスクアクセスを許可してください。
@@ -119,22 +120,24 @@ folded_away = 折りたたみ済み
 points_wide = 幅 {0} ポイント
 split_contents = 内容 {0}%
 contents = 内容
+show_contents = 内容を表示
+show_chart = グラフを表示
 listing_summary = {0} 項目、{1}
 listing_empty = まだ何も見つかっていません。
 listing_more = ほかに小さな {0} 項目、計 {1}
 # {0} 長さ。計上と異なるとき
-listing_length = サイズ {0}
+listing_length = データ量 {0}。
 # {0} 正確な量。計上と異なるとき
-deleting_frees = 削除で空くのは {0}
-deleting_unknown = 削除で空く量は不明です
-folder_charged = このフォルダーの計上分です。削除しても必ずこの分が空くとは限りません。
+deleting_frees = 削除で空くのは {0}。
+deleting_unknown = 削除で空く量は不明です。
+contents_info_topic = サイズ
 snap_unchecked = 削除したデータをスナップショットが保持するかは未確認です。計上サイズは、削除で空く量ではありません。
 snap_none = スナップショットは見つかりませんでした。計上サイズは、それでも削除で空く量ではありません。
 snap_present = スナップショットが削除したデータをまだ保持していることがあります。計上サイズは、削除で空く量ではありません。
 # {0} ボリュームが後から解放するかもしれないサイズ
 purge_later = ボリュームは後からまだ {0} を解放することがあります。
 share_of = {0} の割合
-largest_files = 最大のファイル
+largest_files = {0} 内の最大のファイル
 largest_none = まだ見つかっていません。
 
 # Charts
@@ -164,6 +167,8 @@ kind_text = テキスト
 kind_binary = バイナリ
 kind_cache = キャッシュ
 kind_other = その他
+kind_folders_other = フォルダーとその他
+show_only = {0} のみ表示
 
 # Colouring by change
 change_shrank_much = 大きく減少

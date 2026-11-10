@@ -16,6 +16,9 @@ Free_Personal, Free_Personal_Trial and Reports_Locked state the free boundary
 LICENSE.md states, and a locale keeps that English until it has its own.
 Licence_Privacy says the key is sent to fetch the licence, and again only when
 a stored licence no longer verifies; a translation keeps both.
+Listing_Length, Deleting_Frees and Deleting_Unknown are whole sentences, each
+ending in its full stop: the size note's tooltip joins those that apply with a
+space.
 
 Both halves of the window read it: the view for what it draws, and the host for
 the notices and problems it words.
@@ -99,6 +102,7 @@ Msg :: enum u16 {
 	Scan_Failed_Why,
 	Stopped_Incomplete,
 	Incomplete,
+	Entry_Incomplete,
 	Slow_Hint,
 	Unread_Folders,
 	Unread_Hint,
@@ -131,13 +135,15 @@ Msg :: enum u16 {
 	Points_Wide,
 	Split_Contents,
 	Contents,
+	Show_Contents,
+	Show_Chart,
 	Listing_Summary,
 	Listing_Empty,
 	Listing_More,
 	Listing_Length,
 	Deleting_Frees,
 	Deleting_Unknown,
-	Folder_Charged,
+	Contents_Info_Topic,
 	Snap_Unchecked,
 	Snap_None,
 	Snap_Present,
@@ -155,6 +161,8 @@ Msg :: enum u16 {
 	Colour_Type,
 	Colour_Change,
 	Coloured_By_Folder,
+	Kind_Folders_Other,
+	Show_Only,
 	Arc_Share,
 	Click_To_Open,
 	Click_To_Go_Up,

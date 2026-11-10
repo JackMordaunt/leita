@@ -86,6 +86,7 @@ scan_failed = The scan failed
 scan_failed_why = The scan failed, so the chart is incomplete: {0}
 stopped_incomplete = The scan was stopped, so the chart is incomplete. Outlined folders were not read in full.
 incomplete = incomplete
+entry_incomplete = Some folders in this one could not be read, so its size is a minimum.
 slow_hint = Reading this volume's own table would be far faster, given permission to open the device.
 # {0} folders the scan could not open, so left out; the hint follows it on macOS, {0} the product
 unread_folders.one = {0} folder could not be read.
@@ -142,6 +143,8 @@ points_wide = {0} points wide
 # {0} a percentage, the share of the column's height the contents take
 split_contents = {0}% contents
 contents = Contents
+show_contents = Show contents
+show_chart = Show chart
 # {0} the number of items, {1} their size
 listing_summary.one = {1} in {0} item
 listing_summary = {1} in {0} items
@@ -150,11 +153,11 @@ listing_empty = Nothing found here yet.
 listing_more.one = and {0} smaller item, {1}
 listing_more = and {0} smaller items, {1} between them
 # {0} a length, when it differs from the charged size
-listing_length = size {0}
+listing_length = {0} of data.
 # {0} an exact amount, when it differs from the charged size
-deleting_frees = deleting frees {0}
-deleting_unknown = deleting frees an unknown amount
-folder_charged = Charged share of this folder. Deleting it does not always free this much.
+deleting_frees = Deleting frees {0}.
+deleting_unknown = Deleting frees an unknown amount.
+contents_info_topic = sizes
 snap_unchecked = Whether a snapshot retains deleted data was not checked. A charged size is not what deletion frees.
 snap_none = No snapshot was found. A charged size is still not what deletion frees.
 snap_present = A snapshot may still hold deleted data. A charged size is not what deletion frees.
@@ -162,7 +165,7 @@ snap_present = A snapshot may still hold deleted data. A charged size is not wha
 purge_later = The volume may still purge {0} later.
 # {0} a file or folder's name
 share_of = {0} share
-largest_files = Largest files
+largest_files = Largest files in {0}
 largest_none = None found yet.
 
 # Charts
@@ -196,6 +199,8 @@ kind_text = Text
 kind_binary = Binary
 kind_cache = Cache
 kind_other = Other
+kind_folders_other = Folders and other
+show_only = Show only {0}
 
 # Colouring by change
 change_shrank_much = Shrank a lot

@@ -193,6 +193,11 @@ legend_line_count :: proc(gtx: ^ui.Ctx, width: f32) -> int {
 			)
 		}
 	}
+	// The grey of folders and the rest, which is no chip, a swatch with its name.
+	append(
+		&chips,
+		2 * CHIP_PAD + LEGEND_DOT + LEGEND_INSET + text(gtx, tr(.Kind_Folders_Other), st, font),
+	)
 	// The longest the pill can say, then the scale.
 	changes := make([dynamic]f32, gtx.allocator)
 	longest := trf(gtx, .Since, date_text(30, .September, "23:59", .Date_Time, gtx.allocator))
@@ -223,7 +228,7 @@ lines_of :: proc(widths: []f32, width: f32) -> int {
 
 /*
 legend_row is the line under the switches that says what the colours mean: by
-type, a chip for each kind; by folder, that the colours follow the folders. Its
+type, a chip for each kind; by folder, that the colours follow the folders, and each of them its top-level folder's, wherever the chart is drilled to. Its
 height is what the chips take at this width, in either colouring, so switching
 colouring never moves the chart below it.
 */
@@ -272,6 +277,18 @@ legend :: proc(gtx: ^ui.Ctx, m: ^Model) {
 			}
 			ui.scope_close(&sc)
 		}
+
+		// What is no kind of content is grey, and says so.
+		ui.inset(gtx, {left = CHIP_PAD})
+		if ui.row(gtx, gap = LEGEND_INSET, align = .Center) {
+			swatch(gtx, kind_colour(.Other))
+			primer.text(
+				gtx,
+				tr(.Kind_Folders_Other),
+				.Small,
+				color = primer.color(.Fg_Color_Muted),
+			)
+		}
 	}
 }
 
@@ -293,6 +310,10 @@ chip :: proc(
 	name := tr(KIND_NAMES[kind])
 	para := design.layout_style(gtx, name, st, primer.font_for(gtx, st.weight))
 	size := ops.Size{2 * CHIP_PAD + LEGEND_DOT + LEGEND_INSET + para.width, st.line_height}
+	// The tooltip is drawn over the chip, not at the legend's start.
+	tip_stack := ui.stack_open(gtx)
+	defer ui.close(&tip_stack)
+
 	p := ui.widget_open(gtx, loc = loc)
 	box := ops.Rect{0, 0, size.x, size.y}
 	c := design.control(gtx, p.id, box, .Live)
@@ -303,6 +324,10 @@ chip :: proc(
 		ops.stroke(gtx.scene, pill, primer.color(.Border_Color_Default), {width = 1})
 	case c.hovered:
 		ops.fill(gtx.scene, pill, primer.color(.Control_Transparent_Bg_Color_Hover))
+		ops.stroke(gtx.scene, pill, primer.color(.Border_Color_Default), {width = 1})
+	case:
+		// A pill at rest, so a chip reads as the filter it is.
+		ops.stroke(gtx.scene, pill, primer.color(.Border_Color_Muted), {width = 1})
 	}
 	dot := kind_colour(.Other if any_on && !on else kind)
 	ops.fill(gtx.scene, ui.circle({CHIP_PAD + LEGEND_DOT / 2, size.y / 2}, LEGEND_DOT / 2), dot)
@@ -315,8 +340,10 @@ chip :: proc(
 	)
 	design.listen(gtx, c.st, p.id, box, design.CLICK_KINDS, .Pointer)
 	ops.tag(gtx.scene, p.id, name)
+	design.paint_focus_visible_ring(gtx, c, box, design.corners_all(size.y / 2), primer.focus_outline())
 	ui.semantics(gtx, &p, {role = .Checkbox, label = name, states = {.Checked} if on else {}})
 	ui.widget_close(gtx, &p, {size = size})
+	primer.tooltip(gtx, trf(gtx, .Show_Only, name), ui.last_widget(gtx))
 	return c.hovered, c.clicked
 }
 

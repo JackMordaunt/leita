@@ -1393,10 +1393,28 @@ rings :: proc(d: ^Desk, q: query.Rings) -> query.Rings_Result {
 	r.incomplete = s.state == .Stopped || s.state == .Failed || incomplete(s, dir)
 	arcs := make([dynamic]query.Arc, context.temp_allocator)
 	if r.bytes > 0 {
-		lay_ring(d, &arcs, dir, r.bytes, 1, 0, 0, 1)
+		lay_ring(d, &arcs, dir, r.bytes, 1, 0, 0, 1, inherit = hue_of(d, top, r.crumbs))
 	}
 	r.arcs = arcs[:]
 	return r
+}
+
+/*
+hue_of is the hue index (query.Arc.branch) every arc under a directory below the
+top inherits: its top-level ancestor's place among the top's contents, so a
+folder keeps its colour wherever the chart is drilled to. -1 at the top, where
+each entry takes its own.
+*/
+hue_of :: proc(d: ^Desk, top: u32, way: []query.Crumb) -> i32 {
+	if len(way) < 2 || way[0].node != top {
+		return -1
+	}
+	for e, i in sorted_children(d, top) {
+		if e.node == way[1].node {
+			return i32(min(i, 255))
+		}
+	}
+	return -1
 }
 
 /*
@@ -1414,6 +1432,7 @@ lay_ring :: proc(
 	branch: u8,
 	start, sweep: f32,
 	up: i32 = -1,
+	inherit: i32 = -1,
 ) {
 	at := start
 	for e, i in sorted_children(d, dir) {
@@ -1424,7 +1443,7 @@ lay_ring :: proc(
 		if w < query.MIN_SWEEP {
 			return
 		}
-		b := depth == 1 ? u8(min(i, 255)) : branch
+		b := u8(inherit) if inherit >= 0 else (u8(min(i, 255)) if depth == 1 else branch)
 		append(
 			arcs,
 			query.Arc {
@@ -1442,7 +1461,7 @@ lay_ring :: proc(
 			},
 		)
 		if e.directory && depth < query.RING_DEPTH {
-			lay_ring(d, arcs, e.node, e.bytes, depth + 1, b, at, w, i32(len(arcs) - 1))
+			lay_ring(d, arcs, e.node, e.bytes, depth + 1, b, at, w, i32(len(arcs) - 1), inherit)
 		}
 		at += w
 	}

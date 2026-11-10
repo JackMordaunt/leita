@@ -81,6 +81,7 @@ scan_failed = L’analyse a échoué
 scan_failed_why = L’analyse a échoué, le graphique est donc incomplet : {0}
 stopped_incomplete = L’analyse a été arrêtée : le graphique est incomplet. Les dossiers entourés n’ont pas été lus en entier.
 incomplete = incomplet
+entry_incomplete = Certains dossiers qu’il contient n’ont pas pu être lus ; sa taille est donc un minimum.
 slow_hint = Lire directement la table de ce volume serait bien plus rapide, avec l’autorisation d’ouvrir le périphérique.
 unread_folders.one = {0} dossier n’a pas pu être lu.
 unread_folders.many = {0} de dossiers n’ont pas pu être lus.
@@ -135,6 +136,8 @@ points_wide.many = {0} de points de large
 points_wide = {0} points de large
 split_contents = {0} % de contenu
 contents = Contenu
+show_contents = Afficher le contenu
+show_chart = Afficher le graphique
 listing_summary.one = {1} dans {0} élément
 listing_summary.many = {1} dans {0} d’éléments
 listing_summary = {1} dans {0} éléments
@@ -143,18 +146,18 @@ listing_more.one = et {0} élément plus petit, {1}
 listing_more.many = et {0} d’éléments plus petits, {1} au total
 listing_more = et {0} éléments plus petits, {1} au total
 # {0} une longueur, lorsqu’elle diffère de la taille imputée
-listing_length = taille {0}
+listing_length = {0} de données.
 # {0} une quantité exacte, lorsqu’elle diffère de la taille imputée
-deleting_frees = supprimer libère {0}
-deleting_unknown = supprimer libère une quantité inconnue
-folder_charged = Part imputée de ce dossier. Le supprimer ne libère pas toujours autant.
+deleting_frees = Supprimer libère {0}.
+deleting_unknown = Supprimer libère une quantité inconnue.
+contents_info_topic = tailles
 snap_unchecked = Le fait qu’un instantané conserve les données supprimées n’a pas été vérifié. Une taille imputée n’est pas ce que la suppression libère.
 snap_none = Aucun instantané n’a été trouvé. Une taille imputée n’est toujours pas ce que la suppression libère.
 snap_present = Un instantané peut encore conserver les données supprimées. Une taille imputée n’est pas ce que la suppression libère.
 # {0} une taille que le volume peut encore purger
 purge_later = Le volume peut encore purger {0} plus tard.
 share_of = Part de {0}
-largest_files = Plus gros fichiers
+largest_files = Plus gros fichiers dans {0}
 largest_none = Aucun pour l’instant.
 
 # Charts
@@ -186,6 +189,8 @@ kind_text = Texte
 kind_binary = Binaire
 kind_cache = Cache
 kind_other = Autre
+kind_folders_other = Dossiers et autres
+show_only = Afficher uniquement {0}
 
 # Colouring by change
 change_shrank_much = Fortement réduit

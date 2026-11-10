@@ -82,6 +82,7 @@ scan_failed = El análisis falló
 scan_failed_why = El análisis falló, así que el gráfico está incompleto: {0}
 stopped_incomplete = El análisis se detuvo, así que el gráfico está incompleto. Las carpetas con contorno no se leyeron por completo.
 incomplete = incompleto
+entry_incomplete = No se pudieron leer algunas carpetas de esta, así que su tamaño es un mínimo.
 slow_hint = Leer la tabla propia de este volumen sería mucho más rápido, con permiso para abrir el dispositivo.
 unread_folders.one = No se pudo leer {0} carpeta.
 unread_folders.many = No se pudieron leer {0} de carpetas.
@@ -136,6 +137,8 @@ points_wide.many = {0} de puntos de ancho
 points_wide = {0} puntos de ancho
 split_contents = {0} % contenido
 contents = Contenido
+show_contents = Mostrar contenido
+show_chart = Mostrar gráfico
 listing_summary.one = {1} en {0} elemento
 listing_summary.many = {1} en {0} de elementos
 listing_summary = {1} en {0} elementos
@@ -144,18 +147,18 @@ listing_more.one = y {0} elemento más pequeño, {1}
 listing_more.many = y {0} de elementos más pequeños, {1} en total
 listing_more = y {0} elementos más pequeños, {1} en total
 # {0} una longitud, cuando difiere del tamaño cargado
-listing_length = tamaño {0}
+listing_length = {0} de datos.
 # {0} una cantidad exacta, cuando difiere del tamaño cargado
-deleting_frees = eliminar libera {0}
-deleting_unknown = eliminar libera una cantidad desconocida
-folder_charged = Parte cargada de esta carpeta. Eliminarla no siempre libera esa cantidad.
+deleting_frees = Eliminar libera {0}.
+deleting_unknown = Eliminar libera una cantidad desconocida.
+contents_info_topic = tamaños
 snap_unchecked = No se comprobó si una instantánea conserva los datos eliminados. Un tamaño cargado no es lo que la eliminación libera.
 snap_none = No se encontró ninguna instantánea. Un tamaño cargado sigue sin ser lo que la eliminación libera.
 snap_present = Una instantánea puede seguir guardando los datos eliminados. Un tamaño cargado no es lo que la eliminación libera.
 # {0} un tamaño que el volumen aún puede purgar
 purge_later = El volumen aún puede purgar {0} más tarde.
 share_of = Proporción de {0}
-largest_files = Archivos más grandes
+largest_files = Archivos más grandes en {0}
 largest_none = Aún no se ha encontrado ninguno.
 
 # Charts
@@ -187,6 +190,8 @@ kind_text = Texto
 kind_binary = Binario
 kind_cache = Caché
 kind_other = Otro
+kind_folders_other = Carpetas y otros
+show_only = Mostrar solo {0}
 
 # Colouring by change
 change_shrank_much = Disminuyó mucho

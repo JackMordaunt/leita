@@ -70,11 +70,12 @@ mode_switch :: proc(gtx: ^ui.Ctx, m: ^Model, compact := false) {
 // colour_switch is the segmented control that picks what the colours say.
 @(private)
 colour_switch :: proc(gtx: ^ui.Ctx, m: ^Model, compact := false) {
-	// In Colouring's order, as the modes are.
+	// In Colouring's order, as the modes are. Change is paid for: while it is
+	// locked its segment wears the lock Export's PDF and HTML wear.
 	colourings := [?]primer.Segment {
 		{label = tr(.Colour_Folder), icon = .File_Directory},
 		{label = tr(.Colour_Type), icon = .File},
-		{label = tr(.Colour_Change), icon = .Diff},
+		{label = tr(.Colour_Change), icon = .Diff if unlocked(gtx, m) else .Lock},
 	}
 	#assert(len(colourings) == len(Colouring))
 	// The trial can end while leita is coloured by change.
@@ -434,7 +435,9 @@ blocks :: proc(
 			a := r.arcs[b.arc]
 			name = safe(gtx, a.name)
 			fill = fill_of(m, r, b.arc, lit == .Arc && b.arc == at, k.framed)
-			labelled ||= !a.directory && b.rect.w >= TREE_LABEL_MIN && b.rect.h >= TREE_HEADER
+			// A directory with no header is a tile as much as a file is, and is named by
+			// the same rule.
+			labelled ||= b.rect.w >= TREE_LABEL_MIN && b.rect.h >= TREE_HEADER
 		}
 		ops.fill(gtx.scene, b.rect, fill)
 		ops.stroke(gtx.scene, b.rect, bg, {width = 1})

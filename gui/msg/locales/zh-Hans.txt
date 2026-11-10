@@ -80,6 +80,7 @@ scan_failed = 扫描失败
 scan_failed_why = 扫描失败，因此图表不完整：{0}
 stopped_incomplete = 扫描已停止，因此图表不完整。带轮廓的文件夹未读取完整。
 incomplete = 不完整
+entry_incomplete = 其中部分文件夹无法读取，因此该大小为最小值。
 slow_hint = 如获准打开该设备，直接读取此卷自身的文件表会快得多。
 unread_folders = {0} 个文件夹无法读取。
 unread_hint = 请在“系统设置 › 隐私与安全性 › 完全磁盘访问权限”中授予 {0} 完全磁盘访问权限。
@@ -118,22 +119,24 @@ folded_away = 已折叠
 points_wide = 宽 {0} 点
 split_contents = 内容占 {0}%
 contents = 内容
+show_contents = 显示内容
+show_chart = 显示图表
 listing_summary = {0} 个项目，共 {1}
 listing_empty = 此处尚未找到任何内容。
 listing_more = 另有 {0} 个较小项目，共 {1}
 # {0} 长度，与计入大小不同时
-listing_length = 大小 {0}
+listing_length = 数据 {0}。
 # {0} 确切数量，与计入大小不同时
-deleting_frees = 删除会释放 {0}
-deleting_unknown = 删除会释放的数量未知
-folder_charged = 此文件夹的计入份额。删除它并不总会释放这么多。
+deleting_frees = 删除会释放 {0}。
+deleting_unknown = 删除会释放的数量未知。
+contents_info_topic = 大小
 snap_unchecked = 尚未检查快照是否仍保留已删除的数据。计入大小不是删除会释放的数量。
 snap_none = 未发现快照。计入大小仍然不是删除会释放的数量。
 snap_present = 快照可能仍保留已删除的数据。计入大小不是删除会释放的数量。
 # {0} 卷以后仍可能清除的大小
 purge_later = 此卷以后仍可能清除 {0}。
 share_of = {0} 占比
-largest_files = 最大的文件
+largest_files = {0} 中最大的文件
 largest_none = 尚未找到。
 
 # Charts
@@ -163,6 +166,8 @@ kind_text = 文本
 kind_binary = 二进制
 kind_cache = 缓存
 kind_other = 其他
+kind_folders_other = 文件夹和其他
+show_only = 仅显示{0}
 
 # Colouring by change
 change_shrank_much = 大幅缩小

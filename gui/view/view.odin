@@ -262,6 +262,9 @@ Model :: struct {
 	// storage warning on it was dismissed, until leita next starts.
 	banner_at:        int,
 	storage_seen:     bool,
+	// A window too narrow for the side column shows it in the chart's place
+	// while this is set (narrow_row).
+	side_over:        bool,
 	drawn:            bool, // a frame is done: no licence answer now means locked (unlocked)
 	buy_url:          string,
 	updates_open:     bool, // the Updates settings dialog
@@ -474,6 +477,11 @@ every banner above it for that frame (card 814).
 */
 @(private)
 chart_row :: proc(gtx: ^ui.Ctx, m: ^Model) {
+	if side_narrow(gtx, m) {
+		narrow_row(gtx, m)
+		return
+	}
+	m.side_over = false
 	ui.row(gtx, align = .Fill)
 	was, was_shown := side_shown(gtx, m)
 	offered := ui.offer(gtx).max.x
@@ -503,6 +511,35 @@ chart_row :: proc(gtx: ^ui.Ctx, m: ^Model) {
 }
 
 // --- the side column ----------------------------------------------------------
+
+// side_narrow is whether the window is too narrow for the side column, folded
+// by no choice of the person's: it has no room beside the chart, so the chart
+// row offers it in the chart's place (narrow_row).
+@(private)
+side_narrow :: proc(gtx: ^ui.Ctx, m: ^Model) -> bool {
+	width, _ := side_shown(gtx, m)
+	return !m.side_closed && width < SIDE_MIN
+}
+
+// narrow_row is the chart row of a window with no room for the side column: the
+// chart, or the column in its place, one at a time, a button above them to
+// change from one to the other. There is no grip: there is nothing to resize.
+@(private)
+narrow_row :: proc(gtx: ^ui.Ctx, m: ^Model) {
+	ui.column(gtx, gap = 8, align = .Fill)
+	if ui.row(gtx, align = .Center) {
+		label := tr(.Show_Chart) if m.side_over else tr(.Show_Contents)
+		if primer.button(gtx, label, .Default, .Small) {
+			m.side_over = !m.side_over
+		}
+	}
+	ui.flexible(gtx, 1)
+	if m.side_over {
+		side(gtx, m)
+	} else {
+		rings_panel(gtx, m)
+	}
+}
 
 // SIDE_MIN is the narrowest the side column is dragged to, and SIDE_FOLD the width
 // below which a drag folds it away. SUNBURST_MIN is what the side column always
@@ -1437,7 +1474,18 @@ counters :: proc(gtx: ^ui.Ctx, prog: ^query.Progress_Result) -> string {
 listing :: proc(gtx: ^ui.Ctx, m: ^Model) {
 	ui.column(gtx, gap = 8, align = .Fill)
 	if ui.inset(gtx, {right = PAD}) {
+		// "Charged" is said once, behind the icon, not on every size.
+		ui.row(gtx, gap = 4, align = .Center)
 		primer.heading(gtx, tr(.Contents), level = 2, variant = .Small)
+		primer.icon_button(
+			gtx,
+			.Info,
+			trf(gtx, .About, tr(.Contents_Info_Topic)),
+			.Invisible,
+			size = .Small,
+			description = tr(.Reclaim_Info),
+			tooltip_direction = .E,
+		)
 	}
 	r := need_held(
 		gtx,
@@ -1455,6 +1503,12 @@ listing :: proc(gtx: ^ui.Ctx, m: ^Model) {
 		return
 	}
 
+	// The chart's own query, so a row's bar can take its arc's colour.
+	rings, _ := ui.need(
+		gtx,
+		query.Rings{generation = m.generation, dir = m.dir},
+		query.Rings_Result,
+	)
 	if ui.inset(gtx, {right = PAD}) {
 		primer.text(
 			gtx,
@@ -1478,7 +1532,7 @@ listing :: proc(gtx: ^ui.Ctx, m: ^Model) {
 				primer.text(gtx, tr(.Listing_Empty), color = primer.color(.Fg_Color_Muted))
 			}
 			for e in r.entries {
-				if entry(gtx, m, e, r.bytes, r.compared) {
+				if entry(gtx, m, e, r.bytes, r.compared, rings) {
 					open(m, e.node)
 				}
 			}
@@ -1507,6 +1561,7 @@ entry :: proc(
 	e: query.Entry,
 	total: u64,
 	compared: bool,
+	rings: ^query.Rings_Result,
 ) -> (
 	opened: bool,
 ) {
@@ -1519,34 +1574,66 @@ entry :: proc(
 	free := max(width - SIZE_WIDTH - 2 * GAP, 1) if ui.is_finite(width) else 0
 
 	name_cell := ui.sized_open(gtx, {min = {free * 3 / 5, 0}, max = {free * 3 / 5, ui.INF}})
-	clicked, name := name_button(gtx, e.name, e.directory ? .File_Directory_Fill : .File)
+	clicked, name := name_button(
+		gtx,
+		e.name,
+		e.directory ? .File_Directory_Fill : .File,
+		marked = m.menu_open && m.menu_from == .Contents && m.target.node == e.node,
+	)
 	ui.close(&name_cell)
 
 	opened = clicked && e.directory
-	row_menu(gtx, m, .Contents, name, {node = e.node, name = e.name, directory = e.directory})
+	row_menu(
+		gtx,
+		m,
+		.Contents,
+		name,
+		{
+			node = e.node,
+			name = e.name,
+			directory = e.directory,
+			path = crumb_path(gtx, m.trail[:], e.name) if len(m.trail) > 0 else "",
+			bytes = e.bytes,
+		},
+	)
 	if ui.widget_state(gtx, name.id).hovered {
 		m.row_hover_next = hover_of(e.node)
 	}
 	share := total > 0 ? 100 * f32(f64(e.bytes) / f64(total)) : 0
+	// The bar is the colour the chart draws the entry in, when it draws it.
+	tint: ops.Color
+	if rings != nil {
+		if i := arc_of(rings, e.node); i >= 0 {
+			tint = fill_of(m, rings, i, false, false)
+		}
+	}
 	if ui.sized(gtx, {min = {free * 2 / 5, 0}, max = {free * 2 / 5, ui.INF}}) {
 		primer.progress_bar(
 			gtx,
 			share,
 			bg = e.directory ? .Bg_Color_Accent_Emphasis : .Bg_Color_Neutral_Emphasis,
 			label = trf(gtx, .Share_Of, safe(gtx, e.name)),
+			tint = tint,
 		)
 	}
 	if ui.sized(gtx, {min = {SIZE_WIDTH, 0}, max = {SIZE_WIDTH, ui.INF}}) {
 		if ui.column(gtx, align = .End) {
-			primer.text(gtx, human.bytes(e.bytes), .Small)
-			if e.directory {
-				primer.tooltip(gtx, tr(.Folder_Charged), ui.last_widget(gtx))
+			if ui.row(gtx, gap = 4, align = .Center) {
+				primer.text(gtx, human.bytes(e.bytes), .Small)
+				size_marker(
+					gtx,
+					e.bytes,
+					e.logical,
+					e.logical_known,
+					e.frees,
+					e.frees_known,
+					e.incomplete,
+				)
 			}
-			size_notes(gtx, e.bytes, e.logical, e.logical_known, e.frees, e.frees_known)
 			if m.colour == .Change {
-				if d := delta_text(e.bytes, e.was, compared, gtx.allocator); d != "" {
-					primer.text(gtx, d, .Small, color = primer.color(.Fg_Color_Muted))
-				}
+				// A line every row keeps, said or not, so the rows are one height.
+				d := delta_text(e.bytes, e.was, compared, gtx.allocator)
+				primer.text(gtx, d if d != "" else "\u00A0", .Small, color = primer.color(.Fg_Color_Muted))
 			}
 		}
 	}
@@ -1559,7 +1646,10 @@ entry :: proc(
 largest :: proc(gtx: ^ui.Ctx, m: ^Model) {
 	ui.column(gtx, gap = 8, align = .Fill)
 	if ui.inset(gtx, {right = PAD}) {
-		primer.heading(gtx, tr(.Largest_Files), level = 2, variant = .Small)
+		// Of the whole scan, whichever folder the chart shows; the title says so.
+		prog, _ := ui.need(gtx, query.Progress{}, query.Progress_Result)
+		root := base_name(human.shown(prog.target)) if prog != nil else ""
+		primer.heading(gtx, trf(gtx, .Largest_Files, root), level = 2, variant = .Small)
 	}
 	r, _ := ui.need(gtx, query.Largest{generation = m.generation}, query.Largest_Result)
 	if r == nil {
@@ -1580,11 +1670,22 @@ largest :: proc(gtx: ^ui.Ctx, m: ^Model) {
 				defer ui.scope_close(&s)
 				if ui.column(gtx, gap = 2, align = .Fill) {
 					// The name opens the directory holding the file.
-					clicked, name := name_button(gtx, base_name(f.path), .File)
+					clicked, name := name_button(
+						gtx,
+						base_name(f.path),
+						.File,
+						marked = m.menu_open && m.menu_from == .Largest && m.target.node == f.node,
+					)
 					if clicked {
 						open(m, f.parent)
 					}
-					row_menu(gtx, m, .Largest, name, {node = f.node, name = base_name(f.path)})
+					row_menu(
+						gtx,
+						m,
+						.Largest,
+						name,
+						{node = f.node, name = base_name(f.path), path = f.path, bytes = f.bytes},
+					)
 					if ui.widget_state(gtx, name.id).hovered {
 						m.row_hover_next = hover_of(f.node, f.within)
 					}
@@ -1613,7 +1714,7 @@ file_line :: proc(gtx: ^ui.Ctx, m: ^Model, f: query.File, compared: bool) {
 	rec := ui.record_open(gtx, {max = {width if finite else ui.INF, ui.INF}})
 	if ui.wrap(gtx, gap = GAP, line_gap = 0, align = .Center) {
 		primer.text(gtx, human.bytes(f.bytes), .Small)
-		size_notes(gtx, f.bytes, f.logical, f.logical_known, f.frees, f.frees_known)
+		size_marker(gtx, f.bytes, f.logical, f.logical_known, f.frees, f.frees_known)
 		if m.colour == .Change {
 			if d := delta_text(f.bytes, f.was, compared, gtx.allocator); d != "" {
 				primer.text(gtx, d, .Small, color = primer.color(.Fg_Color_Muted))
@@ -1734,26 +1835,92 @@ need_held :: proc(gtx: ^ui.Ctx, q: $Q, held: ^Q, $R: typeid) -> ^R {
 	return nil
 }
 
-// size_notes is the length, and what deleting this one entry frees, under its
-// charged size. A frees quantity is shown only when it is exact and differs
-// from the charge. Unknown is a phrase, and only when a known length differs.
+// size_note is what a charged size leaves out: the length, and what deleting
+// the entry frees, as sentences, or "" when there is nothing to caveat. A frees
+// quantity is said only when it is exact and differs from the charge. Unknown
+// is a phrase, and only when a known length differs.
 @(private)
-size_notes :: proc(
+size_note :: proc(
 	gtx: ^ui.Ctx,
 	charged, logical: u64,
 	logical_known: bool,
 	frees: u64,
 	frees_known: bool,
-) {
-	muted := primer.color(.Fg_Color_Muted)
+) -> string {
+	parts: [2]string
+	n := 0
 	if logical_known && logical != charged {
-		primer.text(gtx, trf(gtx, .Listing_Length, human.bytes(logical)), .Small, color = muted)
+		parts[n] = trf(gtx, .Listing_Length, human.bytes(logical))
+		n += 1
 	}
 	if frees_known && frees != charged {
-		primer.text(gtx, trf(gtx, .Deleting_Frees, human.bytes(frees)), .Small, color = muted)
+		parts[n] = trf(gtx, .Deleting_Frees, human.bytes(frees))
+		n += 1
 	} else if !frees_known && logical_known && logical != charged {
-		primer.text(gtx, tr(.Deleting_Unknown), .Small, color = muted)
+		parts[n] = tr(.Deleting_Unknown)
+		n += 1
 	}
+	return strings.join(parts[:n], " ", gtx.allocator)
+}
+
+// SIZE_MARKER is the marker's side: an info glyph, muted, beside a size.
+SIZE_MARKER :: f32(12)
+
+// MARKER_HIT is the marker's reach: a 24px box about its glyph, the size of the
+// toolbar's small icon buttons.
+MARKER_HIT :: f32(24)
+
+// size_marker is a small muted info glyph beside a charged size whose entry has
+// a size_note, which its tooltip says and a reader hears as its name, so one
+// number stays on the row and the charge is never read as what deleting frees.
+// A size with no note keeps the marker's room empty.
+@(private)
+size_marker :: proc(
+	gtx: ^ui.Ctx,
+	charged, logical: u64,
+	logical_known: bool,
+	frees: u64,
+	frees_known: bool,
+	incomplete := false,
+) {
+	note := size_note(gtx, charged, logical, logical_known, frees, frees_known)
+	if incomplete {
+		note = strings.trim_space(strings.concatenate({tr(.Entry_Incomplete), " ", note}, gtx.allocator))
+	}
+	if note == "" {
+		// Its room stays, so the sizes of a column end where one another do.
+		gap := ui.widget_open(gtx)
+		ui.widget_close(gtx, &gap, {size = {SIZE_MARKER, SIZE_MARKER}})
+		return
+	}
+
+	// The tooltip watches a box in the space it is called in: a stack puts it
+	// over the glyph, not at the row's start.
+	st := ui.stack_open(gtx)
+	defer ui.close(&st)
+
+	// The glyph keeps its 12px; the box around it, which the pointer and Tab
+	// reach, is MARKER_HIT, and hangs over the row's gaps rather than making it taller.
+	p := ui.widget_open(gtx)
+	off := (SIZE_MARKER - MARKER_HIT) / 2
+	box := ops.Rect{off, off, MARKER_HIT, MARKER_HIT}
+	c := design.control(gtx, p.id, box, .Live)
+	if c.hovered || c.pressed {
+		ops.fill(gtx.scene, ops.Round_Rect{box, 6}, primer.color(.Button_Invisible_Bg_Color_Hover))
+	}
+	if incomplete {
+		primer.icon(gtx, .Alert_Fill, {0, 0}, SIZE_MARKER, primer.color(.Fg_Color_Attention))
+	} else {
+		primer.icon(gtx, .Info, {0, 0}, SIZE_MARKER, primer.color(.Fg_Color_Muted))
+	}
+	design.paint_focus_visible_ring(gtx, c, box, design.corners_all(6), primer.focus_outline())
+	design.listen(gtx, c.st, p.id, box, design.CLICK_KINDS, .Default)
+	ui.semantics(gtx, &p, {role = .Image, label = note})
+	ui.widget_close(gtx, &p, {size = {SIZE_MARKER, SIZE_MARKER}})
+	// The tooltip watches the whole box, not the glyph the widget measures.
+	ops.transform_push(gtx.scene, ops.translate(off, off))
+	primer.tooltip(gtx, note, {p.id, {MARKER_HIT, MARKER_HIT}})
+	ops.transform_pop(gtx.scene)
 }
 
 // NO_NODE names no node.
@@ -1820,6 +1987,8 @@ name_button :: proc(
 	gtx: ^ui.Ctx,
 	label: string,
 	ic: primer.Icon,
+	//review:ignore odin-allocator-parameter the frame's allocator is gtx.allocator, as in every proc of this file that builds a frame string
+	marked := false,
 	loc := #caller_location,
 ) -> (
 	clicked: bool,
@@ -1828,9 +1997,14 @@ name_button :: proc(
 	clip := ui.clip_box_open(gtx, loc = loc)
 	width := gtx.constraints.max.x
 	stack := ui.stack_open(gtx)
+	shown := safe(gtx, label)
+	// Only a name the button cuts fades and says the whole in a tooltip: one that
+	// fits has nothing to trail off, and its tooltip would only cover the next row.
+	natural := primer.button_width(text_width(gtx, shown, .Small, .Medium), .Small, ic)
+	cut := ui.is_finite(width) && natural > width
 	clicked = primer.button(
 		gtx,
-		safe(gtx, label),
+		shown,
 		.Invisible,
 		.Small,
 		leading = ic,
@@ -1838,9 +2012,24 @@ name_button :: proc(
 		block = true,
 	)
 	button = ui.last_widget(gtx)
-	show_raw_tip(gtx, label, button)
-	if ui.is_finite(width) && width > NAME_FADE {
+	if marked {
+		// The row a context menu is open for stays as if hovered.
+		ops.fill(
+			gtx.scene,
+			ops.Round_Rect{{0, 0, button.size.x, button.size.y}, 6},
+			primer.color(.Button_Invisible_Bg_Color_Hover),
+		)
+	}
+	// A name drawn as a picture of itself has its raw bytes there too, fitting or no.
+	if cut || shown != label {
+		show_raw_tip(gtx, label, button)
+	}
+	if cut && width > NAME_FADE {
+		// Into the row's own colour, so a hovered row's fill runs to its end.
 		bg := primer.color(.Bg_Color_Default)
+		if marked || ui.widget_state(gtx, button.id).hovered {
+			bg = over(bg, primer.color(.Button_Invisible_Bg_Color_Hover))
+		}
 		clear := bg
 		clear[3] = 0
 		stops := make([]ops.Gradient_Stop, 2, gtx.allocator)
@@ -1851,6 +2040,17 @@ name_button :: proc(
 	ui.close(&stack)
 	ui.clip_box_close(&clip)
 	return
+}
+
+// over is top laid over the opaque colour under, as the window shows them.
+@(private)
+over :: proc(under, top: ops.Color) -> ops.Color {
+	a := f32(top[3]) / 255
+	out := under
+	for i in 0 ..< 3 {
+		out[i] = u8(f32(under[i]) * (1 - a) + f32(top[i]) * a + 0.5)
+	}
+	return out
 }
 
 // LOGO is the mark's size in the toolbar, about the heading's cap height

@@ -78,6 +78,7 @@ scan_failed = La scansione non è riuscita
 scan_failed_why = La scansione non è riuscita, quindi il grafico è incompleto: {0}
 stopped_incomplete = La scansione è stata interrotta, quindi il grafico è incompleto. Le cartelle con il contorno non sono state lette per intero.
 incomplete = incompleto
+entry_incomplete = Alcune cartelle al suo interno non sono state lette, quindi la dimensione è un minimo.
 slow_hint = Leggere direttamente la tabella del volume sarebbe molto più veloce, con il permesso di aprire il dispositivo.
 unread_folders.one = {0} cartella non è stata letta.
 unread_folders.many = {0} di cartelle non sono state lette.
@@ -132,6 +133,8 @@ points_wide.many = largo {0} di punti
 points_wide = largo {0} punti
 split_contents = {0}% contenuto
 contents = Contenuto
+show_contents = Mostra contenuto
+show_chart = Mostra grafico
 listing_summary.one = {1} in {0} elemento
 listing_summary.many = {1} in {0} di elementi
 listing_summary = {1} in {0} elementi
@@ -140,18 +143,18 @@ listing_more.one = e {0} elemento più piccolo, {1}
 listing_more.many = e {0} di elementi più piccoli, {1} in totale
 listing_more = e {0} elementi più piccoli, {1} in totale
 # {0} una lunghezza, quando differisce dalla quota addebitata
-listing_length = dimensione {0}
+listing_length = {0} di dati.
 # {0} una quantità esatta, quando differisce dalla quota addebitata
-deleting_frees = l’eliminazione libera {0}
-deleting_unknown = l’eliminazione libera una quantità sconosciuta
-folder_charged = Quota addebitata di questa cartella. Eliminarla non libera sempre questa quantità.
+deleting_frees = L’eliminazione libera {0}.
+deleting_unknown = L’eliminazione libera una quantità sconosciuta.
+contents_info_topic = dimensioni
 snap_unchecked = Non è stato verificato se un’istantanea conserva i dati eliminati. Una quota addebitata non è ciò che l’eliminazione libera.
 snap_none = Nessuna istantanea trovata. Una quota addebitata non è comunque ciò che l’eliminazione libera.
 snap_present = Un’istantanea può ancora conservare i dati eliminati. Una quota addebitata non è ciò che l’eliminazione libera.
 # {0} una dimensione che il volume può ancora ripulire
 purge_later = Il volume potrebbe ancora ripulire {0} più tardi.
 share_of = Quota di {0}
-largest_files = File più grandi
+largest_files = File più grandi in {0}
 largest_none = Ancora nessuno.
 
 # Charts
@@ -183,6 +186,8 @@ kind_text = Testo
 kind_binary = Binario
 kind_cache = Cache
 kind_other = Altro
+kind_folders_other = Cartelle e altro
+show_only = Mostra solo {0}
 
 # Colouring by change
 change_shrank_much = Molto ridotto

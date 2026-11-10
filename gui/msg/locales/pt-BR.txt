@@ -81,6 +81,7 @@ scan_failed = A análise falhou
 scan_failed_why = A análise falhou, então o gráfico está incompleto: {0}
 stopped_incomplete = A análise foi interrompida, então o gráfico está incompleto. As pastas contornadas não foram lidas por completo.
 incomplete = incompleto
+entry_incomplete = Algumas pastas dentro desta não puderam ser lidas, então o tamanho é um mínimo.
 slow_hint = Ler a tabela do próprio volume seria muito mais rápido, com permissão para abrir o dispositivo.
 unread_folders.one = {0} pasta não pôde ser lida.
 unread_folders.many = {0} de pastas não puderam ser lidas.
@@ -135,6 +136,8 @@ points_wide.many = {0} de pontos de largura
 points_wide = {0} pontos de largura
 split_contents = {0}% conteúdo
 contents = Conteúdo
+show_contents = Mostrar conteúdo
+show_chart = Mostrar gráfico
 listing_summary.one = {1} em {0} item
 listing_summary.many = {1} em {0} de itens
 listing_summary = {1} em {0} itens
@@ -143,18 +146,18 @@ listing_more.one = e {0} item menor, {1}
 listing_more.many = e {0} de itens menores, {1} no total
 listing_more = e {0} itens menores, {1} no total
 # {0} um comprimento, quando difere do tamanho contabilizado
-listing_length = tamanho {0}
+listing_length = {0} de dados.
 # {0} uma quantidade exata, quando difere do tamanho contabilizado
-deleting_frees = excluir libera {0}
-deleting_unknown = excluir libera uma quantidade desconhecida
-folder_charged = Parte contabilizada desta pasta. Excluí-la nem sempre libera essa quantidade.
+deleting_frees = Excluir libera {0}.
+deleting_unknown = Excluir libera uma quantidade desconhecida.
+contents_info_topic = tamanhos
 snap_unchecked = Não foi verificado se um instantâneo retém os dados excluídos. Um tamanho contabilizado não é o que a exclusão libera.
 snap_none = Nenhum instantâneo foi encontrado. Um tamanho contabilizado ainda não é o que a exclusão libera.
 snap_present = Um instantâneo ainda pode reter os dados excluídos. Um tamanho contabilizado não é o que a exclusão libera.
 # {0} um tamanho que o volume ainda pode liberar depois
 purge_later = O volume ainda pode liberar {0} mais tarde.
 share_of = Fatia de {0}
-largest_files = Maiores arquivos
+largest_files = Maiores arquivos em {0}
 largest_none = Nenhum encontrado ainda.
 
 # Charts
@@ -186,6 +189,8 @@ kind_text = Texto
 kind_binary = Binário
 kind_cache = Cache
 kind_other = Outros
+kind_folders_other = Pastas e outros
+show_only = Mostrar somente {0}
 
 # Colouring by change
 change_shrank_much = Diminuiu muito

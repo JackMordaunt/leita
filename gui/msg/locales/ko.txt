@@ -78,6 +78,7 @@ scan_failed = 스캔에 실패했습니다
 scan_failed_why = 스캔에 실패하여 차트가 불완전합니다: {0}
 stopped_incomplete = 스캔이 중지되어 차트가 불완전합니다. 윤곽선이 있는 폴더는 끝까지 읽지 못했습니다.
 incomplete = 미완료
+entry_incomplete = 이 안의 일부 폴더를 읽지 못해 크기는 최솟값입니다.
 slow_hint = 장치를 열 수 있는 권한이 있으면 이 볼륨의 자체 테이블을 읽어 훨씬 빠르게 스캔할 수 있습니다.
 unread_folders = 폴더 {0}개를 읽을 수 없었습니다.
 unread_hint = 시스템 설정 › 개인정보 보호 및 보안 › 전체 디스크 접근 권한에서 {0}에 전체 디스크 접근 권한을 허용하세요.
@@ -116,22 +117,24 @@ folded_away = 접힘
 points_wide = 너비 {0}pt
 split_contents = 내용 {0}%
 contents = 내용
+show_contents = 내용 표시
+show_chart = 차트 표시
 listing_summary = 항목 {0}개, {1}
 listing_empty = 아직 찾은 항목이 없습니다.
 listing_more = 외 더 작은 항목 {0}개, 합계 {1}
 # {0} 길이. 계산된 크기와 다를 때
-listing_length = 크기 {0}
+listing_length = 데이터 {0}.
 # {0} 정확한 양. 계산된 크기와 다를 때
-deleting_frees = 삭제하면 {0}이 비워집니다
-deleting_unknown = 삭제하면 비워지는 양은 알 수 없습니다
-folder_charged = 이 폴더의 계산된 몫입니다. 지운다고 언제나 이만큼 비워지지는 않습니다.
+deleting_frees = 삭제하면 {0}이 비워집니다.
+deleting_unknown = 삭제하면 비워지는 양은 알 수 없습니다.
+contents_info_topic = 크기
 snap_unchecked = 스냅숏이 삭제된 데이터를 남기는지는 확인하지 않았습니다. 계산된 크기는 삭제로 비워지는 양이 아닙니다.
 snap_none = 스냅숏을 찾지 못했습니다. 계산된 크기는 그래도 삭제로 비워지는 양이 아닙니다.
 snap_present = 스냅숏이 삭제된 데이터를 아직 보관할 수 있습니다. 계산된 크기는 삭제로 비워지는 양이 아닙니다.
 # {0} 볼륨이 나중에 더 비울 수 있는 크기
 purge_later = 볼륨이 나중에 {0}을 더 비울 수 있습니다.
 share_of = {0} 비율
-largest_files = 가장 큰 파일
+largest_files = {0}의 가장 큰 파일
 largest_none = 아직 찾은 파일이 없습니다.
 
 # Charts
@@ -161,6 +164,8 @@ kind_text = 텍스트
 kind_binary = 바이너리
 kind_cache = 캐시
 kind_other = 기타
+kind_folders_other = 폴더 및 기타
+show_only = {0}만 표시
 
 # Colouring by change
 change_shrank_much = 크게 줄어듦

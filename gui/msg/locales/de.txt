@@ -80,6 +80,7 @@ scan_failed = Der Scan ist fehlgeschlagen
 scan_failed_why = Der Scan ist fehlgeschlagen, daher ist das Diagramm unvollständig: {0}
 stopped_incomplete = Der Scan wurde angehalten, daher ist das Diagramm unvollständig. Umrandete Ordner wurden nicht vollständig gelesen.
 incomplete = unvollständig
+entry_incomplete = Einige Ordner darin konnten nicht gelesen werden, die Größe ist daher ein Mindestwert.
 slow_hint = Mit der Berechtigung, das Gerät zu öffnen, ginge das Lesen der eigenen Tabelle dieses Volumes weit schneller.
 unread_folders.one = {0} Ordner konnte nicht gelesen werden.
 unread_folders = {0} Ordner konnten nicht gelesen werden.
@@ -126,24 +127,26 @@ points_wide.one = {0} Punkt breit
 points_wide = {0} Punkte breit
 split_contents = {0} % Inhalt
 contents = Inhalt
+show_contents = Inhalt anzeigen
+show_chart = Diagramm anzeigen
 listing_summary.one = {1} in {0} Element
 listing_summary = {1} in {0} Elementen
 listing_empty = Hier wurde noch nichts gefunden.
 listing_more.one = und {0} kleineres Element, {1}
 listing_more = und {0} kleinere Elemente, zusammen {1}
 # {0} eine Länge, wenn sie vom berechneten Anteil abweicht
-listing_length = Größe {0}
+listing_length = {0} Daten.
 # {0} eine genaue Menge, wenn sie vom berechneten Anteil abweicht
-deleting_frees = Löschen gibt {0} frei
-deleting_unknown = Löschen gibt eine unbekannte Menge frei
-folder_charged = Berechneter Anteil dieses Ordners. Ihn zu löschen gibt nicht immer so viel frei.
+deleting_frees = Löschen gibt {0} frei.
+deleting_unknown = Löschen gibt eine unbekannte Menge frei.
+contents_info_topic = Größen
 snap_unchecked = Ob ein Snapshot gelöschte Daten behält, wurde nicht geprüft. Eine berechnete Größe ist nicht das, was Löschen freigibt.
 snap_none = Es wurde kein Snapshot gefunden. Eine berechnete Größe ist trotzdem nicht das, was Löschen freigibt.
 snap_present = Ein Snapshot kann gelöschte Daten noch behalten. Eine berechnete Größe ist nicht das, was Löschen freigibt.
 # {0} eine Größe, die der Datenträger noch später freigeben kann
 purge_later = Der Datenträger gibt vielleicht noch {0} später frei.
 share_of = Anteil von {0}
-largest_files = Größte Dateien
+largest_files = Größte Dateien in {0}
 largest_none = Noch keine gefunden.
 
 # Charts
@@ -174,6 +177,8 @@ kind_text = Text
 kind_binary = Binärdatei
 kind_cache = Cache
 kind_other = Sonstiges
+kind_folders_other = Ordner und Sonstiges
+show_only = Nur {0} zeigen
 
 # Colouring by change
 change_shrank_much = Stark geschrumpft
