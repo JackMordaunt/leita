@@ -48,7 +48,7 @@ mode_switch :: proc(gtx: ^ui.Ctx, m: ^Model, compact := false) {
 		{label = tr(.Mode_Sunburst), icon = .Circle},
 		{label = tr(.Mode_Treemap), icon = .Apps},
 		{label = tr(.Mode_Icicle), icon = .Rows},
-		{label = tr(.Mode_Reclaim), icon = .Trash},
+		{label = tr(.Mode_Reclaim), icon = .Trash, tooltip = tr(.Mode_Reclaim_Tip)},
 	}
 	#assert(len(modes) == len(Mode))
 	at := int(m.mode)

@@ -263,6 +263,7 @@ Candidate :: struct {
 Reclaim_Group :: struct {
 	name:   string,
 	reason: string,
+	gist:   string, // the kind in plain words, shown under its name
 	trash:  bool, // the Trash: emptied, not deleted
 	items:  []Candidate,
 	bytes:  u64,

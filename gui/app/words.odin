@@ -69,6 +69,18 @@ CATEGORY_WHY := [reclaim.Category]msg.Msg {
 	.Trash          = .Why_Trash,
 }
 
+// CATEGORY_GIST is each group in a plain sentence, shown under its name.
+@(rodata)
+CATEGORY_GIST := [reclaim.Category]msg.Msg {
+	.Dependencies   = .Gist_Dependencies,
+	.Build_Output   = .Gist_Build_Output,
+	.Python         = .Gist_Python,
+	.Package_Cache  = .Gist_Package_Cache,
+	.App_Cache      = .Gist_App_Cache,
+	.Device_Support = .Gist_Device_Support,
+	.Trash          = .Gist_Trash,
+}
+
 // FILE_ERRORS say why a change to a file failed, as a clause.
 @(rodata)
 FILE_ERRORS := [files.Error]msg.Msg {

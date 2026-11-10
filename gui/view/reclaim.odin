@@ -190,6 +190,7 @@ reclaim_row :: proc(gtx: ^ui.Ctx, i: int, user: rawptr) {
 				gtx,
 				&tick,
 				label = trf(gtx, .Reclaim_All, g.name),
+				caption = g.gist,
 				indeterminate = some,
 			) {
 				header_toggle(m, g)
@@ -288,6 +289,9 @@ trash_row :: proc(gtx: ^ui.Ctx, m: ^Model, g: query.Reclaim_Group) {
 				if ui.row(gtx, gap = 4, align = .Center) {
 					primer.text(gtx, g.name, weight = .Semibold)
 					reason_info(gtx, g)
+				}
+				if g.gist != "" {
+					primer.text(gtx, g.gist, .Small, color = primer.color(.Fg_Color_Muted))
 				}
 			}
 			if ui.column(gtx, gap = 4, align = .End) {

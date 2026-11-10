@@ -174,6 +174,7 @@ mode_sunburst = Sunburst
 mode_treemap = Treemap
 mode_icicle = Icicle
 mode_reclaim = Reclaim
+mode_reclaim_tip = Free up space
 colour_by = Colour by
 colour_folder = Folder
 colour_type = Type
@@ -299,6 +300,13 @@ reclaim_package_cache = Package downloads
 reclaim_app_cache = Application caches
 reclaim_device_support = Xcode device support
 reclaim_trash = Trash
+gist_dependencies = Rebuilds itself from the project
+gist_build_output = Rebuilds itself on the next build
+gist_python = Rebuilds itself from the project's requirements
+gist_package_cache = Downloads again when needed
+gist_app_cache = Apps make it again when needed
+gist_device_support = Copies again when Xcode connects
+gist_trash = Files you already deleted
 why_dependencies = Installed again from the project's manifest by its package manager.
 why_build_output = Made again by the project's next build.
 why_python = Made again by Python and its tools; a virtual environment is created again from the project's requirements.
@@ -385,12 +393,12 @@ made_up_open = Could not open it: this disk is made up, so its files are not on 
 top_trash = Could not move the top of the scan to the Trash from here
 top_rename = Could not rename the top of the scan from here
 clean_gone = Could not clean up: the scan it came from is gone
-# {0} how many folders
-cleaned.one = Deleted {0} folder. How much disk space that frees is unknown.
-cleaned = Deleted {0} folders. How much disk space that frees is unknown.
-# {0} how many folders, {1} how many are still there, whole or in part
-cleaned_partly.one = Deleted {0} folder; {1} could not be deleted in full. How much disk space that frees is unknown.
-cleaned_partly = Deleted {0} folders; {1} could not be deleted in full. How much disk space that frees is unknown.
+# {0} how many folders, {1} the size charged to them
+cleaned.one = Deleted {0} folder ({1}). Disk space freed may be less.
+cleaned = Deleted {0} folders ({1}). Disk space freed may be less.
+# {0} how many folders, {1} how many are still there, whole or in part, {2} the size charged to those deleted
+cleaned_partly.one = Deleted {0} folder ({2}); {1} could not be deleted in full. Disk space freed may be less.
+cleaned_partly = Deleted {0} folders ({2}); {1} could not be deleted in full. Disk space freed may be less.
 empty_gone = Could not empty the Trash: the scan it came from is gone
 empty_not_trash = Could not empty the Trash: it is not the Trash Reclaim found
 emptied = Emptied the Trash. How much disk space that frees is unknown.

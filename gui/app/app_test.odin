@@ -1727,7 +1727,7 @@ reclaim_offers_only_what_rebuilds_and_deletes_what_is_chosen :: proc(t: ^testing
 	testing.expect(t, settle(&r, "65.5 kB in 1 folder chosen"), "the recent one starts unchosen")
 
 	confirm(t, &r, "Clean up", "Delete")
-	testing.expect(t, settle(&r, "Deleted 1 folder. How much disk space that frees is unknown."), "the notice says so")
+	testing.expect(t, settle(&r, "Deleted 1 folder (65.5 kB). Disk space freed may be less."), "the notice says what was charged and that the space freed can be less")
 	testing.expect(t, settle(&r, WEB_NODE_MODULES, present = false), "it leaves the list")
 	testing.expect(t, !os.exists(fmt.tprintf("%s/web/node_modules", root)), "and the disk")
 	testing.expect(t, os.exists(fmt.tprintf("%s/web/package.json", root)), "its project stays")
@@ -1743,7 +1743,7 @@ reclaim_offers_only_what_rebuilds_and_deletes_what_is_chosen :: proc(t: ^testing
 	// The first delete left the same notice up, so it cannot say this one
 	// finished. The target leaving the list can; then the disk is checked.
 	testing.expect(t, settle(&r, RUST_TARGET, present = false), "target leaves the list")
-	testing.expect(t, settle(&r, "Deleted 1 folder. How much disk space that frees is unknown."))
+	testing.expect(t, settle(&r, "Deleted 1 folder (135.2 kB). Disk space freed may be less."))
 	testing.expect(t, !os.exists(fmt.tprintf("%s/rust/target", root)))
 	testing.expect(t, !ui.probe_tagged(&r.p, WEB_NODE_MODULES), "dependencies stay absent")
 	when ODIN_OS == .Windows {
@@ -1764,7 +1764,7 @@ reclaim_offers_only_what_rebuilds_and_deletes_what_is_chosen :: proc(t: ^testing
 		count      = 1,
 	}
 	send(&r.h, command.Command(forged))
-	testing.expect(t, settle(&r, "Deleted 0 folders; 1 could not be deleted in full. How much disk space that frees is unknown."))
+	testing.expect(t, settle(&r, "Deleted 0 folders (0 B); 1 could not be deleted in full. Disk space freed may be less."))
 	testing.expect(t, os.exists(fmt.tprintf("%s/plain/build/out.o", root)), "nothing went")
 }
 
@@ -1871,7 +1871,7 @@ reclaim_does_not_count_a_partial_delete_as_deleted :: proc(t: ^testing.T) {
 	confirm(t, &r, "Clean up", "Delete")
 	testing.expect(
 		t,
-		settle(&r, "Deleted 0 folders; 1 could not be deleted in full. How much disk space that frees is unknown."),
+		settle(&r, "Deleted 0 folders (65.5 kB); 1 could not be deleted in full. Disk space freed may be less."),
 		"the folder is not counted deleted, and the notice does not call the charged share freed",
 	)
 	testing.expect(t, !os.exists(fmt.tprintf("%s/node_modules/lib", web)), "its insides went")

@@ -52,10 +52,17 @@ scanned :: proc(r: ^Reclaim_Rig, generation: u32, n: int) {
 		}
 	}
 	groups := []query.Reclaim_Group {
-		{name = "Dependencies", reason = "Installed again.", items = items, bytes = u64(4096 * n)},
+		{
+			name = "Dependencies",
+			reason = "Installed again.",
+			gist = "Rebuilds itself from the project",
+			items = items,
+			bytes = u64(4096 * n),
+		},
 		{
 			name = "Trash",
 			reason = "Already deleted.",
+			gist = "Files you already deleted",
 			trash = true,
 			items = items[:1],
 			bytes = 4096,
@@ -428,4 +435,28 @@ a_cut_path_says_the_whole_on_hover :: proc(t: ^testing.T) {
 	for n in ui.probe_current(p).nodes {
 		testing.expect(t, n.semantics.role != .Tooltip || n.semantics.label != "/top/a/node_modules", "a whole path has no tooltip")
 	}
+}
+
+// Each group says what it is in plain words under its name, and the Reclaim tab
+// says in a tooltip that it is where space is freed.
+@(test)
+a_group_is_said_plainly_under_its_name_and_the_tab_says_what_it_is_for :: proc(t: ^testing.T) {
+	r: Reclaim_Rig
+	reclaim_open(&r)
+	defer reclaim_close(&r)
+
+	p := &r.h.p
+	said := ui.probe_semantics(p, context.temp_allocator)
+	testing.expect(t, strings.contains(said, "Rebuilds itself from the project"), said)
+	testing.expect(t, ui.probe_tagged(p, "Files you already deleted"), "the Trash's caption")
+	testing.expect(t, ui.probe_tagged(p, "All Dependencies"), "the name stays")
+
+	at, _ := ui.probe_center(p, "Reclaim")
+	ui.probe_move(p, at.x, at.y)
+	ui.probe_advance(p, 12, 1.0 / 60)
+	heard := false
+	for tag in ui.probe_current(p).tags {
+		heard ||= tag.name == "Free up space"
+	}
+	testing.expect(t, heard, "hovering the tab says Free up space")
 }

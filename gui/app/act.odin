@@ -11,6 +11,7 @@ import "jm:stream"
 
 import "../../history"
 import "../../home"
+import "../../human"
 import "../../reclaim"
 import "../../scan"
 import "../../survey"
@@ -314,6 +315,7 @@ reclaim_answer :: proc(d: ^Desk, q: query.Reclaim) -> (r: query.Reclaim_Result) 
 		g := query.Reclaim_Group {
 			name   = say(d, CATEGORY_NAMES[category]),
 			reason = say(d, CATEGORY_WHY[category]),
+			gist   = say(d, CATEGORY_GIST[category]),
 			trash  = category == .Trash,
 		}
 		items := make([dynamic]query.Candidate, context.temp_allocator)
@@ -418,6 +420,7 @@ clean :: proc(d: ^Desk, c: ^command.Clean, done: ^[dynamic]history.Action) {
 		return
 	}
 	deleted, failed, refused: int
+	charged: u64
 	who := home.user(context.temp_allocator)
 	for node in c.nodes[:min(c.count, len(c.nodes))] {
 		category, offered := d.reclaimable[node]
@@ -435,20 +438,23 @@ clean :: proc(d: ^Desk, c: ^command.Clean, done: ^[dynamic]history.Action) {
 		left, gave, err := files.delete_tree(path)
 		if err != .None {
 			note(done, .Delete, path, why_left(err, left), gave, true)
+			charged += gave
 			failed += 1
 			continue
 		}
 		note(done, .Delete, path, "", gave, false)
+		charged += gave
 		survey.forget(&s.roll, &s.tree, node)
 		delete_key(&d.reclaimable, node)
 		deleted += 1
 	}
 	// gave is what the delete measured as unlinked. It is not an exact reclaim,
-	// so the notice does not call it space freed.
+	// so the notice says it as what was charged and that the space freed can be
+	// less, never as space freed.
 	if failed + refused > 0 {
-		tell(d, true, .Cleaned_Partly, deleted, failed + refused)
+		tell(d, true, .Cleaned_Partly, deleted, failed + refused, human.bytes(charged))
 	} else {
-		tell(d, false, .Cleaned, deleted)
+		tell(d, false, .Cleaned, deleted, human.bytes(charged))
 	}
 }
 
