@@ -1,5 +1,7 @@
 package leita_view
 
+//review:ignore history-coupled-file about.odin changes with the Updates dialog; this commit only follows the licence wording in the About free line
+
 import "core:fmt"
 import "core:strings"
 import "core:testing"
@@ -373,12 +375,12 @@ about_says_disk_work_stays_free :: proc(t: ^testing.T) {
 	ui.probe_advance(&h.p, 2, 1.0 / 60)
 	testing.expect(
 		t,
-		ui.probe_tagged(&h.p, "Free to scan, chart, search, clean up and export this scan."),
+		ui.probe_tagged(&h.p, "Free to scan, chart, search, clean up and export a CSV or JSON of this scan."),
 		"after the evaluation, disk work stays free",
 	)
 	testing.expect(
 		t,
-		!ui.probe_tagged(&h.p, "You can try Pro"),
+		!ui.probe_tagged(&h.p, "Pro trial"),
 		"and the evaluation is not still running",
 	)
 
@@ -388,13 +390,13 @@ about_says_disk_work_stays_free :: proc(t: ^testing.T) {
 		t,
 		ui.probe_tagged(
 			&h.p,
-			"Free to scan, chart, search, clean up and export this scan. You can try Pro for 12 more days.",
+			"Free to scan, chart, search, clean up and export a CSV or JSON of this scan. Pro trial: 12 days left.",
 		),
 		"the evaluation is named on the same line",
 	)
 	testing.expect(
 		t,
-		!ui.probe_tagged(&h.p, "Free to scan, chart, search, clean up and export this scan."),
+		!ui.probe_tagged(&h.p, "Free to scan, chart, search, clean up and export a CSV or JSON of this scan."),
 		"the ended line is replaced while the evaluation runs",
 	)
 }

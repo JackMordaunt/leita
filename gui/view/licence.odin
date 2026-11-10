@@ -1,6 +1,7 @@
 package leita_view
 
 import "core:strings"
+import "core:time"
 
 import "jm:ui"
 import "jm:ui/ops"
@@ -40,6 +41,8 @@ licence_item :: proc(gtx: ^ui.Ctx, menu: ^primer.Action_Menu) -> bool {
 licence_show :: proc(m: ^Model, why: Maybe(msg.Msg) = nil) {
 	m.licence_open = true
 	m.licence_details = false
+	m.licence_replace = false
+	m.licence_focus = true
 	m.licence_why = why
 	m.licence_waiting = nil
 	m.licence_answered = false
@@ -83,128 +86,203 @@ licence_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 		return
 	}
 	pasted := ui.text_string(&m.licence_text)
-	close, add := false, false
-	buttons := [1]primer.Dialog_Button{{content = tr(.Close), clicked = &close}}
+	close, add, buy, back := false, false, false, false
+	replacing := r.licensed && m.licence_replace
+	// Buy sits at the footer's start, Close at its end. A licensed copy
+	// that is replacing its licence has Cancel beside Close, and Renew
+	// where its coverage ended with the build in use.
+	buttons: [3]primer.Dialog_Button
+	nbuttons := 0
+	if !r.licensed {
+		buttons[0] = {
+			content  = tr(.Buy_Licence),
+			type     = .Primary if pasted == "" else .Default,
+			trailing = .Link_External,
+			leading  = true,
+			clicked  = &buy,
+		}
+		nbuttons = 1
+	} else if !r.build_covered && r.paid_through != "" && r.release_at != "" {
+		buttons[0] = {
+			content  = tr(.Renew_Licence),
+			type     = .Primary if !replacing else .Default,
+			trailing = .Link_External,
+			leading  = true,
+			clicked  = &buy,
+		}
+		nbuttons = 1
+	}
+	if replacing {
+		buttons[nbuttons] = {content = tr(.Cancel), clicked = &back}
+		nbuttons += 1
+	}
+	buttons[nbuttons] = {content = tr(.Close), clicked = &close}
+	nbuttons += 1
+	// Escape in replace mode goes back to the licence; it does not close.
+	shown := true
+	open := &m.licence_open if !replacing else &shown
+
 	if primer.dialog(
 		gtx,
-		&m.licence_open,
+		open,
 		tr(.Licence),
-		footer = buttons[:],
+		// The trial's countdown follows the title in the header.
+		subtitle = trial_left(gtx, r) if !r.licensed && r.trial_left > 0 else "",
+		footer = buttons[:nbuttons],
+		subtitle_inline = true,
 		width = .Large,
 		height = .Auto,
 		narrow = .Fullscreen,
+		align = .Top,
 	) {
 		ui.column(gtx, gap = 12, align = .Fill)
 		if why, ok := m.licence_why.?; ok && !r.unlocked {
-			primer.inline_message(gtx, locked_text(gtx, why), .Warning)
+				// An offer to unlock, not a fault: the neutral tone with a lock.
+			primer.inline_message(gtx, locked_text(gtx, why), .None, leading = .Lock)
 		}
 		if r.renewal != "" && !r.licensed {
-			primer.inline_message(gtx, r.renewal, .Warning)
+			primer.inline_message(gtx, trf(gtx, .Renewal_Failed, r.renewal), .Warning)
 		}
 		if r.licensed {
 			primer.heading(gtx, licensed_to(gtx, r), level = 2, variant = .Small)
-			primer.text(
-				gtx,
-				trf(gtx, .Licence_Details, r.tier, r.order, r.issued),
-				.Small,
-				color = primer.color(.Fg_Color_Muted),
-			)
-			if line := build_rights(gtx, r, gtx.allocator); line != "" {
-				primer.text(gtx, line, .Small, color = primer.color(.Fg_Color_Muted))
+				if line := build_rights(gtx, r, gtx.allocator); line != "" {
+				// A date that leaves this build out is a warning, not small print.
+				if !r.build_covered && r.release_at != "" {
+					primer.inline_message(gtx, line, .Warning, .Small)
+				} else {
+					primer.text(gtx, line, .Small, color = primer.color(.Fg_Color_Muted))
+				}
 			}
 		}
 		problem := r.problem if m.licence_answered else ""
-		if primer.form_control(
-			gtx,
-			tr(.Replace_Licence) if r.licensed else tr(.Add_A_Licence),
-
-		) {
-			primer.text_input(
-				gtx,
-				&m.licence_text,
-				placeholder = tr(.Licence_Key),
-				block = true,
-				validation = .Error if problem != "" else .None,
-				name = tr(.Licence_To_Add),
-			)
-		}
-		if problem != "" {
-			// Announce the refusal with compact static text.
-			if ui.column(gtx) {
-				ui.container_semantics(gtx, {role = .Alert, label = ui.frame_string(gtx, problem)})
-				primer.text(gtx, problem, .Small, color = primer.color(.Fg_Color_Danger))
+		// A licensed copy keeps its key field behind a button; a free one shows it.
+		if r.licensed && !m.licence_replace && problem == "" {
+			if ui.row(gtx) {
+				if primer.button(gtx, tr(.Replace_Licence), leading = .Key) {
+					m.licence_replace = true
+					m.licence_focus = true
+				}
 			}
-		}
-		if ui.wrap(gtx, gap = 8) {
-			if primer.button(gtx, tr(.Adding) if r.activating else tr(.Add_Licence), .Primary,
-				loading = r.activating, state = .Live if pasted != "" && !r.activating else .Disabled) {
-				add = true
+		} else {
+			if ui.column(gtx, gap = 4, align = .Fill) {
+				// The label carries the privacy note: what happens to the key.
+				if ui.row(gtx, gap = 4, align = .Center) {
+					primer.text(gtx, tr(.Replace_Licence) if r.licensed else tr(.Add_A_Licence), weight = .Semibold)
+					primer.icon_button(gtx, .Info, tr(.Licence_Key_About), .Invisible, .Small,
+						description = trf(gtx, .Licence_Privacy, version.PRODUCT), tooltip_direction = .E)
+				}
+				if primer.form_control(
+					gtx,
+					tr(.Replace_Licence) if r.licensed else tr(.Add_A_Licence),
+					hide_label = true,
+					validation = problem,
+				) {
+					field := primer.text_input(
+						gtx,
+						&m.licence_text,
+						placeholder = tr(.Licence_Caption),
+						block = true,
+						validation = .Error if problem != "" else .None,
+						name = tr(.Licence_To_Add),
+					)
+					// Typing goes straight into the key field once per opening.
+					if m.licence_focus {
+						if field.focused {
+							m.licence_focus = false
+						} else {
+							ui.focus_request(gtx, field.id)
+						}
+					}
+					add ||= field.submitted
+					// An error is about the text it was given, not the one being typed.
+					if field.changed {
+						m.licence_answered = false
+					}
+				}
 			}
-			if primer.button(gtx, tr(.Open_Licence_File), leading = .File) {
-				ui.pick_file(gtx, LICENCE_PICK)
+			if ui.wrap(gtx, gap = 8) {
+				// The label and width hold while a key is added: the spinner takes the icon's place.
+				if primer.button(gtx, tr(.Add_Licence),
+					.Primary if pasted != "" else .Default,
+					leading = .Plus,
+					name = tr(.Adding) if r.activating else "",
+					loading = r.activating, state = .Live if pasted != "" && !r.activating else .Disabled) {
+					add = true
+				}
+				if primer.button(gtx, tr(.Open_Licence_File), .Invisible, leading = .File) {
+					ui.pick_file(gtx, LICENCE_PICK)
+				}
 			}
 		}
 		if !r.licensed {
-			licence_benefits(gtx)
-			if ui.row(gtx, gap = 12, align = .Center) {
-				if primer.button(gtx, tr(.Buy_Licence), .Primary if pasted == "" else .Default, trailing = .Link_External) {
-					ui.open_url(gtx, m.buy_url if m.buy_url != "" else BUY_URL)
-				}
-				if r.trial_left > 0 {
-					ui.flexible(gtx, 1)
-					primer.text(gtx, trial_left(gtx, r), .Small, color = primer.color(.Fg_Color_Muted))
-				}
+			muted := primer.color(.Fg_Color_Muted)
+				// One line says what Pro adds; the free boundary and the paid year sit behind the icon.
+			if ui.row(gtx, gap = 4, align = .Center) {
+				primer.text(gtx, tr(.Licence_Pro_Adds), .Small, color = muted)
+				primer.icon_button(gtx, .Info, tr(.Licence_Pro_About), .Invisible, .XSmall,
+					description = strings.concatenate(
+						{tr(.Licence_Free_Summary), " ", tr(.Licence_Year_Summary)},
+						gtx.allocator,
+					),
+					tooltip_direction = .E)
 			}
-			primer.text(gtx, tr(.Licence_Free_Summary), .Small, color = primer.color(.Fg_Color_Muted))
-			primer.text(gtx, tr(.Licence_Year_Summary), .Small, color = primer.color(.Fg_Color_Muted))
 		}
 
-		d := primer.details_open(gtx, &m.licence_details)
-		if primer.details_summary(&d, primer.button(gtx, tr(.Licence_More), .Invisible,
-			trailing = .Chevron_Up if m.licence_details else .Chevron_Down)) {
-			primer.text(gtx, tr(.Licence_Caption), .Small)
-			primer.text(gtx, tr(.Licence_Terms), .Small)
-			primer.text(gtx, trf(gtx, .Licence_Privacy, version.PRODUCT), .Small, color = primer.color(.Fg_Color_Muted))
+		if r.licensed {
+			d := primer.details_open(gtx, &m.licence_details)
+			if primer.details_summary(&d, primer.button(gtx, tr(.Licence_More), .Link,
+				trailing = .Chevron_Up if m.licence_details else .Chevron_Down)) {
+				muted := primer.color(.Fg_Color_Muted)
+				ui.spacer(gtx, 8)
+				ui.column(gtx, gap = 8, align = .Fill)
+				primer.text(gtx, trf(gtx, .Licence_Details, r.tier, r.order, date_of(gtx, r.issued)), .Small, color = muted)
+				primer.text(gtx, tr(.Licence_Terms), .Small, color = muted)
+			}
+			primer.details_close(&d)
 		}
-
-		primer.details_close(&d)
+	}
+	if buy {
+		ui.open_url(gtx, m.buy_url if m.buy_url != "" else BUY_URL)
 	}
 	if close {
 		m.licence_open = false
+	}
+	if back || (replacing && !shown) {
+		m.licence_replace = false
+		m.licence_answered = false
+		ui.text_set(&m.licence_text, "")
 	}
 	if add && pasted != "" && !r.activating && len(pasted) <= command.MAX_PATH {
 		send_licence(gtx, m, r, pasted, file = false)
 	}
 }
 
-// Three compact cards make the paid capabilities easy to scan.
+// date_of is the day of an RFC 3339 timestamp in the order and words of the
+// language in use, as every date in the window is; anything else is shown as
+// it came.
 @(private)
-licence_benefits :: proc(gtx: ^ui.Ctx) {
-	ui.column(gtx, gap = 8, align = .Fill)
-	primer.heading(gtx, tr(.Licence_Pro), level = 2, variant = .Small)
-	ui.row(gtx, gap = 8, align = .Start)
-	for feature, i in ([]struct {text: msg.Msg, icon: primer.Icon}{
-		{.Licence_Compare, .Graph}, {.Scheduled_Scans, .Clock}, {.Licence_Reports, .File},
-	}) {
-		scope := ui.scope_open(gtx, i)
-
-		{
-			ui.flexible(gtx, 1)
-			if ui.sized(gtx, {min = {0, 108}, max = {ui.INF, ui.INF}}) {
-				if primer.card(gtx, "", padding = .Condensed) {
-					w := ui.widget_open(gtx)
-
-					primer.icon(gtx, feature.icon, {0, 0}, 20, primer.color(.Fg_Color_Accent))
-
-					ui.widget_close(gtx, &w, {{20, 20}, 0})
-
-					primer.text(gtx, tr(feature.text), .Small)
-				}
-			}
+date_of :: proc(gtx: ^ui.Ctx, s: string) -> string {
+	if len(s) >= 10 && s[4] == '-' && s[7] == '-' && (len(s) == 10 || s[10] == 'T') {
+		_, y := digits(s[0:4])
+		month, mo := digits(s[5:7])
+		day, d := digits(s[8:10])
+		if y && mo && d && month >= 1 && month <= 12 && day >= 1 && day <= 31 {
+			return date_text(day, time.Month(month), s[0:4], .Date_Year, gtx.allocator)
 		}
-
-		ui.scope_close(&scope)
 	}
+	return s
+}
+
+// digits reads s as a number, ok when it is all decimal digits.
+@(private)
+digits :: proc(s: string) -> (n: int, ok: bool) {
+	for c in transmute([]u8)s {
+		if c < '0' || c > '9' {
+			return 0, false
+		}
+		n = n * 10 + int(c - '0')
+	}
+	return n, len(s) > 0
 }
 
 // licensed_to says whose licence leita runs under.
@@ -225,7 +303,8 @@ build_rights :: proc(
 	if r.paid_through == "" {
 		return ""
 	}
-	cover := trf(gtx, .Licence_Coverage, r.paid_through)
+	//review:ignore odin-allocator-contract the two parts are frame strings from gtx; the caller's allocator takes the joined result
+	cover := trf(gtx, .Licence_Coverage, date_of(gtx, r.paid_through))
 	build: string
 	switch {
 	case r.release_at == "":
@@ -233,7 +312,7 @@ build_rights :: proc(
 	case r.build_covered:
 		build = tr(.Licence_Build_Covered)
 	case:
-		build = trf(gtx, .Licence_Build_Later, r.release_at)
+		build = trf(gtx, .Licence_Build_Later, date_of(gtx, r.release_at))
 	}
 	return strings.concatenate({cover, " ", build}, allocator)
 }

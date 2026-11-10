@@ -1,12 +1,16 @@
 package leita_view
 
+import "core:fmt"
+import "core:strings"
 import "core:testing"
 
 import "jm:ui"
 import "jm:ui/ops"
 import "jm:ui/render"
 
+import "../../version"
 import "../command"
+import "../msg"
 import "../query"
 
 @(private = "file")
@@ -117,10 +121,10 @@ the_licence_dialog_names_paid_through_and_this_build :: proc(t: ^testing.T) {
 		t,
 		ui.probe_tagged(
 			&h.p,
-			"Pro covers releases through 2027-10-19T00:00:00Z. This installed build is covered.",
+			"Pro covers releases through 19 Oct 2027. This installed build is covered.",
 		),
 	)
-	testing.expect(t, !ui.probe_tagged(&h.p, "Your 30-day Pro evaluation has ended"))
+	testing.expect(t, !ui.probe_tagged(&h.p, "Your Pro trial has ended"))
 
 	ui.probe_deliver(
 		&h.p,
@@ -142,7 +146,7 @@ the_licence_dialog_names_paid_through_and_this_build :: proc(t: ^testing.T) {
 		t,
 		ui.probe_tagged(
 			&h.p,
-			"Pro covers releases through 2027-10-19T00:00:00Z. This installed build (2028-01-01T00:00:00Z) is after that date. Pro stays on the builds the date covers.",
+			"Pro covers releases through 19 Oct 2027. This installed build (1 Jan 2028) is after that date. Pro stays on the builds the date covers.",
 		),
 	)
 	testing.expect(
@@ -166,7 +170,7 @@ the_licence_dialog_names_paid_through_and_this_build :: proc(t: ^testing.T) {
 		t,
 		ui.probe_tagged(
 			&h.p,
-			"Pro covers releases through 2027-10-19T00:00:00Z. This build has no release date, so that date does not cover it.",
+			"Pro covers releases through 19 Oct 2027. This build has no release date, so that date does not cover it.",
 		),
 	)
 }
@@ -286,20 +290,24 @@ licence_form_and_summary_fit_without_scrolling :: proc(t: ^testing.T) {
 			ui.probe_deliver(&h.p, query.Licence{}, result)
 			ui.text_set(&m.licence_text, "FIXTURE-KEY")
 			ui.probe_advance(&h.p, 30, 1.0 / 60)
-			for name in ([]string{"Licence to add", "Add licence", "Open licence file…", "Buy a licence", "Terms & privacy", "Close"}) {
+			for name in ([]string{"Licence to add", "Add licence", "Open licence file", "Buy a licence", "Close"}) {
 				hit, found := ui.probe_find_top(&h.p, name)
 				if !testing.expectf(t, found, "%s is drawn", name) {continue}
 				box := ops.transform_rect(hit.transform, ops.shape_bounds(&h.p.scene, hit.shape))
 				under, visible := ui.hit_test(ui.probe_current(&h.p), {box.x + box.w / 2, box.y + box.h / 2}, .Press)
 				testing.expectf(t, visible && under.area == hit.area, "%s is visible without scrolling at %v (refusal=%v): %v", name, size, refusal, box)
 			}
-			more := ui.probe_bounds(&h.p, "Terms & privacy")
-			for name in ([]string{tr(.Licence_Pro), tr(.Licence_Compare), tr(.Scheduled_Scans), tr(.Licence_Reports), tr(.Licence_Free_Summary), tr(.Licence_Year_Summary), "You can try Pro for 30 more days."}) {
+			footer := ui.probe_bounds(&h.p, "Buy a licence")
+			testing.expect(t, footer.x < ui.probe_bounds(&h.p, "Close").x - footer.w, "Buy is at the footer's start, Close at its end")
+			for name in ([]string{tr(.Licence_Pro_Adds), "Pro trial: 30 days left."}) {
 				box := ui.probe_bounds(&h.p, name)
-				testing.expectf(t, box.w > 0 && box.h > 0 && box.x >= 0 && box.x + box.w <= size.x && box.y >= 0 && box.y + box.h <= more.y,
-					"%s fits above the visible disclosure without scrolling at %v (refusal=%v): %v", name, size, refusal, box)
+				testing.expectf(t, box.w > 0 && box.h > 0 && box.x >= 0 && box.x + box.w <= size.x && box.y >= 0 && box.y + box.h <= footer.y,
+					"%s fits above the footer without scrolling at %v (refusal=%v): %v", name, size, refusal, box)
 			}
 			testing.expect(t, !ui.probe_tagged(&h.p, tr(.Licence_Terms)), "full terms start collapsed")
+			trial := ui.probe_bounds(&h.p, "Pro trial: 30 days left.")
+			testing.expectf(t, trial.y + trial.h <= ui.probe_bounds(&h.p, "Licence to add").y,
+				"the trial countdown sits in the header, above the key field at %v: %v", size, trial)
 		}
 		testing.expect(t, ui.probe_click_top(&h.p, "Licence to add"))
 		ui.probe_key(&h.p, .A, {.Ctrl})
@@ -308,14 +316,240 @@ licence_form_and_summary_fit_without_scrolling :: proc(t: ^testing.T) {
 		testing.expect_value(t, ui.text_string(&m.licence_text), "NEW-KEY")
 		testing.expect(t, ui.probe_click_top(&h.p, "Add licence"))
 		testing.expect(t, m.licence_waiting != nil, "the prominent action submits the key")
-		testing.expect(t, ui.probe_click_top(&h.p, "Terms & privacy"))
-		ui.probe_frame(&h.p)
-		testing.expect(t, m.licence_details, "the legal and privacy disclosure opens")
-		testing.expect(t, ui.probe_tagged(&h.p, tr(.Licence_Terms)), "full licence terms remain available")
+		_, found := ui.probe_find_top(&h.p, tr(.Licence_More))
+		testing.expect(t, !found, "a free copy has no disclosure")
+		c, _ := ui.probe_center(&h.p, tr(.Licence_Key_About))
+		ui.probe_move(&h.p, c.x, c.y)
+		ui.probe_advance(&h.p, 10, 1.0 / 60)
+		testing.expect(t, ui.probe_tagged(&h.p, msg.trf(current(), .Licence_Privacy, version.PRODUCT)), "the info icon's tooltip says what happens to the key")
 		testing.expect(t, ui.probe_click_top(&h.p, "Close"))
 		ui.probe_frame(&h.p)
 		testing.expect(t, !m.licence_open)
 		licence_show(&m)
 		testing.expect(t, !m.licence_details, "every new opening starts compact")
 	}
+}
+
+// Enter in the key field submits it, as Add licence does.
+@(test)
+enter_in_the_key_field_submits_it :: proc(t: ^testing.T) {
+	m: Model
+	model_init(&m, "/top")
+	m.settings_read = true
+	defer model_destroy(&m)
+
+	faces := fonts()
+	defer delete(faces)
+
+	h: render.Headless
+	render.headless_init(&h, rights_frame, &m, {1000, 700}, faces)
+	defer render.headless_destroy(&h)
+
+	ui.probe_deliver(&h.p, query.Progress{}, query.Progress_Result{generation = 1, state = .Done, target = "/top"})
+	ui.probe_deliver(&h.p, query.Licence{}, query.Licence_Result{trial_left = 30, unlocked = true})
+	ui.probe_advance(&h.p, 2, 1.0 / 60)
+	licence_show(&m)
+	ui.probe_advance(&h.p, 10, 1.0 / 60)
+	testing.expect_value(t, ui.probe_focus_name(&h.p), "Licence to add")
+	ui.probe_key(&h.p, .Enter)
+	ui.probe_frame(&h.p)
+	testing.expect(t, m.licence_waiting == nil, "an empty field submits nothing")
+	ui.probe_type(&h.p, "FIXTURE-KEY")
+	ui.probe_key(&h.p, .Enter)
+	ui.probe_frame(&h.p)
+	testing.expect(t, m.licence_waiting != nil, "Enter offers the key")
+}
+
+// A licensed copy keeps its key field behind Replace the licence.
+@(test)
+a_licensed_copy_reveals_the_key_field_on_request :: proc(t: ^testing.T) {
+	m: Model
+	model_init(&m, "/top")
+	m.settings_read = true
+	defer model_destroy(&m)
+
+	faces := fonts()
+	defer delete(faces)
+	h: render.Headless
+	render.headless_init(&h, rights_frame, &m, {1000, 700}, faces)
+	defer render.headless_destroy(&h)
+
+	ui.probe_deliver(&h.p, query.Progress{}, query.Progress_Result{generation = 1, state = .Done, target = "/top"})
+	ui.probe_deliver(&h.p, query.Licence{}, query.Licence_Result{licensed = true, unlocked = true, licensee = "Ada", tier = "Pro", order = "ord_7", issued = "2026-10-19T12:00:00Z"})
+	ui.probe_advance(&h.p, 2, 1.0 / 60)
+	licence_show(&m)
+	ui.probe_advance(&h.p, 10, 1.0 / 60)
+	_, found := ui.probe_find_top(&h.p, "Licence to add")
+	testing.expect(t, !found, "the key field starts hidden")
+	testing.expect(t, ui.probe_click_top(&h.p, tr(.Replace_Licence)))
+	ui.probe_advance(&h.p, 5, 1.0 / 60)
+	_, found = ui.probe_find_top(&h.p, "Licence to add")
+	testing.expect(t, found, "Replace the licence reveals it")
+	testing.expect_value(t, ui.probe_focus_name(&h.p), "Licence to add")
+	testing.expect(t, !ui.probe_tagged(&h.p, "order ord_7"), "the order stays out of the headline")
+	testing.expect(t, ui.probe_click_top(&h.p, tr(.Licence_More)))
+	ui.probe_frame(&h.p)
+	testing.expect(t, ui.probe_tagged(&h.p, tr(.Licence_Terms)), "the licensed disclosure holds the terms")
+	testing.expect(t, ui.probe_tagged(&h.p, msg.trf(current(), .Licence_Details, "Pro", "ord_7", "19 Oct 2026")), "the details give the order and the issue date")
+}
+
+// Adding a key is a fixed layout: the button keeps its label and width and
+// its row and the controls around it stay where they were, with a spinner in
+// the icon's place, from idle to adding and back.
+@(test)
+adding_a_licence_moves_nothing :: proc(t: ^testing.T) {
+	m: Model
+	model_init(&m, "/top")
+	m.settings_read = true
+	m.licence_open = true
+	defer model_destroy(&m)
+
+	faces := fonts()
+	defer delete(faces)
+
+	h: render.Headless
+	render.headless_init(&h, rights_frame, &m, {1000, 700}, faces)
+	defer render.headless_destroy(&h)
+	ui.probe_deliver(&h.p, query.Progress{}, query.Progress_Result{generation = 1, state = .Done, target = "/top"})
+	ui.probe_deliver(&h.p, query.Licence{}, query.Licence_Result{trial_left = 30, unlocked = true})
+	ui.text_set(&m.licence_text, "FIXTURE-KEY")
+	ui.probe_advance(&h.p, 60, 1.0 / 60)
+	// The busy button is disabled and named "Adding…", so it is read from the
+	// semantic dump, as "at x,y wxh", rather than found by tag.
+	Boxes :: struct {
+		add:   string,
+		rest: [3]ops.Rect,
+	}
+	boxes :: proc(h: ^render.Headless, add: string) -> Boxes {
+		return {semantic_box(&h.p, add), {ui.probe_bounds(&h.p, "Open licence file"), ui.probe_bounds(&h.p, "Licence to add"), ui.probe_bounds(&h.p, "Close")}}
+	}
+	idle := boxes(&h, "Add licence")
+	testing.expect(t, idle.add != "", "the button is in the dump")
+	for activating in ([]bool{true, false}) {
+		ui.probe_deliver(&h.p, query.Licence{}, query.Licence_Result{trial_left = 30, unlocked = true, activating = activating})
+		for _ in 0 ..< 3 {
+			ui.probe_advance(&h.p, 4, 1.0 / 60)
+			now := boxes(&h, "Adding…" if activating else "Add licence")
+			testing.expectf(t, now == idle, "activating=%v moved something: %v, was %v", activating, now, idle)
+		}
+	}
+}
+
+// semantic_box is where the semantic dump puts the button named name, as
+// "x,y wxh" in whole points, "" when there is none.
+@(private)
+semantic_box :: proc(p: ^ui.Probe, name: string) -> string {
+	said := ui.probe_semantics(p, context.temp_allocator)
+	at := strings.index(said, fmt.tprintf("button %q", name))
+	if at < 0 {
+		return ""
+	}
+	line := said[at:]
+	if nl := strings.index(line, "\n"); nl >= 0 {
+		line = line[:nl]
+	}
+	i := strings.last_index(line, " at ")
+	return line[i + 4:] if i >= 0 else ""
+}
+
+// licence_headless is the whole window with the licence dialog open on a
+// headless window of size.
+@(private)
+licence_headless :: proc(m: ^Model, h: ^render.Headless, size: ops.Size, r: query.Licence_Result) {
+	model_init(m, "/top")
+	m.settings_read = true
+	fonts := []ops.Font_Ref {
+		{0, ui.default_font(), 400},
+		{1, ui.default_font(), 500},
+		{2, ui.default_font(), 600},
+		{3, ui.default_font(), 400},
+	}
+	render.headless_init(h, rights_frame, m, size, fonts)
+	ui.probe_deliver(&h.p, query.Progress{}, query.Progress_Result{generation = 1, state = .Done, target = "/top"})
+	ui.probe_deliver(&h.p, query.Licence{}, r)
+	licence_show(m)
+	ui.probe_advance(&h.p, 10, 1.0 / 60)
+}
+
+// An error is about the text it answered: typing again takes it away. A
+// licensed copy that is replacing its licence can go back with Cancel, and
+// Escape does the same instead of closing the dialog.
+@(test)
+the_licence_error_clears_when_the_key_changes_and_replace_can_cancel :: proc(t: ^testing.T) {
+	m: Model
+	h: render.Headless
+	licence_headless(&m, &h, {1000, 700}, query.Licence_Result{trial_left = 30, unlocked = true, problem = "That is not a key."})
+	defer model_destroy(&m)
+	defer render.headless_destroy(&h)
+
+	m.licence_answered = true
+	ui.probe_advance(&h.p, 4, 1.0 / 60)
+	testing.expect(t, ui.probe_tagged(&h.p, "That is not a key."), "the refusal is shown")
+	testing.expect(t, ui.probe_click_top(&h.p, "Licence to add"))
+	ui.probe_type(&h.p, "x")
+	ui.probe_advance(&h.p, 4, 1.0 / 60)
+	testing.expect(t, !ui.probe_tagged(&h.p, "That is not a key."), "typing clears it")
+
+	ui.probe_deliver(&h.p, query.Licence{}, query.Licence_Result{licensed = true, unlocked = true, licensee = "Ada"})
+	m.licence_replace = true
+	ui.probe_advance(&h.p, 6, 1.0 / 60)
+	testing.expect(t, ui.probe_click_top(&h.p, "Cancel"), "replace mode has Cancel")
+	ui.probe_advance(&h.p, 6, 1.0 / 60)
+	testing.expect(t, !m.licence_replace, "Cancel goes back")
+	testing.expect(t, m.licence_open, "and the dialog stays open")
+
+	m.licence_replace = true
+	ui.probe_advance(&h.p, 6, 1.0 / 60)
+	ui.probe_key(&h.p, .Escape)
+	ui.probe_advance(&h.p, 6, 1.0 / 60)
+	testing.expect(t, !m.licence_replace, "Escape goes back too")
+	testing.expect(t, m.licence_open, "without closing the dialog")
+}
+
+// A licence that stopped covering this build offers Renew, and its date is a
+// warning in the window's own date words; the order carries its label.
+@(test)
+a_licence_that_stopped_covering_the_build_offers_renewal :: proc(t: ^testing.T) {
+	m: Model
+	h: render.Headless
+	licence_headless(
+		&m,
+		&h,
+		{1000, 700},
+		query.Licence_Result {
+			licensed = true,
+			unlocked = true,
+			licensee = "Ada",
+			tier = "Pro",
+			order = "ord_7",
+			issued = "2026-10-19T12:00:00Z",
+			paid_through = "2026-10-19T00:00:00Z",
+			release_at = "2027-01-01T00:00:00Z",
+			build_covered = false,
+		},
+	)
+	defer model_destroy(&m)
+	defer render.headless_destroy(&h)
+
+	testing.expect(t, ui.probe_click_top(&h.p, "Renew licence"))
+	ui.probe_advance(&h.p, 2, 1.0 / 60)
+	testing.expect_value(t, ui.probe_opened_url(&h.p), BUY_URL)
+	testing.expect(t, ui.probe_click_top(&h.p, tr(.Licence_More)))
+	ui.probe_advance(&h.p, 6, 1.0 / 60)
+	testing.expect(t, ui.probe_tagged(&h.p, msg.trf(current(), .Licence_Details, "Pro", "ord_7", "19 Oct 2026")))
+}
+
+// A failed renewal says that Pro is off until it renews.
+@(test)
+a_failed_renewal_says_pro_is_off :: proc(t: ^testing.T) {
+	m: Model
+	h: render.Headless
+	licence_headless(&m, &h, {1000, 700}, query.Licence_Result{unlocked = false, renewal = "Check the connection."})
+	defer model_destroy(&m)
+	defer render.headless_destroy(&h)
+
+	testing.expect(
+		t,
+		ui.probe_tagged(&h.p, "Your licence could not be renewed, so Pro is off until it renews. Check the connection."),
+	)
 }

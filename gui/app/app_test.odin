@@ -2880,7 +2880,7 @@ a_licence_is_checked_kept_and_read_back :: proc(t: ^testing.T) {
 			"a broken licence says why",
 		)
 
-		testing.expect(t, ui.probe_click(&r.p, "Open licence file…"))
+		testing.expect(t, ui.probe_click(&r.p, "Open licence file"))
 		ui.probe_frame(&r.p)
 		testing.expect(t, ui.probe_pick(&r.p, file))
 		ui.probe_frame(&r.p)
@@ -2890,7 +2890,8 @@ a_licence_is_checked_kept_and_read_back :: proc(t: ^testing.T) {
 			settle(&r, "Licensed to ada@example.com"),
 			"the licence from the file is taken",
 		)
-		testing.expect(t, settle(&r, "Professional · order ord_7 · issued 2026-10-11T00:00:00Z"))
+		testing.expect(t, ui.probe_click(&r.p, "Order and terms"))
+		testing.expect(t, settle(&r, "Professional · order number ord_7 · issued 11 Oct 2026"))
 		testing.expect(t, os.exists(fmt.tprintf("%s/licence", data)), "and kept")
 		testing.expect(t, !os.exists(receipt), "and the receipt it was not fetched with is dropped")
 	}
@@ -3184,13 +3185,13 @@ a_stored_line_that_no_longer_verifies_is_exchanged_once :: proc(t: ^testing.T) {
 		r: Rig
 		rig_open(&r, root, kept = kept, licence_key = current.pub[:], activate_url = url)
 		defer rig_close(&r)
-		testing.expect(t, settle(&r, REFUSED), "a refusal says so")
+		testing.expect(t, settle(&r, renewal_notice(&r, REFUSED)), "a refusal says so")
 		testing.expect(t, !r.h.desk.licensed, "and this copy stays free")
 		testing.expect_value(t, licence_bytes(data), before)
 		testing.expect_value(t, sync.atomic_load(&shop.hits), was + 1)
 		quiet_desk(&r)
 		testing.expect_value(t, sync.atomic_load(&shop.hits), was + 1)
-		testing.expect(t, ui.probe_tagged(&r.p, REFUSED))
+		testing.expect(t, ui.probe_tagged(&r.p, renewal_notice(&r, REFUSED)))
 	}
 
 	{
@@ -3205,12 +3206,12 @@ a_stored_line_that_no_longer_verifies_is_exchanged_once :: proc(t: ^testing.T) {
 			activate_url = "http://127.0.0.1:9/activate",
 		)
 		defer rig_close(&r)
-		testing.expect(t, settle(&r, UNREACHABLE), "no network says so")
+		testing.expect(t, settle(&r, renewal_notice(&r, UNREACHABLE)), "no network says so")
 		testing.expect(t, !r.h.desk.licensed)
 		testing.expect_value(t, licence_bytes(data), before)
 		testing.expect(t, !r.h.desk.activating && !r.h.desk.refreshing && r.h.desk.renew_key == "")
 		open_licence(t, &r)
-		testing.expect(t, settle(&r, UNREACHABLE), "the dialog says so too")
+		testing.expect(t, settle(&r, renewal_notice(&r, UNREACHABLE)), "the dialog says so too")
 		quiet_desk(&r)
 		testing.expect(t, !r.h.desk.activating && !r.h.desk.refreshing)
 		testing.expect_value(t, licence_bytes(data), before)
@@ -3257,8 +3258,8 @@ reports_and_change_tracking_need_a_licence_after_the_trial :: proc(t: ^testing.T
 	kept := fmt.tprintf("%s/history.db", data)
 	s := signer_make(t)
 	defer delete(s.line, runtime.heap_allocator())
-	ENDED      :: "Your 30-day Pro evaluation has ended"
-	PDF_LOCKED :: "PDF and HTML reports need a licence now the 30-day Pro evaluation has ended. A CSV or JSON of this scan is still free."
+	ENDED      :: "Your Pro trial has ended"
+	PDF_LOCKED :: "PDF and HTML reports need a licence now your Pro trial has ended. A CSV or JSON of this scan is still free."
 
 	{
 		// The first run starts the trial: both work, and nothing is said.
@@ -3326,7 +3327,7 @@ reports_and_change_tracking_need_a_licence_after_the_trial :: proc(t: ^testing.T
 			t,
 			ui.probe_tagged(
 				&r.p,
-				"Seeing what changed since the last scan needs a licence now the 30-day Pro evaluation has ended. Leita still keeps every scan, so it is all there once you add one.",
+				"Seeing what changed since the last scan needs a licence now your Pro trial has ended. Leita still keeps every scan, so it is all there once you add one.",
 			),
 			"colouring by change says why",
 		)
@@ -4868,4 +4869,10 @@ stop_ends_the_walk_while_the_desk_is_busy :: proc(t: ^testing.T) {
 
 	testing.expectf(t, took < STOP_BOUND, "the walk ended %v after the click", took)
 	testing.expect(t, settle(&r, "Stopped"), "the scan was stopped, not finished")
+}
+
+// renewal_notice is what the window says of a licence that could not be
+// renewed, with the reason it was given.
+renewal_notice :: proc(r: ^Rig, reason: string) -> string {
+	return msg.trf(r.m.strings, .Renewal_Failed, reason)
 }
