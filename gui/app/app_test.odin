@@ -3827,7 +3827,7 @@ monitoring_watches_a_place_and_hands_it_to_the_scheduler :: proc(t: ^testing.T) 
 
 	testing.expect(t, ui.probe_click_top(&r.p, "Scheduled scans"), "the switch is off")
 	hand_on(&r)
-	testing.expect(t, settle(&r, "Run every hour by the systemd user timer leita-monitor.timer."))
+	testing.expect(t, settle(&r, "Leita checks every hour and scans each place at its own pace."))
 	timer_text, _ := os.read_entire_file(timer, context.temp_allocator)
 	testing.expect(
 		t,
@@ -3948,7 +3948,7 @@ monitoring_watches_a_place_and_hands_it_to_the_scheduler :: proc(t: ^testing.T) 
 	hand_on(&r)
 	testing.expect(
 		t,
-		settle(&r, "Run every hour by the systemd user timer leita-monitor.timer.", false),
+		settle(&r, "Leita checks every hour and scans each place at its own pace.", false),
 	)
 	testing.expect(t, !os.exists(timer), "turning it off takes the timer away")
 }
@@ -4002,7 +4002,7 @@ monitoring_warns_of_running_only_while_logged_in_from_the_start :: proc(t: ^test
 	ui.probe_advance(&r.p, 20, 1.0 / 60)
 	testing.expect(t, ui.probe_click_top(&r.p, "Scheduled scans"), "the switch is off")
 	hand_on(&r)
-	testing.expect(t, settle(&r, "Run every hour by the systemd user timer leita-monitor.timer."))
+	testing.expect(t, settle(&r, "Leita checks every hour and scans each place at its own pace."))
 	testing.expect(t, ui.probe_tagged(&r.p, note), "the warning stays as the switch turns on")
 
 	ui.text_set(&r.m.watch_text, root)

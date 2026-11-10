@@ -296,6 +296,7 @@ Model :: struct {
 	watch_text:       ui.Text_State,
 	monitor_sent:     Maybe(u32),
 	monitor_want:     Maybe(bool),
+	limits_saving:    bool, // the alerts editor's save is out: its answer says it was kept
 	recorder_want:    Maybe(bool),
 	monitor_answered: bool,
 	monitor_part:     Monitor_Part, // where the last change was asked from

@@ -7,6 +7,7 @@ import "core:strings"
 import "jm:ui"
 import "jm:ui/ops"
 import "jm:ui/primer"
+import tok "jm:ui/primer/tokens"
 
 import "../../human"
 import "../../version"
@@ -102,6 +103,10 @@ monitor_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 		if r.problem != "" && m.monitor_part != .Webhooks {
 			primer.toast_push(&m.toasts, safe(gtx, r.problem), .Error)
 		}
+		if r.problem == "" && m.limits_saving {
+			primer.toast_push(&m.toasts, tr(.Limits_Saved), .Success)
+		}
+		m.limits_saving = false
 		if r.problem == "" {
 			ui.text_set(&m.watch_text, "")
 			ui.text_set(&m.hook_text, "")
@@ -263,15 +268,27 @@ monitor_body :: proc(gtx: ^ui.Ctx, m: ^Model, r: ^query.Monitor_Result) {
 	if ui.row(gtx, gap = 12, align = .Center) {
 		ui.flexible(gtx, 1)
 		if ui.column(gtx, gap = 2) {
-			monitor_label(gtx, .Scheduled_Scans, trf(gtx, .Monitoring_Explain, version.PRODUCT))
-			// Where scans run, said in both states so the line is as tall off as on.
+			explain := trf(gtx, .Monitoring_Explain, version.PRODUCT)
+			if r.scheduler != "" {
+				run := msg.Msg.Monitoring_Scheduler if r.on else msg.Msg.Monitoring_Scheduler_Off
+				explain = fmt.aprintf(
+					"%s %s",
+					explain,
+					trf(gtx, run, r.scheduler),
+					allocator = gtx.allocator,
+				)
+			}
+			monitor_label(gtx, .Scheduled_Scans, explain)
+			// How often scans run, said in both states so the line is as tall off as on.
+			// How each place is paced is its own choice below; what the system's
+			// scheduler is called is in the info tooltip.
 			if primer.slot(gtx, lines = 1, size = .Small) {
 				if r.scheduler != "" {
 					through :=
 						msg.Msg.Monitoring_Through if r.on else msg.Msg.Monitoring_Through_Off
 					primer.text(
 						gtx,
-						trf(gtx, through, r.scheduler),
+						trf(gtx, through, version.PRODUCT),
 						.Small,
 						color = primer.color(.Fg_Color_Muted),
 					)
@@ -295,6 +312,25 @@ monitor_body :: proc(gtx: ^ui.Ctx, m: ^Model, r: ^query.Monitor_Result) {
 		   !waiting {
 			m.monitor_want = on
 			send_monitor(gtx, m, r, command.Monitoring{on = on})
+		}
+	}
+	// A place with a frequency does nothing while the master switch is off: say so,
+	// with the way to turn it on, rather than leave "Every day" to look like a
+	// promise. The slot holds the warning's height while places are watched, on or
+	// off, so the places below do not move with the switch.
+	if !locked && len(r.watched) > 0 {
+		if ui.sized(gtx, {min = {0, tok.CONTROL_SMALL_SIZE}}) {
+			if !(m.monitor_want.? or_else r.on) {
+				if ui.row(gtx, gap = 12, align = .Center) {
+					ui.flexible(gtx, 1)
+					primer.inline_message(gtx, tr(.Scans_Off_Places), .Warning, .Small)
+					state := primer.Interaction.Disabled if waiting else .Live
+					if primer.button(gtx, tr(.Turn_On), size = .Small, state = state) && !waiting {
+						m.monitor_want = true
+						send_monitor(gtx, m, r, command.Monitoring{on = true})
+					}
+				}
+			}
 		}
 	}
 	if r.recorder_shown {
@@ -643,6 +679,7 @@ limits_editor :: proc(
 			if failed == .None {
 				m.limits_open = false
 				send_monitor(gtx, m, r, c)
+				m.limits_saving = true
 			} else {
 				ui.focus_request(gtx, ids[failed])
 			}

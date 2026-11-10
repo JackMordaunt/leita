@@ -430,12 +430,15 @@ nothing_to_scan = nothing here can be scanned
 path_too_long = that path is too long to scan
 reader_failed = could not start the reader
 
-# Monitoring: scheduled scans of the places watched. {0} of monitoring_explain is the product's name; of monitoring_through, where the system keeps the schedule (a name such as systemd user timer leita-monitor.timer, not translated); of last_scanned, when, then {1} a size and {2} seconds.
+# Monitoring: scheduled scans of the places watched. {0} of monitoring_explain is the product's name; of monitoring_through, the product's name; of monitoring_scheduler, where the system keeps the schedule (a name such as systemd user timer leita-monitor.timer, not translated); of last_scanned, when, then {1} a size and {2} seconds.
 monitoring = Monitoring
 monitoring_locked = Scheduled scans need a licence now the 30-day Pro evaluation has ended. It can still be turned off, and places removed.
 scheduled_scans = Scheduled scans
 monitoring_explain = {0} scans each place below on its schedule while it is closed, gently, and keeps every scan so you can see what changed. Nothing runs while this is off.
-monitoring_through = Run every hour by the {0}.
+monitoring_through = {0} checks every hour and scans each place at its own pace.
+scans_off_places = Scheduled scans are off, so watched places are not scanned.
+turn_on = Turn on
+monitoring_scheduler = Run every hour by the {0}.
 watched_places = Watched places
 watched_none = No place is watched yet.
 every_hourly = Every hour
@@ -476,7 +479,8 @@ alert_filling_today = At this rate the disk under {0} is full within a day.
 alert_scan_failed = The scan of {0} failed: {1}
 limits = Alerts
 limits_of = Alerts for {0}
-limits_caption = Leave a box empty to skip it. An alert shows below and as a desktop notification, once, the scan it first appears.
+limits_caption = Leave a box empty to skip it. An alert shows below and as a desktop notification, once, the scan it first appears. Warn is an early notice at a lower percent; Alert is the limit, and is reported in its place once the disk passes it.
+limits_saved = Alerts saved
 warn_used_label = Warn when used
 fail_used_label = Alert when used
 min_free_label = Alert when free space is under
@@ -491,8 +495,9 @@ recent_alerts = Recent alerts
 alerts_none = No alerts yet.
 alerting = Alert
 
-# Monitoring, with scheduled scans off: {0} is where the system keeps the schedule, as monitoring_through.
-monitoring_through_off = Would run every hour by the {0}.
+# Monitoring, with scheduled scans off: {0} is the product's name, and of monitoring_scheduler_off where the system keeps the schedule.
+monitoring_through_off = {0} would check every hour and scan each place at its own pace.
+monitoring_scheduler_off = Would run every hour by the {0}.
 
 # History, the record of what was deleted, moved to the Trash or renamed. {0} of history_failed is the reason; of history_renamed, the new name.
 history = History

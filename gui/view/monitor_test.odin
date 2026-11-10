@@ -5,6 +5,7 @@ import "core:testing"
 
 import "jm:ui"
 import "jm:ui/ops"
+import tok "jm:ui/primer/tokens"
 import "jm:ui/render"
 
 import "../command"
@@ -227,8 +228,8 @@ monitoring_note_holds_still_as_scans_turn_on :: proc(t: ^testing.T) {
 	ui.probe_advance(p, 30, 1.0 / 60)
 	testing.expect(
 		t,
-		ui.probe_tagged(p, "Run every hour by the systemd."),
-		"where scans run shows",
+		ui.probe_tagged(p, "Leita checks every hour and scans each place at its own pace."),
+		"how often scans run shows",
 	)
 	testing.expect_value(t, ui.probe_bounds(p, note), before)
 	testing.expect_value(t, ui.probe_bounds(p, "Scheduled scans"), switch_before)
@@ -246,7 +247,7 @@ places_and_buttons_hold_still_through_every_state_of_the_switch :: proc(t: ^test
 
 	monitor_answer(&s, {on = false, scheduler = "systemd", recorder_shown = true})
 	ui.probe_advance(p, 30, 1.0 / 60)
-	testing.expect(t, ui.probe_tagged(p, "Would run every hour by the systemd."), "off says where")
+	testing.expect(t, ui.probe_tagged(p, "Leita would check every hour and scan each place at its own pace."), "off says how often")
 	// The footer's Close shares its tag with the title's, so the dialog's own
 	// rect stands for the footer: it is as tall as the content above the buttons.
 	places := ui.probe_bounds(p, "Watched places")
@@ -263,7 +264,7 @@ places_and_buttons_hold_still_through_every_state_of_the_switch :: proc(t: ^test
 	testing.expect(t, ui.probe_click_top(p, "Scheduled scans"))
 	monitor_answer(&s, {on = true, scheduler = "systemd", changed = 1, recorder_shown = true})
 	ui.probe_advance(p, 30, 1.0 / 60)
-	testing.expect(t, ui.probe_tagged(p, "Run every hour by the systemd."), "on says where")
+	testing.expect(t, ui.probe_tagged(p, "Leita checks every hour and scans each place at its own pace."), "on says how often")
 	still(t, p, places, alerts, dialog)
 
 	// Refused: the problem shows in its slot.
@@ -882,9 +883,10 @@ a_refusal_is_a_toast_and_moves_nothing :: proc(t: ^testing.T) {
 	ui.probe_advance(p, 30, 1.0 / 60)
 	switch_line := ui.probe_bounds(p, tr(.Scheduled_Scans))
 	places := ui.probe_bounds(p, "Watched places")
+	// The warning that scans are off takes its own slot, held whether it shows or not.
 	testing.expectf(
 		t,
-		places.y - (switch_line.y + switch_line.h) < 60,
+		places.y - (switch_line.y + switch_line.h) < 60 + tok.CONTROL_SMALL_SIZE + 12,
 		"the places are %v under the switch's label: a slot is held open",
 		places.y - (switch_line.y + switch_line.h),
 	)
@@ -893,4 +895,113 @@ a_refusal_is_a_toast_and_moves_nothing :: proc(t: ^testing.T) {
 	ui.probe_advance(p, 30, 1.0 / 60)
 	testing.expect(t, ui.probe_tagged(p, "no cron"), "the refusal is said")
 	testing.expect_value(t, ui.probe_bounds(p, "Watched places"), places)
+}
+
+// The line under the switch says how often scans run without naming the timer,
+// so it does not contradict a place's "Every day"; the system's scheduler is in
+// the tooltip behind the info icon.
+@(test)
+the_scheduler_line_leaves_the_timer_to_the_tooltip :: proc(t: ^testing.T) {
+	s: Monitor_Rig
+	monitor_open(&s)
+	defer monitor_close(&s)
+
+	p := &s.h.p
+	monitor_answer(&s, {on = true, scheduler = "systemd user timer leita-monitor.timer"})
+	ui.probe_advance(p, 30, 1.0 / 60)
+	testing.expect(t, ui.probe_tagged(p, "Leita checks every hour and scans each place at its own pace."))
+	testing.expect(t, !ui.probe_tagged(p, "leita-monitor.timer"), "the timer is not on the dialog")
+	testing.expect(t, hover_tip(p, "About Scheduled scans"))
+	heard := false
+	for tag in ui.probe_current(p).tags {
+		heard ||= strings.contains(tag.name, "Run every hour by the systemd user timer leita-monitor.timer.")
+	}
+	testing.expect(t, heard, "the tooltip names the timer")
+}
+
+// A watched place with scheduled scans off is warned of, with the way to turn
+// them on; the warning leaves when they are on, and nothing below it moves.
+@(test)
+a_watched_place_with_scans_off_is_warned_of_with_a_turn_on :: proc(t: ^testing.T) {
+	s: Monitor_Rig
+	monitor_open(&s)
+	defer monitor_close(&s)
+
+	p := &s.h.p
+	warning := "Scheduled scans are off, so watched places are not scanned."
+
+	monitor_answer(&s, {on = false, scheduler = "systemd"})
+	ui.probe_advance(p, 30, 1.0 / 60)
+	testing.expect(t, !ui.probe_tagged(p, warning), "no place is watched: nothing to warn of")
+
+	watched := []query.Watched_Place{{place = "/project", every = .Daily}}
+	monitor_answer(&s, {on = false, scheduler = "systemd", watched = watched})
+	ui.probe_advance(p, 30, 1.0 / 60)
+	testing.expect(t, ui.probe_tagged(p, warning), "a place with a frequency and the switch off")
+	places := ui.probe_bounds(p, "Watched places")
+	alerts := ui.probe_bounds(p, "Recent alerts")
+	testing.expect(t, ui.probe_click_top(p, "Turn on"), "the warning's action")
+	c, ok := sent(p, command.Monitoring).?
+	testing.expect(t, ok && c.on, "turns scheduled scans on")
+	ui.probe_advance(p, 30, 1.0 / 60)
+	testing.expect_value(t, say_switch(p), "On")
+	testing.expect(t, !ui.probe_tagged(p, warning), "the warning goes at once")
+	testing.expect_value(t, ui.probe_bounds(p, "Watched places"), places)
+	testing.expect_value(t, ui.probe_bounds(p, "Recent alerts"), alerts)
+	monitor_answer(&s, {on = true, scheduler = "systemd", watched = watched, changed = 1})
+	ui.probe_advance(p, 30, 1.0 / 60)
+	testing.expect(t, !ui.probe_tagged(p, warning), "and stays gone")
+}
+
+// Warn and Alert are told apart in the caption behind the editor's icon.
+@(test)
+the_alerts_caption_says_what_warn_and_alert_are :: proc(t: ^testing.T) {
+	s: Monitor_Rig
+	monitor_open(&s)
+	defer monitor_close(&s)
+
+	p := &s.h.p
+	watched := []query.Watched_Place{{place = "/project", every = .Daily}}
+	monitor_answer(&s, {scheduler = "systemd", watched = watched})
+	testing.expect(t, ui.probe_click_top(p, "Alerts for /project"))
+	ui.probe_advance(p, 30, 1.0 / 60)
+	testing.expect(t, hover_tip(p, "About Alerts"))
+	heard := false
+	for tag in ui.probe_current(p).tags {
+		heard ||= strings.contains(tag.name, "Warn is an early notice") && strings.contains(tag.name, "Alert is the limit")
+	}
+	testing.expect(t, heard, "the icon tells Warn from Alert")
+}
+
+// Saving the alerts editor says so once the host has kept it, and says nothing
+// when the host refuses.
+@(test)
+saving_the_alerts_editor_is_confirmed_by_a_toast :: proc(t: ^testing.T) {
+	s: Monitor_Rig
+	monitor_open(&s)
+	defer monitor_close(&s)
+
+	p := &s.h.p
+	p.size = {1100, 800}
+	monitor_answer(&s, {scheduler = "systemd", watched = three_places[:1]})
+	testing.expect(t, ui.probe_click_top(p, "Alerts for /home/ann"))
+	ui.probe_advance(p, 30, 1.0 / 60)
+	ui.text_set(&s.m.limit_fail, "90")
+	ui.probe_advance(p, 3, 1.0 / 60)
+	testing.expect(t, ui.probe_click_top(p, "Save"))
+	ui.probe_advance(p, 10, 1.0 / 60)
+	testing.expect(t, !ui.probe_tagged(p, "Alerts saved"), "not before the host has kept it")
+	monitor_answer(&s, {scheduler = "systemd", watched = three_places[:1], changed = 1})
+	ui.probe_advance(p, 10, 1.0 / 60)
+	testing.expect(t, ui.probe_tagged(p, "Alerts saved"), "kept: the toast says so")
+
+	// A refusal is the error toast alone.
+	testing.expect(t, ui.probe_click_top(p, "Alerts for /home/ann"))
+	ui.probe_advance(p, 30, 1.0 / 60)
+	testing.expect(t, ui.probe_click_top(p, "Save"))
+	ui.probe_advance(p, 3, 1.0 / 60)
+	monitor_answer(&s, {scheduler = "systemd", watched = three_places[:1], changed = 2, problem = "no"})
+	ui.probe_advance(p, 10, 1.0 / 60)
+	testing.expect(t, ui.probe_tagged(p, "no"))
+	testing.expect_value(t, s.m.limits_saving, false)
 }
