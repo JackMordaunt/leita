@@ -341,6 +341,23 @@ clean_up_confirmation_leads_with_the_warning_and_sizes_each_path :: proc(t: ^tes
 	testing.expectf(t, abs((path.y + path.h / 2) - (size.y + size.h / 2)) < 4, "on one line: %v and %v", path, size)
 }
 
+// A click that opens a confirmation leaves the pointer on the button it pressed;
+// the scrim, which is over it, takes the hover.
+@(test)
+a_button_pressed_to_open_a_dialog_is_not_hovered_under_its_scrim :: proc(t: ^testing.T) {
+	r: Reclaim_Rig
+	reclaim_open(&r)
+	defer reclaim_close(&r)
+	p := &r.h.p
+	groups_with_recent(&r)
+
+	button, _ := ui.probe_find(p, "Clean up")
+	testing.expect(t, ui.probe_click(p, "Clean up"))
+	ui.probe_advance(p, 30, 1.0 / 60)
+	testing.expect(t, r.m.clean_open)
+	testing.expect(t, p.router.hover != button.area, "Clean up is not hovered under the dialog")
+}
+
 // folders_cut is the host's answer with one folder whose path is too long for its
 // row and one that fits.
 @(private = "file")

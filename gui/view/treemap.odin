@@ -504,7 +504,7 @@ blocks :: proc(
 	if m.inside && lit == .Arc && at >= 0 && !m.menu_open {
 		preview = r.arcs[at].name
 	}
-	show_raw_tip(gtx, preview, {p.id, size})
+	show_pointer_tip(gtx, preview, {p.id, size}, m.pointer)
 	if m.menu_open && m.menu_from == k.from {
 		entry_menu(gtx, m, {p.id, {0, 0}}, m.menu_at)
 	}

@@ -1900,6 +1900,21 @@ show_raw_tip :: proc(gtx: ^ui.Ctx, name: string, anchor: ui.Last_Widget) {
 	primer.tooltip(gtx, raw_tip_text(gtx, name), anchor)
 }
 
+// show_pointer_tip is the raw name of the entry a chart's pointer is over, for a
+// name the window draws as a picture of itself (safe), since the chart's own
+// header names every other. It stands by the pointer, 12px below it, not at the
+// chart's edge. It is run every frame, empty when there is nothing to say: the
+// tooltip hears the pointer enter the chart only on frames that run it.
+@(private)
+show_pointer_tip :: proc(gtx: ^ui.Ctx, name: string, anchor: ui.Last_Widget, pointer: ops.Point) {
+	text := ""
+	if name != "" && safe(gtx, name) != name {
+		text = raw_tip_text(gtx, name)
+	}
+	near := ops.Rect{pointer.x - 6, pointer.y, 12, 12}
+	primer.tooltip(gtx, text, anchor, near = near)
+}
+
 @(private)
 base_name :: proc(path: string) -> string {
 	i := strings.last_index_any(path, `/\`)
