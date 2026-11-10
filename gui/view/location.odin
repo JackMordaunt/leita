@@ -283,6 +283,15 @@ trail :: proc(gtx: ^ui.Ctx, m: ^Model, steps: []Step, here: string, room: f32 = 
 		)
 		design.listen(gtx, c.st, id, rect, design.CLICK_KINDS, .Default if s.current else .Pointer)
 		ops.tag(gtx.scene, id, s.label)
+		// A screen reader hears each step as a button by its name, the last as
+		// the current one.
+		ui.part_semantics(
+			gtx,
+			&p,
+			id,
+			rect,
+			{role = .Button, label = s.label, states = {.Current} if s.current else {}},
+		)
 		if c.clicked {
 			switch {
 			case s.current:

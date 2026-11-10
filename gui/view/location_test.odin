@@ -188,3 +188,44 @@ a_full_location_bar_opens_on_a_click :: proc(t: ^testing.T) {
 	ui.probe_key(p, .L, {ui.SHORTCUT})
 	testing.expect(t, r.m.editing, "Ctrl+L still opens the field")
 }
+
+// Each step of the trail is a button a screen reader names, the last one the
+// current step, and Tab lands on a step with its name.
+@(test)
+a_trail_step_is_a_named_button :: proc(t: ^testing.T) {
+	r: Location_Rig
+	location_trail_open(&r, full_crumbs())
+	defer location_close(&r)
+
+	p := &r.h.p
+
+	current := strings.concatenate({LONG_DIR, "_fff"}, context.temp_allocator)
+	parent := strings.concatenate({LONG_DIR, "_eee"}, context.temp_allocator)
+	said := ui.probe_semantics(p, context.temp_allocator)
+	testing.expect(
+		t,
+		strings.contains(
+			said,
+			strings.concatenate({`button "`, parent, `"`}, context.temp_allocator),
+		),
+		said,
+	)
+	testing.expect(
+		t,
+		strings.contains(
+			said,
+			strings.concatenate({`button "`, current, `" current`}, context.temp_allocator),
+		),
+		said,
+	)
+	named := false
+	for _ in 0 ..< 30 {
+		ui.probe_key(p, .Tab)
+		ui.probe_frame(p)
+		if ui.probe_focus_name(p) == parent {
+			named = true
+			break
+		}
+	}
+	testing.expect(t, named, "Tab reaches a step, and the step has its name")
+}
