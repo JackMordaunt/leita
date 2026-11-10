@@ -305,10 +305,12 @@ Model :: struct {
 	limit_free:       ui.Text_State,
 	limit_days:       ui.Text_State,
 	limit_growth:     bool,
-	limits_bad:       bool,
+	limits_bad:       Limit_Field, // the field that last failed to read
 	// The webhook field and whether the one typed may carry folder paths.
 	hook_text:        ui.Text_State,
 	hook_paths:       bool,
+	// A stop watching or webhook removal waiting to be confirmed.
+	ask:              Monitor_Ask,
 }
 
 // model_init readies m to show path in locale, English unless the caller says.

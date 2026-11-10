@@ -3826,7 +3826,7 @@ monitoring_watches_a_place_and_hands_it_to_the_scheduler :: proc(t: ^testing.T) 
 	testing.expect(t, settle(&r, fmt.tprintf("Stop watching %s", root)))
 	testing.expect_value(t, ui.text_string(&r.m.watch_text), "")
 
-	testing.expect(t, ui.probe_click(&r.p, "Off"), "the switch is off")
+	testing.expect(t, ui.probe_click_top(&r.p, "Scheduled scans"), "the switch is off")
 	hand_on(&r)
 	testing.expect(t, settle(&r, "Run every hour by the systemd user timer leita-monitor.timer."))
 	timer_text, _ := os.read_entire_file(timer, context.temp_allocator)
@@ -3856,7 +3856,7 @@ monitoring_watches_a_place_and_hands_it_to_the_scheduler :: proc(t: ^testing.T) 
 	// next run, whose alert the dialog shows within a few seconds.
 	testing.expect(t, ui.probe_click(&r.p, fmt.tprintf("Alerts for %s", root)))
 	ui.probe_advance(&r.p, 5, 1.0 / 60)
-	testing.expect(t, ui.probe_tagged(&r.p, "Warn at percent used"))
+	testing.expect(t, ui.probe_tagged(&r.p, msg.tr(r.m.strings, .Warn_Used_Label)))
 	ui.text_set(&r.m.limit_warn, "1")
 	ui.probe_advance(&r.p, 20, 1.0 / 60)
 	testing.expect(t, render.headless_png(&r.hl, "build/test/monitoring_alerts_editor.png"))
@@ -3864,11 +3864,11 @@ monitoring_watches_a_place_and_hands_it_to_the_scheduler :: proc(t: ^testing.T) 
 	// the dialog's fold at this window's height, and a click where Save is
 	// laid out but not drawn lands on nothing: the body is scrolled to it
 	// first, as a person would.
-	testing.expect(t, ui.probe_scroll(&r.p, "Warn at percent used", 10))
+	testing.expect(t, ui.probe_scroll(&r.p, msg.tr(r.m.strings, .Warn_Used_Label), 10))
 	ui.probe_advance(&r.p, 20, 1.0 / 60)
 	testing.expect(t, ui.probe_click_top(&r.p, "Save"))
 	hand_on(&r)
-	testing.expect(t, settle(&r, "Warn at percent used", false), "the editor closes")
+	testing.expect(t, settle(&r, msg.tr(r.m.strings, .Warn_Used_Label), false), "the editor closes")
 	out := strings.builder_make(context.temp_allocator)
 	code := monitor.run(
 		{paths = monitor.paths_beside(kept, context.temp_allocator), now = time.now(), all = true},
@@ -3930,6 +3930,9 @@ monitoring_watches_a_place_and_hands_it_to_the_scheduler :: proc(t: ^testing.T) 
 	}
 	ui.probe_advance(&r.p, 20, 1.0 / 60)
 	testing.expect(t, ui.probe_click(&r.p, fmt.tprintf("Remove %s", hook_url)))
+	// Removing asks first, naming the webhook.
+	ui.probe_advance(&r.p, 30, 1.0 / 60)
+	testing.expect(t, ui.probe_click_top(&r.p, msg.tr(r.m.strings, .Remove_Webhook_Confirm)))
 	hand_on(&r)
 	testing.expect(t, settle(&r, "No webhook yet."))
 	// Back to the top, where the switch is.
@@ -3937,9 +3940,12 @@ monitoring_watches_a_place_and_hands_it_to_the_scheduler :: proc(t: ^testing.T) 
 	ui.probe_advance(&r.p, 20, 1.0 / 60)
 
 	testing.expect(t, ui.probe_click(&r.p, fmt.tprintf("Stop watching %s", root)))
+	// Stopping asks first, naming the place.
+	ui.probe_advance(&r.p, 30, 1.0 / 60)
+	testing.expect(t, ui.probe_click_top(&r.p, msg.tr(r.m.strings, .Stop_Watching_Confirm)))
 	hand_on(&r)
 	testing.expect(t, settle(&r, "No place is watched yet."))
-	testing.expect(t, ui.probe_click(&r.p, "On"), "the switch is on")
+	testing.expect(t, ui.probe_click_top(&r.p, "Scheduled scans"), "the switch is on")
 	hand_on(&r)
 	testing.expect(
 		t,
@@ -3995,7 +4001,7 @@ monitoring_warns_of_running_only_while_logged_in_from_the_start :: proc(t: ^test
 	testing.expect(t, ui.probe_tagged(&r.p, note), "the warning is there with the dialog")
 
 	ui.probe_advance(&r.p, 20, 1.0 / 60)
-	testing.expect(t, ui.probe_click(&r.p, "Off"), "the switch is off")
+	testing.expect(t, ui.probe_click_top(&r.p, "Scheduled scans"), "the switch is off")
 	hand_on(&r)
 	testing.expect(t, settle(&r, "Run every hour by the systemd user timer leita-monitor.timer."))
 	testing.expect(t, ui.probe_tagged(&r.p, note), "the warning stays as the switch turns on")

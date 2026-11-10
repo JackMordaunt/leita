@@ -27,14 +27,48 @@ changes on or off (package journal). It is not Pro: it makes every
 scan of a place read before faster, monitored or not.
 */
 
-// monitor_show opens the Monitoring dialog, its field holding the place
-// scanned now unless something is typed there.
+// monitor_show opens the Monitoring dialog. Its field holds the place scanned
+// now unless something is typed there: monitor_dialog fills it, once it knows
+// whether the field is usable, since a locked dialog's disabled field with a
+// place in it reads as a hint.
 @(private)
-monitor_show :: proc(m: ^Model, prog: ^query.Progress_Result) {
+monitor_show :: proc(m: ^Model, _: ^query.Progress_Result) {
 	m.monitor_open = true
 	m.monitor_answered = false
-	if ui.text_string(&m.watch_text) == "" && prog != nil {
-		ui.text_set(&m.watch_text, prog.target)
+}
+
+// Limit_Field is a field of the alerts editor, for which one failed to read.
+Limit_Field :: enum u8 {
+	None,
+	Warn,
+	Fail,
+	Free,
+	Days,
+}
+
+// Monitor_Ask_Kind is what a confirmation of Monitor_Ask asks about.
+Monitor_Ask_Kind :: enum u8 {
+	Unwatch,
+	Remove_Hook,
+}
+
+// Monitor_Ask is a change the dialog asks to be confirmed before it sends it,
+// one that loses what cannot be typed back: a place's schedule and limits, a
+// webhook's secret.
+Monitor_Ask :: struct {
+	open:   bool,
+	kind:   Monitor_Ask_Kind,
+	target: string, // the place or the webhook's url
+}
+
+// monitor_ask opens the confirmation of kind, naming target.
+@(private)
+monitor_ask :: proc(m: ^Model, kind: Monitor_Ask_Kind, target: string) {
+	delete(m.ask.target)
+	m.ask = {
+		open   = true,
+		kind   = kind,
+		target = strings.clone(target),
 	}
 }
 
@@ -62,6 +96,12 @@ monitor_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 		m.monitor_want = nil
 		m.recorder_want = nil
 		m.monitor_answered = true
+		// A refusal is a toast, not a line of the dialog: a line that comes and
+		// goes holds a slot open, and leaves a gap where it is not. The webhooks
+		// show theirs beneath them.
+		if r.problem != "" && m.monitor_part != .Webhooks {
+			primer.toast_push(&m.toasts, safe(gtx, r.problem), .Error)
+		}
 		if r.problem == "" {
 			ui.text_set(&m.watch_text, "")
 			ui.text_set(&m.hook_text, "")
@@ -74,6 +114,12 @@ monitor_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 	// by the time the gear takes the keyboard back.
 	if m.settings_open && !m.monitor_drawn {
 		return
+	}
+	if !m.monitor_drawn && ui.text_string(&m.watch_text) == "" && unlocked(gtx, m) {
+		prog, _ := ui.need(gtx, query.Progress{}, query.Progress_Result)
+		if prog != nil {
+			ui.text_set(&m.watch_text, prog.target)
+		}
 	}
 	close := false
 	buttons := [1]primer.Dialog_Button{{content = tr(.Close), clicked = &close}}
@@ -100,6 +146,50 @@ monitor_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 	if close {
 		m.monitor_open = false
 	}
+	monitor_confirm(gtx, m, r)
+}
+
+// monitor_confirm asks, naming it, before a place stops being watched or a
+// webhook is removed: either loses what the person cannot get back by a click.
+@(private)
+monitor_confirm :: proc(gtx: ^ui.Ctx, m: ^Model, r: ^query.Monitor_Result) {
+	if !m.monitor_open {
+		m.ask.open = false
+	}
+	if !m.ask.open {
+		return
+	}
+	title, body, confirm: msg.Msg
+	switch m.ask.kind {
+	case .Unwatch:
+		title, body, confirm = .Stop_Watching_Title, .Stop_Watching_Body, .Stop_Watching_Confirm
+	case .Remove_Hook:
+		title, body, confirm = .Remove_Webhook_Title, .Remove_Webhook_Body, .Remove_Webhook_Confirm
+	}
+	answer := primer.confirmation_dialog(
+		gtx,
+		&m.ask.open,
+		tr(title),
+		trf(gtx, body, safe(gtx, m.ask.target)),
+		cancel_content = tr(.Cancel),
+		confirm_content = tr(confirm),
+		confirm_type = .Danger,
+	)
+	if answer != .Confirm {
+		return
+	}
+	switch m.ask.kind {
+	case .Unwatch:
+		send_monitor(gtx, m, r, command.Unwatch{path = command.text_make(m.ask.target)})
+	case .Remove_Hook:
+		send_monitor(
+			gtx,
+			m,
+			r,
+			command.Remove_Webhook{url = command.text_make(m.ask.target)},
+			.Webhooks,
+		)
+	}
 }
 
 // focus_within reports whether the keyboard is inside the focus scope id.
@@ -118,14 +208,46 @@ focus_within :: proc(gtx: ^ui.Ctx, id: ops.Area_Id) -> bool {
 	return false
 }
 
+// monitor_info is an info icon beside the label topic, its tooltip the prose
+// that explains it, so the dialog shows state and leaves the reading to a hover.
+// The icon is named About topic, which no other widget's tag is.
+@(private)
+monitor_info :: proc(gtx: ^ui.Ctx, topic: msg.Msg, text: string) {
+	primer.icon_button(
+		gtx,
+		.Info,
+		trf(gtx, .About, tr(topic)),
+		.Invisible,
+		size = .Small,
+		description = text,
+		tooltip_direction = .E,
+	)
+}
+
+// monitor_label is a switch's or section's label with its info icon after it.
+@(private)
+monitor_label :: proc(gtx: ^ui.Ctx, label: msg.Msg, explain: string) {
+	if ui.row(gtx, gap = 4, align = .Center) {
+		primer.text(gtx, tr(label), weight = .Semibold)
+		monitor_info(gtx, label, explain)
+	}
+}
+
 // monitor_body is the Monitoring dialog's column.
 @(private)
 monitor_body :: proc(gtx: ^ui.Ctx, m: ^Model, r: ^query.Monitor_Result) {
 	locked := !unlocked(gtx, m)
 	waiting := m.monitor_sent != nil
-	ui.column(gtx, gap = 16, align = .Fill)
+	ui.column(gtx, gap = 12, align = .Fill)
 	if locked {
-		primer.inline_message(gtx, tr(.Monitoring_Locked), .Warning)
+		// Buy is the way out of a locked dialog, and opens the shop as Licence's does.
+		if ui.row(gtx, gap = 12, align = .Center) {
+			ui.flexible(gtx, 1)
+			primer.inline_message(gtx, tr(.Monitoring_Locked), .Warning)
+			if primer.button(gtx, tr(.Buy_Licence), size = .Small) {
+				ui.open_url(gtx, m.buy_url if m.buy_url != "" else BUY_URL)
+			}
+		}
 	}
 	// The dialog is drawn from the host's first answer, so what that answer
 	// settles, the licence warning, the note of how scans will run here and
@@ -133,19 +255,28 @@ monitor_body :: proc(gtx: ^ui.Ctx, m: ^Model, r: ^query.Monitor_Result) {
 	// frame. Everything that changes after, with the switch or an answer,
 	// sits in a slot that holds its height either way, so the places
 	// below never move.
-	if r.note != "" {
+	// A locked dialog with scans off already carries a warning, and a note of
+	// how scans would run is no use while they cannot be turned on.
+	if r.note != "" && !(locked && !r.on) {
 		primer.inline_message(gtx, r.note, .Warning)
 	}
 	if ui.row(gtx, gap = 12, align = .Center) {
 		ui.flexible(gtx, 1)
-		if ui.column(gtx, gap = 4) {
-			primer.text(gtx, tr(.Scheduled_Scans), weight = .Semibold)
-			primer.text(
-				gtx,
-				trf(gtx, .Monitoring_Explain, version.PRODUCT),
-				.Small,
-				color = primer.color(.Fg_Color_Muted),
-			)
+		if ui.column(gtx, gap = 2) {
+			monitor_label(gtx, .Scheduled_Scans, trf(gtx, .Monitoring_Explain, version.PRODUCT))
+			// Where scans run, said in both states so the line is as tall off as on.
+			if primer.slot(gtx, lines = 1, size = .Small) {
+				if r.scheduler != "" {
+					through :=
+						msg.Msg.Monitoring_Through if r.on else msg.Msg.Monitoring_Through_Off
+					primer.text(
+						gtx,
+						trf(gtx, through, r.scheduler),
+						.Small,
+						color = primer.color(.Fg_Color_Muted),
+					)
+				}
+			}
 		}
 		// The switch shows what it was set to until the host answers, and
 		// takes no flip meanwhile: otherwise it would fall back to the
@@ -156,8 +287,9 @@ monitor_body :: proc(gtx: ^ui.Ctx, m: ^Model, r: ^query.Monitor_Result) {
 			   gtx,
 			   &on,
 			   name = tr(.Scheduled_Scans),
-			   label_on = tr(.On),
-			   label_off = tr(.Off),
+			   size = .Small,
+			   label_on = "",
+			   label_off = "",
 			   state = .Disabled if locked && !r.on else .Live,
 		   ) &&
 		   !waiting {
@@ -165,81 +297,72 @@ monitor_body :: proc(gtx: ^ui.Ctx, m: ^Model, r: ^query.Monitor_Result) {
 			send_monitor(gtx, m, r, command.Monitoring{on = on})
 		}
 	}
-	// Where scans run, said in both states so the line is as tall off as on.
-	if primer.slot(gtx, lines = 1, size = .Small) {
-		if r.scheduler != "" {
-			through := msg.Msg.Monitoring_Through if r.on else msg.Msg.Monitoring_Through_Off
-			primer.text(
-				gtx,
-				trf(gtx, through, r.scheduler),
-				.Small,
-				color = primer.color(.Fg_Color_Muted),
-			)
-		}
-	}
 	if r.recorder_shown {
 		recorder_row(gtx, m, r, waiting)
 	}
-	if primer.slot(gtx, lines = 1) {
-		if m.monitor_answered && r.problem != "" && m.monitor_part != .Webhooks {
-			primer.inline_message(gtx, r.problem, .Critical)
+	if ui.column(gtx, gap = 8, align = .Fill) {
+		primer.heading(gtx, tr(.Watched_Places), level = 2, variant = .Small)
+		if len(r.watched) == 0 {
+			primer.text(gtx, tr(.Watched_None), color = primer.color(.Fg_Color_Muted))
 		}
-	}
-	primer.heading(gtx, tr(.Watched_Places), level = 2, variant = .Small)
-	if len(r.watched) == 0 {
-		primer.text(gtx, tr(.Watched_None), color = primer.color(.Fg_Color_Muted))
-	}
-	for w, i in r.watched {
-		watched_row(gtx, m, r, w, i, locked)
-		if m.limits_open && m.limits_place == w.place {
-			limits_editor(gtx, m, r, w, locked)
+		for w, i in r.watched {
+			watched_row(gtx, m, r, w, i, locked)
+			if m.limits_open && m.limits_place == w.place {
+				limits_editor(gtx, m, r, w, locked)
+			}
 		}
+		watch_field(gtx, m, r, locked)
 	}
-	watch_field(gtx, m, r, locked)
 	recent_alerts(gtx, r)
 	webhooks(gtx, m, r, locked)
 }
 
 /*
-recorder_row is the recorder's switch, with what turning it on installs and that
-it asks for administrator rights, and a warning when it is installed but not
-running. Like Scheduled scans, it holds what it was set to until the host answers.
+recorder_row is the recorder's switch, what turning it on installs and that it
+asks for administrator rights behind its info icon. Like Scheduled scans, it holds
+what it was set to until the host answers; a recorder installed but not running
+is warned of in the line under the switches.
 */
 @(private)
 recorder_row :: proc(gtx: ^ui.Ctx, m: ^Model, r: ^query.Monitor_Result, waiting: bool) {
+	ui.column(gtx, gap = 2, align = .Fill)
+	defer recorder_stopped(gtx, m, r)
+
 	if ui.row(gtx, gap = 12, align = .Center) {
 		ui.flexible(gtx, 1)
-		if ui.column(gtx, gap = 4) {
-			primer.text(gtx, tr(.Record_Changes), weight = .Semibold)
-			primer.text(
-				gtx,
-				trf(gtx, .Record_Changes_Explain, version.PRODUCT),
-				.Small,
-				color = primer.color(.Fg_Color_Muted),
-			)
-		}
+		monitor_label(gtx, .Record_Changes, trf(gtx, .Record_Changes_Explain, version.PRODUCT))
 		on := m.recorder_want.? or_else r.recorder_on
 		if primer.toggle_switch(
 			   gtx,
 			   &on,
 			   name = tr(.Record_Changes),
-			   label_on = tr(.On),
-			   label_off = tr(.Off),
+			   size = .Small,
+			   label_on = "",
+			   label_off = "",
 		   ) &&
 		   !waiting {
 			m.recorder_want = on
 			send_monitor(gtx, m, r, command.Recording{on = on})
 		}
 	}
-	if primer.slot(gtx, lines = 1) {
-		if r.recorder_on && !r.recorder_running && m.recorder_want == nil {
-			primer.inline_message(gtx, tr(.Record_Changes_Stopped), .Warning)
+}
+
+// recorder_stopped is the warning that the recorder is installed but not
+// running, in a line under its switch that is there, empty, while the recorder
+// is offered, as Scheduled scans' line of where scans run is: the places below
+// stay where they are whether it is said or not.
+@(private)
+recorder_stopped :: proc(gtx: ^ui.Ctx, m: ^Model, r: ^query.Monitor_Result) {
+	stopped := r.recorder_on && !r.recorder_running && m.recorder_want == nil
+	if primer.slot(gtx, lines = 1, size = .Small) {
+		if stopped {
+			primer.inline_message(gtx, tr(.Record_Changes_Stopped), .Warning, .Small)
 		}
 	}
 }
 
-// watched_row is one place watched: its path, how often it is scanned, a button
-// to stop watching it, and how its last scan went.
+// watched_row is one place watched: its path over how its last scan went, how
+// often it is scanned, its alerts, and a button to stop watching it.
 @(private)
 watched_row :: proc(
 	gtx: ^ui.Ctx,
@@ -251,11 +374,18 @@ watched_row :: proc(
 ) {
 	s := ui.scope_open(gtx, u64(i + 1))
 	defer ui.scope_close(&s)
-	ui.column(gtx, gap = 4, align = .Fill)
 	if ui.row(gtx, gap = 8, align = .Center) {
 		ui.flexible(gtx, 1)
-		place := safe(gtx, w.place)
-		primer.truncate(gtx, place, title = place, max_width = ui.INF, weight = .Semibold)
+		if ui.column(gtx, gap = 0, align = .Fill) {
+			place := safe(gtx, w.place)
+			primer.truncate(gtx, place, title = place, max_width = ui.INF, weight = .Semibold)
+			primer.text(
+				gtx,
+				last_run_text(gtx, w),
+				.Small,
+				color = primer.color(.Fg_Color_Danger if run_failed(w) else .Fg_Color_Muted),
+			)
+		}
 		if w.alerting {
 			primer.label(gtx, tr(.Alerting), .Danger)
 		}
@@ -271,6 +401,7 @@ watched_row :: proc(
 			options,
 			&at,
 			size = .Small,
+			width = 120,
 			name = trf(gtx, .Schedule_Of, safe(gtx, w.place)),
 			state = .Disabled if locked else .Live,
 		) &&
@@ -297,10 +428,16 @@ watched_row :: proc(
 			.Invisible,
 			size = .Small,
 		) {
-			send_monitor(gtx, m, r, command.Unwatch{path = command.text_make(w.place)})
+			monitor_ask(m, .Unwatch, w.place)
 		}
 	}
-	primer.text(gtx, last_run_text(gtx, w), .Small, color = primer.color(.Fg_Color_Muted))
+}
+
+// run_failed is whether w's last scan failed: said in the danger colour, since
+// the place is not being watched while it does.
+@(private)
+run_failed :: proc(w: query.Watched_Place) -> bool {
+	return w.scanned && w.problem != ""
 }
 
 // last_run_text says how a place's last scan went.
@@ -413,7 +550,7 @@ limits_show :: proc(m: ^Model, w: query.Watched_Place) {
 		return
 	}
 	m.limits_open = true
-	m.limits_bad = false
+	m.limits_bad = .None
 	delete(m.limits_place)
 	m.limits_place = strings.clone(w.place)
 	number :: proc(n: int) -> string {
@@ -441,35 +578,55 @@ limits_editor :: proc(
 	locked: bool,
 ) {
 	ui.inset(gtx, {left = 16})
-	ui.column(gtx, gap = 12, align = .Fill)
-	primer.text(gtx, trf(gtx, .Limits_Of, safe(gtx, w.place)), weight = .Semibold)
-	field :: proc(gtx: ^ui.Ctx, s: ^ui.Text_State, label: string, bad: bool) {
+	ui.column(gtx, gap = 6, align = .Fill)
+	// The caption is for all the fields, so it heads them, not the checkbox.
+	monitor_label(gtx, .Limits, tr(.Limits_Caption))
+	// field is a field of the editor and its id, so a bad one can take the keyboard.
+	field :: proc(
+		gtx: ^ui.Ctx,
+		s: ^ui.Text_State,
+		label: string,
+		bad: bool,
+		unit := "",
+		example := "",
+	) -> ops.Area_Id {
+		id: ops.Area_Id
 		if ui.row(gtx, gap = 12, align = .Center) {
 			ui.flexible(gtx, 1)
 			primer.text(gtx, label, .Small)
 			primer.text_input(
 				gtx,
 				s,
+				placeholder = example,
 				size = .Small,
+				trailing_text = unit,
 				width = LIMIT_FIELD,
 				name = label,
 				validation = .Error if bad else .None,
 			)
+			id = ui.last_widget(gtx).id
 		}
+		return id
 	}
-	field(gtx, &m.limit_warn, tr(.Warn_Used_Label), m.limits_bad)
-	field(gtx, &m.limit_fail, tr(.Fail_Used_Label), m.limits_bad)
-	field(gtx, &m.limit_free, tr(.Min_Free_Label), m.limits_bad)
-	field(gtx, &m.limit_days, tr(.Full_Within_Label), m.limits_bad)
-	primer.checkbox(gtx, &m.limit_growth, tr(.Growth_Label))
-	if m.limits_bad {
-		primer.inline_message(gtx, tr(.Limits_Invalid), .Critical, .Small)
-	} else {
-		primer.text(gtx, tr(.Limits_Caption), .Small, color = primer.color(.Fg_Color_Muted))
+	bad := m.limits_bad
+	ids: [Limit_Field]ops.Area_Id
+	ids[.Warn] = field(gtx, &m.limit_warn, tr(.Warn_Used_Label), bad == .Warn, "%")
+	ids[.Fail] = field(gtx, &m.limit_fail, tr(.Fail_Used_Label), bad == .Fail, "%")
+	ids[.Free] = field(gtx, &m.limit_free, tr(.Min_Free_Label), bad == .Free, example = "20 GB")
+	ids[.Days] = field(gtx, &m.limit_days, tr(.Full_Within_Label), bad == .Days, tr(.Limits_Days_Unit))
+	if bad != .None {
+		rule := msg.Msg.Limits_Percent_Invalid
+		#partial switch bad {
+		case .Free:
+			rule = .Limits_Size_Invalid
+		case .Days:
+			rule = .Limits_Days_Invalid
+		}
+		primer.inline_message(gtx, tr(rule), .Critical, .Small)
 	}
-	if ui.row(gtx, gap = 8) {
+	if ui.row(gtx, gap = 8, align = .Center) {
 		ui.flexible(gtx, 1)
-		ui.spacer(gtx, 0)
+		primer.checkbox(gtx, &m.limit_growth, tr(.Growth_Label))
 		if primer.button(gtx, tr(.Cancel), size = .Small) {
 			m.limits_open = false
 		}
@@ -481,23 +638,25 @@ limits_editor :: proc(
 			   state = .Disabled if locked else .Live,
 		   ) &&
 		   !locked {
-			c, ok := limits_read(m, w)
-			m.limits_bad = !ok
-			if ok {
+			c, failed := limits_read(m, w)
+			m.limits_bad = failed
+			if failed == .None {
 				m.limits_open = false
 				send_monitor(gtx, m, r, c)
+			} else {
+				ui.focus_request(gtx, ids[failed])
 			}
 		}
 	}
 }
 
 /*
-limits_read is the Watch the editor's fields make of w, and whether they all
-read: a percent is a whole number from 1 to 100, a size one human.parse_bytes
-reads, days a whole number; each empty for none.
+limits_read is the Watch the editor's fields make of w, and the first field that
+does not read, or .None when they all do: a percent is a whole number from 1 to
+100, a size one human.parse_bytes reads, days a whole number; each empty for none.
 */
 @(private)
-limits_read :: proc(m: ^Model, w: query.Watched_Place) -> (c: command.Watch, ok: bool) {
+limits_read :: proc(m: ^Model, w: query.Watched_Place) -> (c: command.Watch, bad: Limit_Field) {
 	c = watch_of(w)
 	whole :: proc(s: ^ui.Text_State, most: int) -> (int, bool) {
 		text := strings.trim_space(ui.text_string(s))
@@ -507,20 +666,30 @@ limits_read :: proc(m: ^Model, w: query.Watched_Place) -> (c: command.Watch, ok:
 		n, read := strconv.parse_int(text, 10)
 		return n, read && n >= 1 && n <= most
 	}
-	c.warn_used = whole(&m.limit_warn, 100) or_return
-	c.fail_used = whole(&m.limit_fail, 100) or_return
-	c.full_within = whole(&m.limit_days, 36500) or_return
+	ok: bool
+	if c.warn_used, ok = whole(&m.limit_warn, 100); !ok {
+		return c, .Warn
+	}
+	if c.fail_used, ok = whole(&m.limit_fail, 100); !ok {
+		return c, .Fail
+	}
 	c.min_free = 0
 	if free := strings.trim_space(ui.text_string(&m.limit_free)); free != "" {
-		c.min_free = human.parse_bytes(free) or_return
+		if c.min_free, ok = human.parse_bytes(free); !ok {
+			return c, .Free
+		}
+	}
+	if c.full_within, ok = whole(&m.limit_days, 36500); !ok {
+		return c, .Days
 	}
 	c.growth = m.limit_growth
-	return c, true
+	return c, .None
 }
 
 // recent_alerts is the newest alerts the monitor raised, each when and what.
 @(private)
 recent_alerts :: proc(gtx: ^ui.Ctx, r: ^query.Monitor_Result) {
+	ui.column(gtx, gap = 4, align = .Fill)
 	primer.heading(gtx, tr(.Recent_Alerts), level = 2, variant = .Small)
 	if len(r.alerts) == 0 {
 		primer.text(gtx, tr(.Alerts_None), color = primer.color(.Fg_Color_Muted))
@@ -551,15 +720,11 @@ machine before they add one.
 */
 @(private)
 webhooks :: proc(gtx: ^ui.Ctx, m: ^Model, r: ^query.Monitor_Result, locked: bool) {
-	// The heading close over what it explains, as Scheduled scans is.
-	if ui.column(gtx, gap = 4, align = .Fill) {
+	ui.column(gtx, gap = 8, align = .Fill)
+	// What is sent, where and how a server checks it is behind the heading's icon.
+	if ui.row(gtx, gap = 4, align = .Center) {
 		primer.heading(gtx, tr(.Webhooks), level = 2, variant = .Small)
-		primer.text(
-			gtx,
-			trf(gtx, .Webhooks_Explain, version.PRODUCT),
-			.Small,
-			color = primer.color(.Fg_Color_Muted),
-		)
+		monitor_info(gtx, .Webhooks, trf(gtx, .Webhooks_Explain, version.PRODUCT))
 	}
 	if len(r.webhooks) == 0 {
 		primer.text(gtx, tr(.Webhooks_None), color = primer.color(.Fg_Color_Muted))
@@ -570,18 +735,35 @@ webhooks :: proc(gtx: ^ui.Ctx, m: ^Model, r: ^query.Monitor_Result, locked: bool
 		if ui.column(gtx, gap = 4, align = .Fill) {
 			if ui.row(gtx, gap = 8, align = .Center) {
 				ui.flexible(gtx, 1)
-				primer.truncate(gtx, h.url, title = h.url, max_width = ui.INF, weight = .Semibold)
-				if h.paths {
-					primer.label(gtx, tr(.Webhook_Sends_Paths), .Attention)
+				if ui.column(gtx, gap = 0, align = .Fill) {
+					primer.truncate(
+						gtx,
+						h.url,
+						title = h.url,
+						max_width = ui.INF,
+						weight = .Semibold,
+					)
+					if ui.row(gtx, gap = 6, align = .Center) {
+						if h.paths {
+							primer.label(gtx, tr(.Webhook_Sends_Paths), .Attention)
+						}
+						ui.flexible(gtx, 1)
+						primer.text(
+							gtx,
+							hook_status(gtx, h),
+							.Small,
+							color = primer.color(.Fg_Color_Muted),
+						)
+					}
 				}
 				if primer.button(
 					gtx,
-					tr(.Webhook_Testing) if r.testing else tr(.Send_Test),
+					tr(.Send_Test),
 					size = .Small,
 					leading = .Paper_Airplane,
 					loading = r.testing,
 					state = .Disabled if locked || r.testing else .Live,
-					name = trf(gtx, .Send_Test_To, h.url),
+					name = tr(.Webhook_Testing) if r.testing else trf(gtx, .Send_Test_To, h.url),
 				) {
 					ui.command(
 						gtx,
@@ -596,6 +778,7 @@ webhooks :: proc(gtx: ^ui.Ctx, m: ^Model, r: ^query.Monitor_Result, locked: bool
 					size = .Small,
 				) {
 					ui.clipboard_write(gtx, h.secret)
+					primer.toast_push(&m.toasts, tr(.Secret_Copied), .Success)
 				}
 				if primer.icon_button(
 					gtx,
@@ -604,16 +787,9 @@ webhooks :: proc(gtx: ^ui.Ctx, m: ^Model, r: ^query.Monitor_Result, locked: bool
 					.Invisible,
 					size = .Small,
 				) {
-					send_monitor(
-						gtx,
-						m,
-						r,
-						command.Remove_Webhook{url = command.text_make(h.url)},
-						.Webhooks,
-					)
+					monitor_ask(m, .Remove_Hook, h.url)
 				}
 			}
-			primer.text(gtx, hook_status(gtx, h), .Small, color = primer.color(.Fg_Color_Muted))
 		}
 	}
 	if ui.row(gtx, gap = 8, align = .Center) {
