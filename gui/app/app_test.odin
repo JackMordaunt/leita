@@ -4060,7 +4060,7 @@ updates_checks_the_release_on_request_only :: proc(t: ^testing.T) {
 	}
 	testing.expect(
 		t,
-		!ui.probe_tagged(&r.p, "Version v9.9.9 of Leita is available."),
+		!ui.probe_tagged(&r.p, update_notice(&r, "9.9.9")),
 		"nothing checked on its own",
 	)
 	testing.expect(t, !ui.probe_tagged(&r.p, "Checking for updates…"))
@@ -4069,7 +4069,7 @@ updates_checks_the_release_on_request_only :: proc(t: ^testing.T) {
 	hand_on(&r)
 	testing.expect(
 		t,
-		settle(&r, "Version v9.9.9 of Leita is available."),
+		settle(&r, update_notice(&r, "9.9.9")),
 		"the newer release is named",
 	)
 	testing.expect(
@@ -4362,7 +4362,7 @@ automatic_checks_reach_the_release_through_the_host :: proc(t: ^testing.T) {
 	r: Rig
 	rig_open(&r, root, kept = fmt.tprintf("%s/history.db", data), release_base = loopback.url(srv, ""), update_key = pub[:], update_exe = installed, update_time = &clock)
 	defer rig_close(&r)
-	testing.expect(t, settle(&r, "Version v9.9.9 of Leita is available."), "startup reaches the signed release and shows its notice")
+	testing.expect(t, settle(&r, update_notice(&r, "9.9.9")), "startup reaches the signed release and shows its notice")
 	testing.expect_value(t, sync.atomic_load(&f.checks), 1)
 	sync.atomic_store(&clock.wall, clock.wall + DAY_SEC)
 	sync.atomic_store(&clock.mono, clock.mono + DAY_NS)
@@ -4373,7 +4373,7 @@ automatic_checks_reach_the_release_through_the_host :: proc(t: ^testing.T) {
 		time.sleep(time.Millisecond)
 	}
 	testing.expect_value(t, sync.atomic_load(&f.checks), 2)
-	testing.expect(t, settle(&r, "Version v9.9.9 of Leita is available."))
+	testing.expect(t, settle(&r, update_notice(&r, "9.9.9")))
 	body, err := os.read_entire_file(installed, context.temp_allocator)
 	testing.expect(t, err == nil)
 	testing.expect(t, string(body) == "the current window", "automatic checks never install")
@@ -4428,7 +4428,7 @@ automatic_checks_ask_nothing_before_consent :: proc(t: ^testing.T) {
 		}
 	}
 	testing.expect_value(t, sync.atomic_load(&f.checks), 0)
-	testing.expect(t, !ui.probe_tagged(&r.p, "Version v9.9.9 of Leita is available."))
+	testing.expect(t, !ui.probe_tagged(&r.p, update_notice(&r, "9.9.9")))
 }
 
 // A scheduled check that fails does not hold up the scan or end the schedule.
@@ -4469,14 +4469,14 @@ a_failed_automatic_check_leaves_the_next_day_to_find_the_release :: proc(t: ^tes
 		hand_on(&r)
 		time.sleep(time.Millisecond)
 	}
-	testing.expect(t, !ui.probe_tagged(&r.p, "Version v9.9.9 of Leita is available."))
+	testing.expect(t, !ui.probe_tagged(&r.p, update_notice(&r, "9.9.9")))
 	testing.expect_value(t, sync.atomic_load(&f.checks), 1)
 	publish_release(t, release, "the next signed window", "v9.9.9\n", &key)
 	sync.atomic_store(&clock.wall, clock.wall + DAY_SEC)
 	sync.atomic_store(&clock.mono, clock.mono + DAY_NS)
 	pump_until(&r, &f, 2)
 	testing.expect_value(t, sync.atomic_load(&f.checks), 2)
-	testing.expect(t, settle(&r, "Version v9.9.9 of Leita is available."))
+	testing.expect(t, settle(&r, update_notice(&r, "9.9.9")))
 }
 
 // Hook_Server is a webhook's server on this machine, keeping each body it was sent.
@@ -4869,6 +4869,12 @@ stop_ends_the_walk_while_the_desk_is_busy :: proc(t: ^testing.T) {
 
 	testing.expectf(t, took < STOP_BOUND, "the walk ended %v after the click", took)
 	testing.expect(t, settle(&r, "Stopped"), "the scan was stopped, not finished")
+}
+
+// update_notice is the notice of a newer release, as the person reads it: the
+// version without its tag's leading v.
+update_notice :: proc(r: ^Rig, version: string) -> string {
+	return msg.trf(r.m.strings, .Update_Available, "Leita", version)
 }
 
 // renewal_notice is what the window says of a licence that could not be

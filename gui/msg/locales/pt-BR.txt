@@ -6,6 +6,7 @@
 
 # Toolbar
 settings = Configurações
+settings = Menu
 language = Idioma
 about = Sobre o {0}
 stop = Parar
@@ -46,13 +47,16 @@ update_not_published = A versão mais recente não tem uma compilação do {0} p
 update_failed = A atualização falhou: {0}
 update_privacy = As verificações ficam desligadas até você ativá-las. Uma verificação pede ao servidor de atualizações só a versão pública. Nada sobre você ou seus discos é enviado, e {0} nunca instala uma versão sozinho.
 automatic_checks = Verificar atualizações automaticamente
-automatic_checks_caption = Uma verificação quando {0} abre e uma por dia enquanto ele permanecer aberto. A verificação pede só a versão pública, e {0} nunca instala uma.
+automatic_checks_label = Verificar automaticamente
+automatic_checks_caption = Uma verificação quando {0} abre e uma por dia enquanto ele permanecer aberto.
+update_checks_about = Sobre a verificação de atualizações
 automatic_checks_unsaved = As verificações automáticas ficam desligadas nesta sessão. A escolha não pôde ser salva. A escolha salva vale na próxima vez que {0} abrir.
 update_notes = Notas da versão
+release_page = Página da versão
 update_covered = Esta versão está dentro da data de cobertura {0}.
 update_later = Sua licença do {0} cobre versões até {1}. A versão {2} foi lançada em {3}, depois dessa data, então não foi instalada.
 update_unstamped = Sua licença do {0} cobre versões até {1}. Esta versão não tem uma data de lançamento autenticada, então não foi instalada.
-update_package = Um gerenciador de pacotes atualiza esta cópia. Ela não foi substituída.
+update_package = Instalada pelo seu gerenciador de pacotes. Atualize-a por lá.
 update_scoop = O Scoop atualiza esta cópia. Ela não foi substituída.
 update_app_image = Esta cópia é um AppImage. Baixe o novo. Ela não foi substituída.
 update_installer = O instalador atualiza esta cópia. Ela não foi substituída.

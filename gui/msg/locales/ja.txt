@@ -6,6 +6,7 @@
 
 # Toolbar
 settings = 設定
+settings = メニュー
 language = 言語
 about = {0} について
 stop = 停止
@@ -46,13 +47,16 @@ update_not_published = 最新のリリースに、このシステム向けの {0
 update_failed = アップデートに失敗しました: {0}
 update_privacy = 確認はオンにするまで行われません。確認は更新サーバーに公開リリースだけを尋ねます。あなたやディスクについての情報は送られず、{0} が自分でリリースをインストールすることはありません。
 automatic_checks = アップデートを自動で確認
-automatic_checks_caption = {0} を開いたときに 1 回、開いたままなら 1 日に 1 回確認します。確認は公開リリースだけを尋ね、{0} が自分でインストールすることはありません。
+automatic_checks_label = 自動で確認
+automatic_checks_caption = {0} を開いたときに 1 回、開いたままなら 1 日に 1 回確認します。
+update_checks_about = アップデートの確認について
 automatic_checks_unsaved = このセッションでは自動確認はオフです。選択を保存できませんでした。保存済みの選択は、次に {0} を開いたときに適用されます。
 update_notes = リリースノート
+release_page = リリースページ
 update_covered = このリリースは {0} までの対象期間に含まれます。
 update_later = お使いの {0} ライセンスは {1} までのリリースを対象にします。バージョン {2} は {3} に公開され、その日より後のためインストールしませんでした。
 update_unstamped = お使いの {0} ライセンスは {1} までのリリースを対象にします。このリリースには確認された公開日がないため、インストールしませんでした。
-update_package = このコピーはパッケージ管理者が更新します。置き換えていません。
+update_package = パッケージ管理ツールでインストールされています。更新はそちらで行ってください。
 update_scoop = このコピーは Scoop が更新します。置き換えていません。
 update_app_image = このコピーは AppImage です。新しいものをダウンロードしてください。置き換えていません。
 update_installer = このコピーはインストーラーが更新します。置き換えていません。

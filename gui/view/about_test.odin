@@ -13,6 +13,7 @@ import "jm:ui/render"
 
 import "../../version"
 import "../command"
+import "../msg"
 import "../notices"
 import "../query"
 
@@ -129,7 +130,7 @@ about_opens_the_licences_of_what_leita_is_built_on :: proc(t: ^testing.T) {
 		testing.expect(t, !ui.probe_tagged(&h.p, "Mbed TLS"), "Mbed TLS stays off this build")
 		testing.expect(t, !ui.probe_tagged(&h.p, "https://zlib.net"), "zlib stays off this build")
 	}
-	testing.expect(t, ui.probe_tagged(&h.p, notices.ALL[0].text), "a notice is shown whole")
+	testing.expect(t, ui.probe_tagged(&h.p, reflow(notices.ALL[0].text, context.temp_allocator)), "a notice is shown whole")
 	testing.expect(t, ui.probe_click_top(&h.p, "Close"))
 	ui.probe_advance(&h.p, 10, 1.0 / 60)
 	testing.expect(t, !m.notices_open, "Close closed it")
@@ -157,22 +158,23 @@ updates_checks_for_updates_on_request_and_shows_the_result :: proc(t: ^testing.T
 	testing.expect(t, choose(&h.p, &m, "Updates"))
 	ui.probe_advance(&h.p, 10, 1.0 / 60)
 	testing.expect(t, ui.probe_tagged(&h.p, "Check now"), "the button is there")
-	auto := ui.probe_bounds(&h.p, "Check for updates automatically")
+	auto := ui.probe_bounds(&h.p, "Check automatically")
 	check := ui.probe_bounds(&h.p, "Check now")
-	testing.expect(t, auto.y < check.y + check.h && check.y < auto.y + auto.h, "Auto and Check now share a row")
+	testing.expect(t, auto.y < check.y + check.h && check.y < auto.y + auto.h, "the switch label and Check now share a row")
 	testing.expect(t, sent(&h.p, command.Check_Update) == nil, "opening Updates checks nothing")
 	testing.expect(
 		t,
 		!ui.probe_tagged(&h.p, "This is the latest version of Leita."),
 		"and says nothing of a check",
 	)
-	testing.expect(
-		t,
-		ui.probe_tagged(
-			&h.p,
-			"Checks stay off until you turn them on. A check asks the update server for the public release only. Nothing about you or your disks is sent, and Leita never installs a release by itself.",
-		),
-	)
+	privacy := "Checks stay off until you turn them on. A check asks the update server for the public release only. Nothing about you or your disks is sent, and Leita never installs a release by itself. One check when Leita opens, and one a day while it stays open."
+	testing.expect(t, !ui.probe_tagged(&h.p, privacy), "the privacy prose is not in the body")
+	info, _ := ui.probe_center(&h.p, "About update checks")
+	ui.probe_move(&h.p, info.x, info.y)
+	ui.probe_advance(&h.p, 10, 1.0 / 60)
+	testing.expect(t, ui.probe_tagged(&h.p, privacy), "the info icon's tooltip says it")
+	ui.probe_move(&h.p, 0, 0)
+	ui.probe_advance(&h.p, 10, 1.0 / 60)
 	testing.expect(
 		t,
 		ui.probe_tagged(&h.p, "Check for updates automatically"),
@@ -218,7 +220,7 @@ updates_checks_for_updates_on_request_and_shows_the_result :: proc(t: ^testing.T
 	ui.probe_advance(&h.p, 2, 1.0 / 60)
 	testing.expect(
 		t,
-		ui.probe_tagged(&h.p, "Version v9.9.9 of Leita is available."),
+		ui.probe_tagged(&h.p, "Version 9.9.9 of Leita is available."),
 		"the newer version is named",
 	)
 	testing.expect(t, !ui.probe_tagged(&h.p, "Download the update"))
@@ -236,7 +238,7 @@ updates_checks_for_updates_on_request_and_shows_the_result :: proc(t: ^testing.T
 		query.Update_Result{state = .Available, latest = "v9.9.9", page = PAGE},
 	)
 	ui.probe_advance(&h.p, 2, 1.0 / 60)
-	testing.expect(t, ui.probe_tagged(&h.p, "Version v9.9.9 of Leita is available."))
+	testing.expect(t, ui.probe_tagged(&h.p, "Version 9.9.9 of Leita is available."))
 	testing.expect(
 		t,
 		!ui.probe_tagged(&h.p, "Update"),
@@ -443,12 +445,12 @@ a_release_after_paid_through_is_explained_and_not_installed :: proc(t: ^testing.
 		},
 	)
 	ui.probe_advance(&h.p, 2, 1.0 / 60)
-	testing.expect(t, ui.probe_tagged(&h.p, "Version v9 of Leita is available."))
+	testing.expect(t, ui.probe_tagged(&h.p, "Version 9 of Leita is available."))
 	testing.expect(
 		t,
 		ui.probe_tagged(
 			&h.p,
-			"Your Leita licence covers releases through 2026-10-19T00:00:00Z. Version v9 was released 2026-10-19T00:00:01Z, which is after that, so it was not installed.",
+			"Your Leita licence covers releases through 19 Oct 2026. Version 9 was released 19 Oct 2026, which is after that, so it was not installed.",
 		),
 	)
 	testing.expect(t, !ui.probe_tagged(&h.p, "Update"), "the banner does not install it")
@@ -463,4 +465,160 @@ a_release_after_paid_through_is_explained_and_not_installed :: proc(t: ^testing.
 	   testing.expect(t, ok, "dismiss names the version") {
 		testing.expect_value(t, command.text_of(&got.version), "v9")
 	}
+}
+
+// The Updates form is a fixed layout: the switch, Check now and the info icon
+// share one 24px height, and a check starting and ending moves none of them,
+// nor the dialog's footer under the status line. The button keeps its label
+// and width while it checks, and the status line has its row reserved.
+@(test)
+updates_form_holds_its_layout_while_checking :: proc(t: ^testing.T) {
+	m: Model
+	defer model_destroy(&m)
+
+	faces := fonts()
+	defer delete(faces)
+
+	h: render.Headless
+	render.headless_init(&h, about_frame, &m, {900, 700}, faces)
+	defer render.headless_destroy(&h)
+
+	testing.expect(t, choose(&h.p, &m, "Updates"))
+	ui.probe_advance(&h.p, 60, 1.0 / 60) // the dialog's opening animation done
+
+	box :: proc(h: ^render.Headless, name: string) -> ops.Rect {
+		return ui.probe_bounds(&h.p, name)
+	}
+	idle := [4]ops.Rect{box(&h, "Check now"), box(&h, "Check for updates automatically"), box(&h, "About update checks"), box(&h, "Close")}
+	testing.expect_value(t, idle[0].h, 24)
+	testing.expect_value(t, idle[1].h, 24)
+	testing.expect_value(t, idle[2].h, 24)
+
+	states := [?]query.Update_Result{{state = .Checking}, {state = .Current, latest = "v1.0.0"}, {state = .Idle}}
+	for r, i in states {
+		ui.probe_deliver(&h.p, query.Update{}, r)
+		for frame in 0 ..< 3 {
+			ui.probe_advance(&h.p, 4, 1.0 / 60)
+			now := [4]ops.Rect{box(&h, "Check now"), box(&h, "Check for updates automatically"), box(&h, "About update checks"), box(&h, "Close")}
+			testing.expectf(t, now == idle, "state %d frame %d moved something: %v, was %v", i, frame, now, idle)
+		}
+	}
+	ui.probe_deliver(&h.p, query.Update{}, query.Update_Result{state = .Checking})
+	ui.probe_advance(&h.p, 4, 1.0 / 60)
+	testing.expect(t, ui.probe_tagged(&h.p, "Check now"), "the button keeps its label while it checks")
+	testing.expect(t, sent(&h.p, command.Check_Update) == nil)
+	_ = ui.probe_click_top(&h.p, "Check now") // the area is live; the button ignores the press
+	testing.expect(t, sent(&h.p, command.Check_Update) == nil, "a checking button ignores clicks")
+}
+
+// updates_headless is an Updates dialog open on a headless window.
+@(private)
+updates_headless :: proc(m: ^Model, h: ^render.Headless) {
+	model_init(m, "/top")
+	m.settings_read = true
+	fonts := []ops.Font_Ref {
+		{0, ui.default_font(), 400},
+		{1, ui.default_font(), 500},
+		{2, ui.default_font(), 600},
+		{3, ui.default_font(), 400},
+	}
+	render.headless_init(h, about_frame, m, {900, 700}, fonts)
+	m.updates_open = true
+	ui.probe_advance(&h.p, 10, 1.0 / 60)
+}
+
+// A failed check is a warning with a way to the release page, a release the
+// licence's date leaves out leads to Renew with Download demoted, a package
+// manager's copy gets no Primary, and an installed update is a success.
+@(test)
+the_updates_dialog_leads_each_state_to_its_next_step :: proc(t: ^testing.T) {
+	PAGE :: "https://example.test/releases/latest"
+	m: Model
+	h: render.Headless
+	updates_headless(&m, &h)
+	defer model_destroy(&m)
+	defer render.headless_destroy(&h)
+
+	testing.expect(t, ui.probe_tagged(&h.p, tr_version()), "the installed version is shown")
+
+	ui.probe_deliver(&h.p, query.Update{}, query.Update_Result{state = .Failed, problem = .Unreachable, page = PAGE})
+	ui.probe_advance(&h.p, 4, 1.0 / 60)
+	testing.expect(t, ui.probe_tagged(&h.p, "Leita could not reach the release page. Check the connection."))
+	testing.expect(t, ui.probe_click_top(&h.p, "Release page"))
+	ui.probe_advance(&h.p, 2, 1.0 / 60)
+	testing.expect_value(t, ui.probe_opened_url(&h.p), PAGE)
+
+	ui.probe_deliver(
+		&h.p,
+		query.Update{},
+		query.Update_Result {
+			state = .Failed,
+			problem = .Ineligible,
+			latest = "v9",
+			page = PAGE,
+			coverage = .Later,
+			paid_through = "2026-10-19T00:00:00Z",
+			released = "2026-10-20T00:00:00Z",
+		},
+	)
+	ui.probe_advance(&h.p, 4, 1.0 / 60)
+	testing.expect(
+		t,
+		ui.probe_tagged(
+			&h.p,
+			"Your Leita licence covers releases through 19 Oct 2026. Version 9 was released 20 Oct 2026, which is after that, so it was not installed.",
+		),
+		"the date is said as the window says dates, in the status slot",
+	)
+	testing.expect(t, ui.probe_tagged(&h.p, "Download the update"), "Download stays, as a plain button")
+	testing.expect(t, ui.probe_click_top(&h.p, "Renew licence"))
+	ui.probe_advance(&h.p, 2, 1.0 / 60)
+	testing.expect_value(t, ui.probe_opened_url(&h.p), BUY_URL)
+
+	ui.probe_deliver(
+		&h.p,
+		query.Update{},
+		query.Update_Result{state = .Available, latest = "v9", page = PAGE, guidance = .Package},
+	)
+	ui.probe_advance(&h.p, 4, 1.0 / 60)
+	testing.expect(t, ui.probe_tagged(&h.p, "Installed by your package manager. Update it there."))
+	testing.expect(t, !ui.probe_tagged(&h.p, "Renew licence"))
+
+	ui.probe_deliver(&h.p, query.Update{}, query.Update_Result{state = .Applied, page = PAGE})
+	ui.probe_advance(&h.p, 4, 1.0 / 60)
+	testing.expect(t, ui.probe_tagged(&h.p, "Updated. Restart Leita to use the new version."))
+}
+
+// Update is in the footer and holds its label while it installs; Check now
+// does not move for it.
+@(test)
+update_installs_from_the_footer_without_moving_check_now :: proc(t: ^testing.T) {
+	m: Model
+	h: render.Headless
+	updates_headless(&m, &h)
+	defer model_destroy(&m)
+	defer render.headless_destroy(&h)
+
+	ui.probe_deliver(&h.p, query.Update{}, query.Update_Result{state = .Available, latest = "v9", can_apply = true})
+	ui.probe_advance(&h.p, 4, 1.0 / 60)
+	before := ui.probe_bounds(&h.p, "Check now")
+	update := ui.probe_bounds(&h.p, "Update")
+	testing.expect(t, update.y > before.y + before.h, "Update sits in the footer, under the body")
+	ui.probe_deliver(&h.p, query.Update{}, query.Update_Result{state = .Applying, latest = "v9", can_apply = true})
+	ui.probe_advance(&h.p, 4, 1.0 / 60)
+	testing.expect_value(t, ui.probe_bounds(&h.p, "Check now"), before)
+	testing.expect_value(t, ui.probe_bounds(&h.p, "Update"), update)
+}
+
+@(private = "file")
+tr_version :: proc() -> string {
+	return msg.trf(current(), .Version, version.VERSION)
+}
+
+// The notices reflow: a licence wrapped at 78 columns is joined, and an
+// indented line keeps its own.
+@(test)
+reflow_joins_wrapped_lines_and_keeps_paragraphs_and_indents :: proc(t: ^testing.T) {
+	got := reflow("one two\nthree\n\nnext\n  - item\n  - item2\n", context.temp_allocator)
+	testing.expect_value(t, got, "one two three\n\nnext\n- item\n- item2")
 }

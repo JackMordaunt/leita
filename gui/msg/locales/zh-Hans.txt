@@ -5,6 +5,7 @@
 
 # Toolbar
 settings = 设置
+settings = 菜单
 language = 语言
 about = 关于 {0}
 stop = 停止
@@ -45,13 +46,16 @@ update_not_published = 最新发布版本中没有适用于此系统的 {0} 构�
 update_failed = 更新失败：{0}
 update_privacy = 检查在你打开之前不会进行。检查只向更新服务器询问公开的发行版。不会发送任何关于你或你的磁盘的信息，{0} 也不会自行安装发行版。
 automatic_checks = 自动检查更新
-automatic_checks_caption = {0} 打开时检查一次，保持打开时每天检查一次。检查只询问公开的发行版，{0} 从不会自行安装。
+automatic_checks_label = 自动检查
+automatic_checks_caption = {0} 打开时检查一次，保持打开时每天检查一次。
+update_checks_about = 关于更新检查
 automatic_checks_unsaved = 本次会话中自动检查已关闭。该选择未能保存。已保存的选择将在下次打开 {0} 时生效。
 update_notes = 发行说明
+release_page = 发布页面
 update_covered = 此发行版在付费覆盖日期 {0} 之内。
 update_later = 你的 {0} 许可证覆盖到 {1} 为止的发行版。版本 {2} 于 {3} 发布，晚于该日期，因此没有安装。
 update_unstamped = 你的 {0} 许可证覆盖到 {1} 为止的发行版。此发行版没有经过验证的发布日期，因此没有安装。
-update_package = 软件包管理器会更新此副本。没有替换它。
+update_package = 由你的软件包管理器安装。请在那里更新。
 update_scoop = Scoop 会更新此副本。没有替换它。
 update_app_image = 此副本是 AppImage。请下载新的。没有替换它。
 update_installer = 安装程序会更新此副本。没有替换它。
