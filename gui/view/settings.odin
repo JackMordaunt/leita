@@ -14,7 +14,7 @@ they chose, which the host keeps between runs (gui/app/settings.odin). The view
 asks once. Until that answer, and when the choice is auto or was never made,
 the theme follows the OS (apply_theme). A stored light or dark choice overrides
 it, including one pinned before the answer (pin_theme). Each choice is sent to
-the host as it is made (language_menu, theme_menu).
+the host as it is made (language_menu, theme_item).
 */
 
 // recall_settings puts what the person chose in an earlier run in use, once.
@@ -133,6 +133,33 @@ settings_menu :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result, siz
 	if !menu.visible {
 		return
 	}
+	// Where to look, with the keys that do it from anywhere.
+	has_scan := prog != nil && prog.generation != 0
+	if has_scan &&
+	   primer.action_menu_item(
+		   &menu,
+		   tr(.Search),
+		   leading = .Search,
+		   trailing_text = SEARCH_TEXT,
+		   hint = SEARCH_HINT,
+	   ) {
+		close_search(m)
+		open_search(m)
+	}
+	if len(m.trail) > 0 &&
+	   primer.action_menu_item(
+		   &menu,
+		   tr(.Location),
+		   leading = .File_Directory,
+		   trailing_text = LOCATION_TEXT,
+		   hint = LOCATION_HINT,
+	   ) {
+		close_search(m)
+		edit_location(m, crumb_path(gtx, m.trail[:]))
+	}
+	if has_scan || len(m.trail) > 0 {
+		primer.action_menu_divider(&menu)
+	}
 	if export_item(&menu, m, prog) {
 		m.settings_dialog = .Export
 	}
@@ -152,7 +179,9 @@ settings_menu :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result, siz
 			rescan(gtx, prog)
 		}
 	}
-	if primer.action_menu_item(&menu, tr(.Monitoring), leading = .Pulse) {
+	// Monitoring is Pro: a locked copy marks it, and the dialog says why.
+	pro_cue := "" if unlocked(gtx, m) else PRO_CUE
+	if primer.action_menu_item(&menu, tr(.Monitoring), leading = .Pulse, trailing_text = pro_cue) {
 		m.settings_dialog = .Monitoring
 	}
 	if primer.action_menu_item(&menu, tr(.History), leading = .History) {
@@ -163,52 +192,67 @@ settings_menu :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result, siz
 		m.settings_dialog = .Licence
 	}
 	language_item(&menu, m)
-	theme_item(&menu, m)
-	if primer.action_menu_item(&menu, tr(.Updates), leading = .Sync) {
+	theme_item(gtx, &menu, m)
+	if updates_item(gtx, &menu, m) {
 		m.settings_dialog = .Updates
 	}
 	if primer.action_menu_item(&menu, trf(gtx, .About, version.PRODUCT), leading = .Info) {
 		m.settings_dialog = .About
 	}
 	language_menu(gtx, &menu, m)
-	theme_menu(gtx, &menu, m)
 }
 
-// theme_item is the settings menu's Theme and the submenu it opens. The
-// submenu is drawn after every other item, so settings_menu calls theme_menu.
+// THEME_CHOICES are the theme row's segments, in order.
+THEME_CHOICES :: [3]query.Theme_Choice{.Auto, .Light, .Dark}
+
+// theme_item is the settings menu's Theme: a row with the choice as a
+// three-segment control, Auto, Light and Dark, where Auto follows the OS.
+// A segment applies its theme at once and the menu stays open. The row's
+// own click or Enter takes the next theme, and Left and Right the
+// neighbour, as primer.action_menu_item_segmented does.
 @(private)
-theme_item :: proc(menu: ^primer.Action_Menu, m: ^Model) {
-	primer.action_menu_item(
+theme_item :: proc(gtx: ^ui.Ctx, menu: ^primer.Action_Menu, m: ^Model) {
+	segments := [3]primer.Segment {
+		{label = tr(.Theme_Auto), icon = .Device_Desktop},
+		{label = tr(.Theme_Light), icon = .Sun},
+		{label = tr(.Theme_Dark), icon = .Moon},
+	}
+	choices := THEME_CHOICES
+	picked := 0
+	for c, i in choices {
+		if c == m.theme {
+			picked = i
+		}
+	}
+
+	if primer.action_menu_item_segmented(
 		menu,
 		tr(.Theme),
+		segments[:],
+		&picked,
 		leading = .Moon if m.dark else .Sun,
-		submenu = &m.theme_open,
-	)
+	) {
+		set_theme(gtx, m, choices[picked])
+	}
 }
 
-// theme_menu is the submenu of themes that theme_item opens: Auto follows
-// the OS, and Light and Dark stay.
+// updates_item is the settings menu's Updates. Its label opens the Updates
+// dialog, so it returns true on the frame it is chosen; its switch is the
+// opt-in to automatic checks, as the dialog's is (automatic_checks), and
+// neither opens the dialog nor closes the menu.
 @(private)
-theme_menu :: proc(gtx: ^ui.Ctx, parent: ^primer.Action_Menu, m: ^Model) {
-	menu := primer.action_menu_submenu_open(parent, &m.theme_open, selection = .Single)
-	defer primer.action_menu_close(&menu)
-	if !menu.visible {
-		return
+updates_item :: proc(gtx: ^ui.Ctx, menu: ^primer.Action_Menu, m: ^Model) -> bool {
+	on, _ := automatic_checks(gtx, m)
+	chosen, flipped := primer.action_menu_item_switch(menu, tr(.Updates), &on, tr(.Automatic_Checks), leading = .Desktop_Download)
+	if flipped {
+		set_automatic_checks(gtx, m, on)
 	}
-	if primer.action_menu_item(
-		&menu,
-		tr(.Theme_Auto),
-		selected = m.theme == .Auto || m.theme == .Unset,
-	) {
-		set_theme(gtx, m, .Auto)
-	}
-	if primer.action_menu_item(&menu, tr(.Theme_Light), selected = m.theme == .Light) {
-		set_theme(gtx, m, .Light)
-	}
-	if primer.action_menu_item(&menu, tr(.Theme_Dark), selected = m.theme == .Dark) {
-		set_theme(gtx, m, .Dark)
-	}
+	return chosen
 }
+
+// PRO_CUE is the mark on a menu item that needs Pro, once Pro is off. Pro is
+// the tier's name, as PDF is a format's, so it is not translated.
+PRO_CUE :: "Pro"
 
 // RESCAN_HINT and RESCAN_TEXT are Rescan's shortcut in the menu: key caps on
 // macOS, the words elsewhere. jm's condensed hint writes Ctrl as U+2303 on every
@@ -218,6 +262,16 @@ theme_menu :: proc(gtx: ^ui.Ctx, parent: ^primer.Action_Menu, m: ^Model) {
 // the key out too.
 RESCAN_HINT :: "Mod+R" when ODIN_OS == .Darwin else ""
 RESCAN_TEXT :: "" when ODIN_OS == .Darwin else "Ctrl+R"
+
+// SEARCH_HINT, SEARCH_TEXT, LOCATION_HINT and LOCATION_TEXT are Search's and the
+// location's shortcuts, written as Rescan's are. The tooltips of their icons say
+// them in words alone (SEARCH_KEYS, LOCATION_KEYS).
+SEARCH_HINT :: "Mod+F" when ODIN_OS == .Darwin else ""
+SEARCH_TEXT :: "" when ODIN_OS == .Darwin else "Ctrl+F"
+LOCATION_HINT :: "Mod+L" when ODIN_OS == .Darwin else ""
+LOCATION_TEXT :: "" when ODIN_OS == .Darwin else "Ctrl+L"
+SEARCH_KEYS :: "⌘F" when ODIN_OS == .Darwin else SEARCH_TEXT
+LOCATION_KEYS :: "⌘L" when ODIN_OS == .Darwin else LOCATION_TEXT
 
 // Settings_Dialog is the dialog a choice in the settings menu opens once the menu
 // has given focus back to the gear.

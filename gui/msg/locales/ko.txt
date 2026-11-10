@@ -2,7 +2,6 @@
 # 트리맵, 아이시클, 라이선스.
 
 # Toolbar
-settings = 설정
 settings = 메뉴
 language = 언어
 about = {0} 정보
@@ -270,11 +269,11 @@ licence_caption = 영수증에 있는 라이선스 키 또는 “leita.”로 �
 licence_key_about = 라이선스 키 정보
 licence_to_add = 추가할 라이선스
 licence_privacy = {0} 앱은 라이선스를 가져오기 위해 키를 mordaunt.dev에 보내며, 저장된 라이선스가 더 이상 검증되지 않을 때만 그 키를 다시 보냅니다. 모니터링에서 웹훅을 추가해 보낼 곳을 알려 주지 않는 한, 그 외에는 아무것도 보내지 않습니다.
-reports_locked = PDF and HTML reports need a licence now the 30-day Pro evaluation has ended. A CSV or JSON of this scan is still free.
 renewal_failed = 라이선스를 갱신하지 못해 갱신될 때까지 Pro가 꺼져 있습니다. {0}
 open_licence_file = 라이선스 파일 열기
 trial_ended_title = Pro 체험 기간이 끝났습니다
 trial_ended_body = 스캔, 정리, 현재 스캔의 CSV 또는 JSON은 계속 무료입니다. 라이선스를 추가하면 스캔 비교, 예약 스캔, PDF 또는 HTML 보고서를 다시 사용할 수 있습니다.
+reports_locked = PDF and HTML reports need a licence now your Pro trial has ended. A CSV or JSON of this scan is still free.
 change_locked = 30일 체험 기간이 끝나 지난 스캔 이후 변경 내용을 보려면 라이선스가 필요합니다. {0} 앱은 모든 스캔을 계속 보관하므로 라이선스를 추가하면 모두 확인할 수 있습니다.
 tier_personal = 개인
 tier_professional = 프로페셔널

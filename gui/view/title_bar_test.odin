@@ -61,7 +61,7 @@ the_toolbar_keeps_its_margin_without_a_caption :: proc(t: ^testing.T) {
 	defer title_close(&r)
 	p := &r.h.p
 
-	gear := ui.probe_bounds(p, "Settings")
+	gear := ui.probe_bounds(p, "Menu")
 	testing.expectf(t, gear.w > 0 && gear.y >= PAD && gear.y < PAD + BAR_GAP, "gear at %v", gear)
 	testing.expect_value(t, len(p.prev.drags), 0)
 }
@@ -77,7 +77,7 @@ the_thin_bar_drags_around_its_buttons :: proc(t: ^testing.T) {
 	defer title_close(&r)
 	p := &r.h.p
 
-	gear_was := ui.probe_bounds(p, "Settings")
+	gear_was := ui.probe_bounds(p, "Menu")
 	// A way back and a way forward, so both are live and named.
 	open(&r.m, 7)
 	open(&r.m, 8)
@@ -103,7 +103,7 @@ the_thin_bar_drags_around_its_buttons :: proc(t: ^testing.T) {
 	testing.expectf(t, back.x + back.w <= forward.x, "back %v is not before forward %v", back, forward)
 
 	// At 1000 wide every tool fits, left of the gear, all in the bar.
-	gear := ui.probe_bounds(p, "Settings")
+	gear := ui.probe_bounds(p, "Menu")
 	tools := []ops.Rect {
 		ui.probe_bounds(p, "Rescan"),
 		ui.probe_bounds(p, "Export"),
@@ -176,7 +176,7 @@ the_toolbar_sits_clear_of_the_platform_buttons :: proc(t: ^testing.T) {
 	buttons := ops.Rect{860, 0, 140, 32}
 	title_show(p, {height = 32, buttons = buttons})
 
-	gear := ui.probe_bounds(p, "Settings")
+	gear := ui.probe_bounds(p, "Menu")
 	done := ui.probe_bounds(p, "Done")
 	testing.expectf(t, gear.w > 0 && gear.x + gear.w <= buttons.x - BAR_GAP + 0.5, "gear %v meets the buttons %v", gear, buttons)
 	testing.expectf(t, done.w > 0 && done.y >= gear.y + gear.h, "the status %v is not below the row", done)
@@ -271,9 +271,9 @@ the_mac_bar_reserves_native_buttons_and_keeps_controls_clickable :: proc(t: ^tes
 		testing.expect_value(t, len(p.prev.buttons), 0)
 		name := ui.probe_bounds(p, version.PRODUCT)
 		testing.expect(t, name.x > buttons.x + buttons.w)
-		gear := ui.probe_bounds(p, "Settings")
+		gear := ui.probe_bounds(p, "Menu")
 		testing.expect(t, gear.w > 0 && gear.x + gear.w <= width)
-		for label in ([]string{"Back", "Forward", "Settings", "Rescan", "Export", "Theme"}) {
+		for label in ([]string{"Back", "Forward", "Menu", "Rescan", "Export", "Theme"}) {
 			control := ui.probe_bounds(p, label)
 			if control.w <= 0 {
 				continue

@@ -63,7 +63,7 @@ export_asks_for_a_format_and_sends_it :: proc(t: ^testing.T) {
 	choose(&h.p, &c.m, "Export")
 	ui.probe_advance(&h.p, 10, 1.0 / 60)
 	testing.expect(t, !c.m.export_open, "a scan still running cannot be exported")
-	testing.expect(t, ui.probe_click(&h.p, "Settings"), "the menu closes")
+	testing.expect(t, ui.probe_click(&h.p, "Menu"), "the menu closes")
 
 	// Pro is on, so the dialog keeps the PDF it was opened on. No answer is the
 	// locked state, which would start on CSV.
@@ -162,7 +162,7 @@ export_is_busy_until_its_notice :: proc(t: ^testing.T) {
 		ui.probe_advance(&h.p, 2, 1.0 / 60)
 	}
 	busy :: proc(t: ^testing.T, h: ^render.Headless, c: ^Export_Case, want: bool, why: string) {
-		testing.expect(t, ui.probe_click(&h.p, "Settings"))
+		testing.expect(t, ui.probe_click(&h.p, "Menu"))
 		ui.probe_advance(&h.p, 10, 1.0 / 60)
 		defer {
 			ui.probe_key(&h.p, .Escape)

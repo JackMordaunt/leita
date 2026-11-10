@@ -274,7 +274,6 @@ Model :: struct {
 	locale:           i18n.Locale,
 	strings:          ^msg.Strings,
 	language_open:    bool,
-	theme_open:       bool,
 	locale_told:      Maybe(i18n.Locale),
 	// What the person chose in an earlier run has been put in use, whether the
 	// settings menu is open, and the dialog chosen from it (settings.odin).

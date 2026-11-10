@@ -547,7 +547,7 @@ open_settings :: proc(r: ^Rig) -> bool {
 	if r.m.settings_open {
 		return true
 	}
-	gear := msg.tr(r.m.strings, .Settings) if r.m.strings != nil else "Settings"
+	gear := msg.tr(r.m.strings, .Settings) if r.m.strings != nil else "Menu"
 	ui.probe_advance(&r.p, 10, 1.0 / 60)
 	if !ui.probe_click(&r.p, gear) {
 		return false
@@ -1172,7 +1172,7 @@ a_deep_path_shows_its_deepest_steps :: proc(t: ^testing.T) {
 	ui.probe_advance(&r.p, 10, 1.0 / 60)
 
 	bar := ui.probe_bounds(&r.p, "Location")
-	gear := ui.probe_bounds(&r.p, "Settings")
+	gear := ui.probe_bounds(&r.p, "Menu")
 	testing.expectf(
 		t,
 		bar.x + bar.w <= gear.x,
@@ -1437,7 +1437,7 @@ every_window_size_lays_out_without_a_clash :: proc(t: ^testing.T) {
 				at := fmt.tprintf("%v at %vx%v", colour, width, height)
 				// The magnifier sits inside the location bar, so it is held
 				// apart from the others only.
-				tool := []string{"Leita", "Location", "Settings", "Search"}
+				tool := []string{"Leita", "Location", "Menu", "Search"}
 				for i in 0 ..< len(tool) {
 					for j in i + 1 ..< len(tool) {
 						if tool[i] == "Location" && tool[j] == "Search" {
@@ -1476,7 +1476,7 @@ every_window_size_lays_out_without_a_clash :: proc(t: ^testing.T) {
 					disc.y + disc.h,
 				)
 				testing.expectf(t, disc.w >= 120, "%s: the disc is only %v wide", at, disc.w)
-				gear := ui.probe_bounds(&r.p, "Settings")
+				gear := ui.probe_bounds(&r.p, "Menu")
 				testing.expectf(
 					t,
 					gear.w > 0 && gear.x + gear.w <= width + 0.5,
@@ -3461,9 +3461,7 @@ the_language_and_theme_chosen_are_there_the_next_run :: proc(t: ^testing.T) {
 		testing.expect(t, ui.probe_click_top(&r.p, "Deutsch"))
 		press_and_hand_on(&r)
 		testing.expect(t, settle(&r, msg.tr(de, .Done)))
-		testing.expect(t, choose(&r, msg.tr(de, .Theme)))
-		ui.probe_advance(&r.p, 20, 1.0 / 60)
-		testing.expect(t, ui.probe_click_top(&r.p, msg.tr(de, .Theme_Dark)))
+		testing.expect(t, choose(&r, msg.tr(de, .Theme_Dark)))
 		press_and_hand_on(&r)
 		testing.expect(t, r.m.dark)
 		testing.expect(
@@ -3480,9 +3478,7 @@ the_language_and_theme_chosen_are_there_the_next_run :: proc(t: ^testing.T) {
 		testing.expect(t, settle(&r, msg.tr(de, .Done)), "the next run opens in German")
 		testing.expect(t, r.m.dark, "and dark")
 		testing.expect_value(t, r.m.locale, i18n.Locale.German)
-		testing.expect(t, choose(&r, msg.tr(de, .Theme)))
-		ui.probe_advance(&r.p, 20, 1.0 / 60)
-		testing.expect(t, ui.probe_click_top(&r.p, msg.tr(de, .Theme_Auto)))
+		testing.expect(t, choose(&r, msg.tr(de, .Theme_Auto)))
 		press_and_hand_on(&r)
 		testing.expect(t, settings_hold(kept, settings.THEME, "auto"), "auto is kept")
 		testing.expect_value(t, r.m.dark, view.system_dark())

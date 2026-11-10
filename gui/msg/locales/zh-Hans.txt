@@ -4,7 +4,6 @@
 # Sunburst 旭日图，Treemap 树状图，Icicle 冰柱图，licence 许可证。
 
 # Toolbar
-settings = 设置
 settings = 菜单
 language = 语言
 about = 关于 {0}
@@ -272,11 +271,11 @@ licence_caption = 收据中的许可证密钥，或以 “leita.” 开头的许
 licence_key_about = 关于你的许可证密钥
 licence_to_add = 要添加的许可证
 licence_privacy = {0} 将密钥发送至 mordaunt.dev 以获取你的许可证，仅当已保存的许可证无法再通过验证时，才会再次发送该密钥。除非你在“监控”中添加 Webhook 指定发送目标，否则不会发送任何其他内容。
-reports_locked = PDF and HTML reports need a licence now the 30-day Pro evaluation has ended. A CSV or JSON of this scan is still free.
 renewal_failed = 无法续订你的许可证，因此在续订前 Pro 处于关闭状态。{0}
 open_licence_file = 打开许可证文件
 trial_ended_title = Pro 试用期已结束
 trial_ended_body = 扫描、清理以及当前扫描的 CSV 或 JSON 仍然免费。添加许可证后，可再次使用扫描对比、定期扫描以及 PDF 或 HTML 报告。
+reports_locked = PDF and HTML reports need a licence now your Pro trial has ended. A CSV or JSON of this scan is still free.
 change_locked = 30 天试用期已结束，查看自上次扫描以来的变化需要许可证。{0} 仍会保留每次扫描，添加许可证后即可查看全部内容。
 tier_personal = 个人版
 tier_professional = 专业版

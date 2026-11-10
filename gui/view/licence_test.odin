@@ -556,3 +556,36 @@ a_failed_renewal_says_pro_is_off :: proc(t: ^testing.T) {
 		ui.probe_tagged(&h.p, "Your licence could not be renewed, so Pro is off until it renews. Check the connection."),
 	)
 }
+
+// A locked PDF keeps its choice: the segment wears a lock, the Primary reads
+// Get Pro, and it opens the licence dialog saying why. A locked menu marks
+// Monitoring as Pro.
+@(test)
+a_locked_report_format_is_marked_and_leads_to_pro :: proc(t: ^testing.T) {
+	m: Model
+	h: render.Headless
+	licence_headless(&m, &h, {1000, 700}, query.Licence_Result{unlocked = false})
+	defer model_destroy(&m)
+	defer render.headless_destroy(&h)
+	m.licence_open = false
+	ui.probe_advance(&h.p, 4, 1.0 / 60)
+
+	ui.probe_frame(&h.p)
+	testing.expect(t, ui.probe_click(&h.p, "Menu"))
+	ui.probe_advance(&h.p, 10, 1.0 / 60)
+	said := ui.probe_semantics(&h.p, context.temp_allocator)
+	testing.expectf(t, strings.contains(said, "Monitoring " + PRO_CUE), "a locked menu marks Monitoring as Pro: %s", said)
+	m.settings_open = false
+	ui.probe_advance(&h.p, 4, 1.0 / 60)
+	m.export_format = .Pdf
+	m.export_open = true
+	ui.probe_advance(&h.p, 6, 1.0 / 60)
+	testing.expect(t, ui.probe_tagged(&h.p, "Get Pro…"))
+	testing.expect(t, ui.probe_click_top(&h.p, "Get Pro…"))
+	ui.probe_advance(&h.p, 6, 1.0 / 60)
+	testing.expect(t, m.licence_open, "it opens the licence")
+	testing.expect(t, !m.export_open)
+	testing.expect_value(t, m.export_format, command.Export_Format.Pdf)
+	why, ok := m.licence_why.?
+	testing.expect(t, ok && why == .Reports_Locked)
+}

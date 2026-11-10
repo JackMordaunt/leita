@@ -238,7 +238,7 @@ the_search_pick_leaves_the_keyboard_with_the_toolbar_and_history :: proc(t: ^tes
 	// Tab and pointer choices move the keyboard without changing the pick.
 	press(p, .Tab)
 	testing.expect(t, ui.probe_focus_name(p) != "f0", "Tab leaves the picked result")
-	testing.expect(t, ui.probe_click(p, "Settings"), "the toolbar opens its menu")
+	testing.expect(t, ui.probe_click(p, "Menu"), "the toolbar opens its menu")
 	ui.probe_advance(p, 10, 1.0 / 60)
 	testing.expect(t, ui.probe_click_top(p, "History"), "History is a menu choice")
 	ui.probe_advance(p, 10, 1.0 / 60)
@@ -247,7 +247,7 @@ the_search_pick_leaves_the_keyboard_with_the_toolbar_and_history :: proc(t: ^tes
 
 	press(p, .Escape)
 	testing.expect(t, !s.m.record_open, "Escape closes History")
-	testing.expect_value(t, ui.probe_focus_name(p), "Settings")
+	testing.expect_value(t, ui.probe_focus_name(p), "Menu")
 
 	testing.expect(t, ui.probe_click(p, "Grid"), "the layout control changes the results")
 	ui.probe_advance(p, 4, 1.0 / 60)
@@ -355,7 +355,7 @@ the_bar_holds_still_as_the_search_opens_and_closes :: proc(t: ^testing.T) {
 	defer searching_close(&s)
 	p := &s.h.p
 	settle(p)
-	was := ui.probe_bounds(p, "Settings")
+	was := ui.probe_bounds(p, "Menu")
 	testing.expect(t, was.w > 0, "the bar has its Settings button")
 	bar := ui.probe_bounds(p, "Location")
 	magnifier := ui.probe_bounds(p, "Search")
@@ -363,7 +363,7 @@ the_bar_holds_still_as_the_search_opens_and_closes :: proc(t: ^testing.T) {
 	still :: proc(t: ^testing.T, p: ^ui.Probe, was: ops.Rect, switching: string) {
 		for i in 0 ..< 3 {
 			ui.probe_frame(p)
-			at := ui.probe_bounds(p, "Settings")
+			at := ui.probe_bounds(p, "Menu")
 			testing.expectf(t, at == was, "%s, frame %d: Settings at %v, not %v", switching, i, at, was)
 		}
 	}

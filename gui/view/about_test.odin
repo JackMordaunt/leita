@@ -90,7 +90,7 @@ about_close_shares_the_copyright_row :: proc(t: ^testing.T) {
 		testing.expect(t, ui.probe_click_top(&h.p, "Close"))
 		ui.probe_advance(&h.p, 10, 1.0 / 60)
 		testing.expect(t, !m.about_open)
-		testing.expect_value(t, ui.probe_focus_name(&h.p), "Settings")
+		testing.expect_value(t, ui.probe_focus_name(&h.p), "Menu")
 	}
 }
 

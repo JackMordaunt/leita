@@ -2,7 +2,6 @@
 # диаграммы «Солнечные лучи», «Дерево», «Ярусы», лицензия.
 
 # Toolbar
-settings = Настройки
 settings = Меню
 language = Язык
 about = О программе {0}
@@ -324,11 +323,11 @@ licence_caption = Лицензионный ключ из чека или лиц�
 licence_key_about = О вашем лицензионном ключе
 licence_to_add = Добавляемая лицензия
 licence_privacy = {0} отправляет ключ на mordaunt.dev, чтобы получить лицензию, и ещё раз только тогда, когда сохранённая лицензия больше не проходит проверку. Больше ничего не отправляется, если вы сами не укажете куда, добавив веб-хук в разделе «Мониторинг».
-reports_locked = PDF and HTML reports need a licence now the 30-day Pro evaluation has ended. A CSV or JSON of this scan is still free.
 renewal_failed = Не удалось продлить лицензию, поэтому Pro отключён до продления. {0}
 open_licence_file = Открыть файл лицензии
 trial_ended_title = Пробный период Pro закончился
 trial_ended_body = Сканирование, очистка и CSV или JSON текущего сканирования остаются бесплатными. Лицензия возвращает сравнение сканирований, сканирование по расписанию и отчёты PDF или HTML.
+reports_locked = PDF and HTML reports need a licence now your Pro trial has ended. A CSV or JSON of this scan is still free.
 change_locked = Пробный период (30 дней) закончился: чтобы видеть изменения с прошлого сканирования, нужна лицензия. {0} по-прежнему сохраняет каждое сканирование, так что после добавления лицензии всё будет на месте.
 tier_personal = Персональная
 tier_professional = Профессиональная
