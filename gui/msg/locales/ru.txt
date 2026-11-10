@@ -15,6 +15,7 @@ theme_auto = Авто
 theme_light = Светлая тема
 theme_dark = Тёмная тема
 export = Экспорт
+get_pro = Получить Pro…
 exporting = Экспорт…
 licence = Лицензия
 back = Назад
@@ -300,15 +301,10 @@ export_report = Экспорт отчёта
 format = Формат
 include_reclaim = Включить кандидатов на очистку
 include_reclaim_caption = То, что можно удалить и создать снова
-export_next = Далее выберите, куда сохранить отчёт; по умолчанию — папка «Документы».
 format_pdf = Документ PDF
 format_html = Веб-страница
 format_csv = Таблица CSV
 format_json = Данные JSON
-caption_pdf = Страницы для печати или вложения в заявку
-caption_html = Одна страница, которая откроется в любом браузере
-caption_csv = По строке на элемент, для электронной таблицы
-caption_json = Все данные, для другой программы
 
 # The licence
 adding = Добавление…

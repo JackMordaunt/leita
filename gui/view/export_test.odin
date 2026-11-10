@@ -74,7 +74,9 @@ export_asks_for_a_format_and_sends_it :: proc(t: ^testing.T) {
 	testing.expect(t, choose(&h.p, &c.m, "Export"))
 	ui.probe_advance(&h.p, 10, 1.0 / 60)
 	testing.expect(t, c.m.export_open, "a finished scan can")
-	testing.expect(t, ui.probe_tagged(&h.p, "A Pro report: pages to print or attach to a ticket"), "PDF first")
+	testing.expect_value(t, c.m.export_format, command.Export_Format.Pdf)
+	testing.expect(t, !ui.probe_tagged(&h.p, "A Pro report: pages to print or attach to a ticket"), "no prose under the format")
+	testing.expect(t, !ui.probe_tagged(&h.p, "Next, choose where to save it; your Documents folder to begin with."), "no prose at the bottom")
 
 	testing.expect(t, ui.probe_click(&h.p, "JSON"))
 	testing.expect(t, ui.probe_click(&h.p, "Include Reclaim candidates"))
@@ -218,4 +220,49 @@ export_is_busy_until_its_notice :: proc(t: ^testing.T) {
 	}
 	ui.probe_frame(&h.p)
 	busy(t, &h, &c, false, "failed")
+}
+
+// What Reclaim finds is explained in a tooltip behind an info icon after the
+// checkbox: the words are not on the dialog until the icon is hovered, and
+// leave when the pointer does.
+@(test)
+export_rebuildable_explanation_is_a_tooltip :: proc(t: ^testing.T) {
+	c: Export_Case
+	c.m.export_format = .Pdf
+	c.m.generation = 3
+	c.prog = {
+		generation = 3,
+		state      = .Done,
+		target     = "/data",
+	}
+	defer model_destroy(&c.m)
+
+	fonts := []ops.Font_Ref {
+		{0, ui.default_font(), 400},
+		{1, ui.default_font(), 500},
+		{2, ui.default_font(), 600},
+		{3, ui.default_font(), 400},
+	}
+	h: render.Headless
+	render.headless_init(&h, export_frame, &c, {800, 600}, fonts)
+	defer render.headless_destroy(&h)
+
+	ui.probe_deliver(&h.p, query.Licence{}, query.Licence_Result{unlocked = true})
+	ui.probe_frame(&h.p)
+	testing.expect(t, choose(&h.p, &c.m, "Export"))
+	ui.probe_advance(&h.p, 10, 1.0 / 60)
+	testing.expect(t, c.m.export_open)
+
+	words := "What can be deleted and made again"
+	testing.expect(t, !ui.probe_tagged(&h.p, words), "the explanation is not on the dialog unasked")
+	icon, found := ui.probe_center(&h.p, "About Include Reclaim candidates")
+	if !testing.expect(t, found, "the info icon is beside the checkbox") {
+		return
+	}
+	ui.probe_move(&h.p, icon.x, icon.y)
+	ui.probe_advance(&h.p, 12, 1.0 / 60)
+	testing.expect(t, ui.probe_tagged(&h.p, words), "hovering the icon says it")
+	ui.probe_move(&h.p, 0, 0)
+	ui.probe_advance(&h.p, 12, 1.0 / 60)
+	testing.expect(t, !ui.probe_tagged(&h.p, words), "and it leaves with the pointer")
 }

@@ -22,6 +22,7 @@ theme_auto = Auto
 theme_light = Light theme
 theme_dark = Dark theme
 export = Export
+get_pro = Get Pro…
 exporting = Exporting…
 licence = Licence
 back = Back
@@ -298,15 +299,10 @@ export_report = Export report
 format = Format
 include_reclaim = Include Reclaim candidates
 include_reclaim_caption = What can be deleted and made again
-export_next = Next, choose where to save it; your Documents folder to begin with.
 format_pdf = PDF document
 format_html = Web page
 format_csv = CSV spreadsheet
 format_json = JSON data
-caption_pdf = A Pro report: pages to print or attach to a ticket
-caption_html = A Pro report: one page that opens in any browser
-caption_csv = A row per entry, for a spreadsheet. Free, of this scan.
-caption_json = Every figure, for another program. Free, of this scan.
 
 # The licence
 adding = Adding…

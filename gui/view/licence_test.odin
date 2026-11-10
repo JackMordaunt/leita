@@ -61,7 +61,10 @@ no_licence_answer_is_locked_after_the_first_frame :: proc(t: ^testing.T) {
 	ui.probe_advance(&h.p, 10, 1.0 / 60)
 	testing.expect(t, c.m.export_open, "no licence still opens export")
 	testing.expect(t, !c.m.licence_open, "and not the licence dialog")
-	testing.expect_value(t, c.m.export_format, command.Export_Format.Csv)
+	// A locked window keeps the format that was chosen: its Primary leads to Pro.
+	testing.expect_value(t, c.m.export_format, command.Export_Format.Pdf)
+	testing.expect(t, ui.probe_tagged(&h.p, "Get Pro…"), "the Primary of a locked PDF reads Get Pro")
+	testing.expect(t, ui.probe_tagged(&h.p, "Get Pro…"), "its Primary leads to Pro")
 
 	c.m.export_open = false
 	c.m.licence_open = false

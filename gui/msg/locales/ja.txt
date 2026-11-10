@@ -18,6 +18,7 @@ theme_auto = 自動
 theme_light = ライトテーマ
 theme_dark = ダークテーマ
 export = 書き出す
+get_pro = Pro を入手…
 exporting = 書き出し中…
 licence = ライセンス
 back = 戻る
@@ -252,15 +253,10 @@ export_report = レポートを書き出す
 format = フォーマット
 include_reclaim = 容量の回復の候補を含める
 include_reclaim_caption = 削除して再作成できるもの
-export_next = 次に保存先を選択します。最初は書類フォルダーが選択されています。
 format_pdf = PDF 書類
 format_html = Web ページ
 format_csv = CSV スプレッドシート
 format_json = JSON データ
-caption_pdf = 印刷やチケットへの添付用のページ
-caption_html = どのブラウザーでも開ける 1 ページ
-caption_csv = 1 項目 1 行のスプレッドシート用データ
-caption_json = 他のプログラム用の全データ
 
 # The licence
 adding = 追加中…

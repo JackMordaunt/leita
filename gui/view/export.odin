@@ -44,13 +44,11 @@ export_item :: proc(menu: ^primer.Action_Menu, m: ^Model, prog: ^query.Progress_
 }
 
 // export_show opens the export dialog. A CSV or JSON of this scan is free, so
-// the dialog opens with no licence; a locked window starts on CSV rather than
-// on a PDF or HTML report it will refuse.
+// the dialog opens with no licence. The format last chosen stays chosen, a
+// locked PDF or HTML included: its segment wears a lock and its Primary says
+// Get Pro, so the choice is not lost on the way to the licence.
 @(private)
 export_show :: proc(gtx: ^ui.Ctx, m: ^Model) {
-	if !unlocked(gtx, m) && !basic_export(m.export_format) {
-		m.export_format = .Csv
-	}
 	m.export_open = true
 }
 
@@ -98,9 +96,12 @@ export_dialog :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
 		return
 	}
 	cancel, export := false, false
+	locked := !unlocked(gtx, m)
+	// A PDF or HTML report needs Pro: with one chosen, the Primary leads there.
+	needs_pro := locked && !basic_export(m.export_format)
 	buttons := [2]primer.Dialog_Button {
 		{content = tr(.Cancel), clicked = &cancel},
-		{content = tr(.Export), type = .Primary, clicked = &export},
+		{content = tr(.Get_Pro) if needs_pro else tr(.Export), type = .Primary, clicked = &export},
 	}
 	if primer.dialog(
 		gtx,
@@ -113,8 +114,8 @@ export_dialog :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
 		ui.column(gtx, gap = 16, align = .Start)
 		// In Export_Format's order: the selected segment's index is the format.
 		formats := [?]primer.Segment {
-			{label = "PDF"},
-			{label = "HTML"},
+			{label = "PDF", icon = .Lock if locked else .None},
+			{label = "HTML", icon = .Lock if locked else .None},
 			{label = "CSV"},
 			{label = "JSON"},
 		}
@@ -125,18 +126,27 @@ export_dialog :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
 				at = i
 			}
 		}
-		if primer.form_control(gtx, tr(.Format), caption = tr(FORMAT_CAPTIONS[m.export_format])) {
+
+		if primer.form_control(gtx, tr(.Format)) {
 			if primer.segmented_control(gtx, formats[:], &at, name = tr(.Format)) {
 				m.export_format = order[at]
 			}
 		}
-		primer.checkbox(
-			gtx,
-			&m.export_reclaim,
-			tr(.Include_Reclaim),
-			caption = tr(.Include_Reclaim_Caption),
-		)
-		primer.text(gtx, tr(.Export_Next), .Small, color = primer.color(.Fg_Color_Muted))
+
+		// What Reclaim finds is explained behind an info icon after the box, not
+		// in a caption under it.
+		if ui.row(gtx, gap = 4, align = .Center) {
+			primer.checkbox(gtx, &m.export_reclaim, tr(.Include_Reclaim))
+			primer.icon_button(
+				gtx,
+				.Info,
+				trf(gtx, .About, tr(.Include_Reclaim)),
+				.Invisible,
+				size = .Small,
+				description = tr(.Include_Reclaim_Caption),
+				tooltip_direction = .E,
+			)
+		}
 	}
 	if cancel {
 		m.export_open = false
@@ -144,7 +154,7 @@ export_dialog :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
 	if export {
 		// PDF and HTML are Pro. Refusing here, before the save dialog, is what
 		// the person sees; the host refuses the same command if it arrives anyway.
-		if !unlocked(gtx, m) && !basic_export(m.export_format) {
+		if needs_pro {
 			m.export_open = false
 			licence_show(m, msg.Msg.Reports_Locked)
 			return
@@ -206,13 +216,4 @@ FORMAT_EXTENSIONS := [command.Export_Format]string {
 	.Html = "html;htm",
 	.Csv  = "csv",
 	.Json = "json",
-}
-
-// FORMAT_CAPTIONS say what each format is for.
-@(private)
-FORMAT_CAPTIONS := [command.Export_Format]msg.Msg {
-	.Pdf  = .Caption_Pdf,
-	.Html = .Caption_Html,
-	.Csv  = .Caption_Csv,
-	.Json = .Caption_Json,
 }

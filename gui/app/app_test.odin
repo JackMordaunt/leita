@@ -2512,12 +2512,12 @@ the_export_dialog_saves_a_report_where_chosen_and_offers_locate :: proc(t: ^test
 	testing.expect(t, ui.probe_tagged(&r.p, "Export report"), "the dialog opened")
 	testing.expect(
 		t,
-		ui.probe_tagged(&r.p, "A Pro report: pages to print or attach to a ticket"),
-		"PDF first",
+		!ui.probe_tagged(&r.p, "A Pro report: pages to print or attach to a ticket"),
+		"no prose under the format",
 	)
 	testing.expect(t, ui.probe_click(&r.p, "HTML"))
 	ui.probe_frame(&r.p)
-	testing.expect(t, ui.probe_tagged(&r.p, "A Pro report: one page that opens in any browser"))
+	testing.expect(t, !ui.probe_tagged(&r.p, "A Pro report: one page that opens in any browser"))
 	testing.expect(t, ui.probe_click_top(&r.p, "Export"), "the dialog's Export")
 	q, asked := ui.probe_picking(&r.p)
 	testing.expect(t, asked, "the save dialog opened")

@@ -15,6 +15,7 @@ theme_auto = 자동
 theme_light = 밝은 테마
 theme_dark = 어두운 테마
 export = 내보내기
+get_pro = Pro 받기…
 exporting = 내보내는 중…
 licence = 라이선스
 back = 뒤로
@@ -249,15 +250,10 @@ export_report = 보고서 내보내기
 format = 형식
 include_reclaim = 공간 확보 후보 포함
 include_reclaim_caption = 삭제해도 다시 생성할 수 있는 항목
-export_next = 다음으로 저장할 위치를 선택합니다. 처음에는 문서 폴더가 표시됩니다.
 format_pdf = PDF 문서
 format_html = 웹 페이지
 format_csv = CSV 스프레드시트
 format_json = JSON 데이터
-caption_pdf = 인쇄하거나 티켓에 첨부할 페이지
-caption_html = 어느 브라우저에서나 열리는 단일 페이지
-caption_csv = 항목당 한 행, 스프레드시트용
-caption_json = 모든 수치, 다른 프로그램용
 
 # The licence
 adding = 추가 중…
