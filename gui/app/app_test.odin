@@ -2687,9 +2687,10 @@ an_export_compares_with_the_scan_before :: proc(t: ^testing.T) {
 	rig_open(&r, root, fmt.tprintf("%s/history.db", kept), reports)
 	defer rig_close(&r)
 	testing.expect(t, settle(&r, "Done"))
+	// How the first scan read the place is the counters' tooltip's, not a line.
 	testing.expect(
 		t,
-		settle(&r, "Read whole: no earlier scan of this place was kept whole"),
+		!ui.probe_tagged(&r.p, "Read whole: no earlier scan of this place was kept whole"),
 		"the status does not say how the first scan read the place",
 	)
 	first := r.m.generation

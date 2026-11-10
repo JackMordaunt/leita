@@ -11,6 +11,8 @@ language = Langue
 about = À propos de {0}
 stop = Arrêter
 rescan = Réanalyser
+scan = Analyser
+try_again = Réessayer
 theme = Thème
 theme_auto = Automatique
 theme_light = Thème clair
@@ -96,11 +98,12 @@ read_updated.one = Mis à jour : {0} dossier relu depuis {1}
 read_updated.many = Mis à jour : {0} de dossiers relus depuis {1}
 read_updated = Mis à jour : {0} dossiers relus depuis {1}
 read_whole = Lu en entier : {0}
-read_updated_short = relu là où ça a changé
-read_whole_short = lu en entier
 more_messages.one = +{0} de plus
 more_messages.many = +{0} de plus
 more_messages = +{0} de plus
+read_method = Lu avec : {0}
+banner_page = {0} sur {1}
+banner_next = Message suivant
 
 # The location bar
 location = Emplacement

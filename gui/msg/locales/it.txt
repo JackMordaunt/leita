@@ -8,6 +8,8 @@ language = Lingua
 about = Informazioni su {0}
 stop = Interrompi
 rescan = Ripeti scansione
+scan = Scansiona
+try_again = Riprova
 theme = Tema
 theme_auto = Automatico
 theme_light = Tema chiaro
@@ -93,11 +95,12 @@ read_updated.one = Aggiornato: {0} cartella riletta dal {1}
 read_updated.many = Aggiornato: {0} di cartelle rilette dal {1}
 read_updated = Aggiornato: {0} cartelle rilette dal {1}
 read_whole = Letto per intero: {0}
-read_updated_short = riletto dove è cambiato
-read_whole_short = letto per intero
 more_messages.one = +{0} altro
 more_messages.many = +{0} altri
 more_messages = +{0} altri
+read_method = Letto con: {0}
+banner_page = {0} di {1}
+banner_next = Messaggio successivo
 
 # The location bar
 location = Posizione

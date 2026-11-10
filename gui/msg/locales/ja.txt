@@ -11,6 +11,8 @@ language = 言語
 about = {0} について
 stop = 停止
 rescan = 再スキャン
+scan = スキャン
+try_again = 再試行
 theme = テーマ
 theme_auto = 自動
 theme_light = ライトテーマ
@@ -88,9 +90,10 @@ count_seconds = {0} 秒
 count_pending = {0} 項目が親フォルダーを待機中
 read_updated = 更新: {1} 以降 {0} 個のフォルダーを再読み込み
 read_whole = 全体を読み取り: {0}
-read_updated_short = 変更箇所のみ再読み込み
-read_whole_short = 全体を読み取り
 more_messages = 他 {0} 件
+read_method = 読み取り方式: {0}
+banner_page = {0} / {1}
+banner_next = 次のメッセージ
 
 # The location bar
 location = 場所

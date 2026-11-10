@@ -8,6 +8,8 @@ language = Язык
 about = О программе {0}
 stop = Остановить
 rescan = Пересканировать
+scan = Сканировать
+try_again = Повторить
 theme = Тема
 theme_auto = Авто
 theme_light = Светлая тема
@@ -97,12 +99,13 @@ read_updated.few = Обновлено: {0} папки прочитаны зан�
 read_updated.many = Обновлено: {0} папок прочитаны заново с {1}
 read_updated = Обновлено: {0} папки прочитаны заново с {1}
 read_whole = Прочитано целиком: {0}
-read_updated_short = прочитано заново, где были изменения
-read_whole_short = прочитано целиком
 more_messages.one = ещё {0}
 more_messages.few = ещё {0}
 more_messages.many = ещё {0}
 more_messages = ещё {0}
+read_method = Метод чтения: {0}
+banner_page = {0} из {1}
+banner_next = Следующее сообщение
 
 # The location bar
 location = Расположение

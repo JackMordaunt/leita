@@ -336,18 +336,31 @@ send_licence :: proc(gtx: ^ui.Ctx, m: ^Model, r: ^query.Licence_Result, text: st
 
 /*
 renewal_banner says that a stored licence no longer verified and the receipt
-key could not be exchanged. It stays up for this start. The licence dialog
-says the same for as long as this copy stays free.
+key could not be exchanged. It can be dismissed, until leita next
+starts. The licence dialog says the same for as long as this copy stays free.
 */
 @(private)
-renewal_banner :: proc(gtx: ^ui.Ctx) {
+renewal_banner :: proc(gtx: ^ui.Ctx, m: ^Model, pg: ^Banner_Pager = nil) {
 	r, _ := ui.need(gtx, query.Licence{}, query.Licence_Result)
-	if r == nil || r.renewal == "" || r.licensed {
+	if r == nil || r.renewal == "" || r.licensed || m.renewal_seen {
 		return
 	}
+	args := pager_args(gtx, pg)
 	// The title is for a reader. Drawn, it is the same word as the menu item,
 	// and a probe cannot tell them apart.
-	primer.banner(gtx, tr(.Licence), r.renewal, .Warning, hide_title = true)
+	if primer.banner(
+		gtx,
+		tr(.Licence),
+		trf(gtx, .Renewal_Failed, r.renewal),
+		.Warning,
+		dismissible = true,
+		hide_title = true,
+		trailing = args.draw,
+		trailing_user = args.user,
+		trailing_width = args.width,
+	) == .Dismiss {
+		m.renewal_seen = true
+	}
 }
 
 /*
@@ -356,19 +369,23 @@ may keep using it, in the same words as the licence dialog. Dismissed, it stays
 away until leita next starts.
 */
 @(private)
-trial_banner :: proc(gtx: ^ui.Ctx, m: ^Model) {
+trial_banner :: proc(gtx: ^ui.Ctx, m: ^Model, pg: ^Banner_Pager = nil) {
 	r, _ := ui.need(gtx, query.Licence{}, query.Licence_Result)
 	if r == nil || r.unlocked || m.trial_seen {
 		return
 	}
+	args := pager_args(gtx, pg)
 	switch primer.banner(
 		gtx,
 		tr(.Trial_Ended_Title),
 		tr(.Trial_Ended_Body),
 		.Upsell,
 		primary = tr(.Buy_Licence),
-		secondary = tr(.Add_A_Licence),
+		secondary = tr(.Add_Licence),
 		dismissible = true,
+		trailing = args.draw,
+		trailing_user = args.user,
+		trailing_width = args.width,
 	) {
 	case .Primary:
 		ui.open_url(gtx, m.buy_url if m.buy_url != "" else BUY_URL)

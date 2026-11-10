@@ -15,6 +15,8 @@ language = Language
 about = About {0}
 stop = Stop
 rescan = Rescan
+scan = Scan
+try_again = Try again
 theme = Theme
 theme_auto = Auto
 theme_light = Light theme
@@ -101,10 +103,11 @@ count_pending = {0} waiting on a parent
 read_updated.one = Updated: {0} folder read again since {1}
 read_updated = Updated: {0} folders read again since {1}
 read_whole = Read whole: {0}
-read_updated_short = read again where changed
-read_whole_short = read whole
 more_messages.one = +{0} more
 more_messages = +{0} more
+read_method = Read with: {0}
+banner_page = {0} of {1}
+banner_next = Next message
 
 # The location bar
 location = Location

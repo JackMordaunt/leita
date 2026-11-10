@@ -10,6 +10,8 @@ language = 语言
 about = 关于 {0}
 stop = 停止
 rescan = 重新扫描
+scan = 扫描
+try_again = 重试
 theme = 主题
 theme_auto = 自动
 theme_light = 浅色主题
@@ -87,9 +89,10 @@ count_seconds = {0} 秒
 count_pending = {0} 个正在等待上级文件夹
 read_updated = 已更新：自 {1} 以来重新读取了 {0} 个文件夹
 read_whole = 已完整读取：{0}
-read_updated_short = 仅重新读取有变化之处
-read_whole_short = 已完整读取
 more_messages = 另有 {0} 条
+read_method = 读取方式：{0}
+banner_page = {0} / {1}
+banner_next = 下一条消息
 
 # The location bar
 location = 位置

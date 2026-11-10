@@ -1,5 +1,7 @@
 package leita_view
 
+//review:ignore history-coupled-file about_test.odin follows the Updates dialog commit; this one only gives update_notice the banner pager
+
 import "core:fmt"
 import "core:strings"
 
@@ -341,7 +343,7 @@ coverage_message :: proc(gtx: ^ui.Ctx, r: ^query.Update_Result) {
 // update_notice is the quiet banner for a release the person has not
 // dismissed. Download and Update are explicit. Dismiss hides this version.
 @(private)
-update_notice :: proc(gtx: ^ui.Ctx) {
+update_notice :: proc(gtx: ^ui.Ctx, pg: ^Banner_Pager = nil) {
 	r, _ := ui.need(gtx, query.Update{}, query.Update_Result)
 	if r == nil || !r.notice || r.latest == "" {
 		return
@@ -352,14 +354,18 @@ update_notice :: proc(gtx: ^ui.Ctx) {
 	}
 	may_apply := r.can_apply && r.coverage != .Later && r.coverage != .Unstamped
 	primary := tr(.Update_Now) if may_apply else tr(.Download_Update)
+	args := pager_args(gtx, pg)
 	switch primer.banner(
 		gtx,
-		trf(gtx, .Update_Available, version.PRODUCT, r.latest),
+		trf(gtx, .Update_Available, version.PRODUCT, release_version(r.latest)),
 		desc,
 		.Info,
 		primary = primary,
 		secondary = tr(.Update_Notes),
 		dismissible = true,
+		trailing = args.draw,
+		trailing_user = args.user,
+		trailing_width = args.width,
 	) {
 	case .None:
 	case .Primary:

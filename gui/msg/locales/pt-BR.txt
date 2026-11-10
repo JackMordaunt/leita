@@ -11,6 +11,8 @@ language = Idioma
 about = Sobre o {0}
 stop = Parar
 rescan = Reanalisar
+scan = Analisar
+try_again = Tentar novamente
 theme = Tema
 theme_auto = Automático
 theme_light = Tema claro
@@ -96,11 +98,12 @@ read_updated.one = Atualizado: {0} pasta lida de novo desde {1}
 read_updated.many = Atualizado: {0} de pastas lidas de novo desde {1}
 read_updated = Atualizado: {0} pastas lidas de novo desde {1}
 read_whole = Lido por inteiro: {0}
-read_updated_short = relido onde mudou
-read_whole_short = lido por inteiro
 more_messages.one = +{0} mais
 more_messages.many = +{0} mais
 more_messages = +{0} mais
+read_method = Lido com: {0}
+banner_page = {0} de {1}
+banner_next = Próxima mensagem
 
 # The location bar
 location = Local

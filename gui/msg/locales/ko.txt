@@ -8,6 +8,8 @@ language = 언어
 about = {0} 정보
 stop = 중지
 rescan = 다시 스캔
+scan = 스캔
+try_again = 다시 시도
 theme = 테마
 theme_auto = 자동
 theme_light = 밝은 테마
@@ -85,9 +87,10 @@ count_seconds = {0}초
 count_pending = {0}개 항목이 상위 항목 대기 중
 read_updated = 업데이트됨: {1} 이후 폴더 {0}개를 다시 읽음
 read_whole = 전체를 읽음: {0}
-read_updated_short = 변경된 곳만 다시 읽음
-read_whole_short = 전체를 읽음
 more_messages = 외 {0}개
+read_method = 읽기 방식: {0}
+banner_page = {0} / {1}
+banner_next = 다음 메시지
 
 # The location bar
 location = 위치

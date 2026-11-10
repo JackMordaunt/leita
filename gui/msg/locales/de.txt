@@ -9,6 +9,8 @@ language = Sprache
 about = Über {0}
 stop = Stopp
 rescan = Neu scannen
+scan = Scannen
+try_again = Erneut versuchen
 theme = Design
 theme_auto = Automatisch
 theme_light = Helles Design
@@ -90,10 +92,11 @@ count_pending = {0} warten auf übergeordneten Ordner
 read_updated.one = Aktualisiert: {0} Ordner neu gelesen seit {1}
 read_updated = Aktualisiert: {0} Ordner neu gelesen seit {1}
 read_whole = Ganz gelesen: {0}
-read_updated_short = neu gelesen, wo sich etwas geändert hat
-read_whole_short = ganz gelesen
 more_messages.one = +{0} weitere
 more_messages = +{0} weitere
+read_method = Gelesen mit: {0}
+banner_page = {0} von {1}
+banner_next = Nächste Meldung
 
 # The location bar
 location = Ort

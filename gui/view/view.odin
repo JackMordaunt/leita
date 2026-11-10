@@ -257,6 +257,11 @@ Model :: struct {
 	licence_answered: bool,
 	licence_why:      Maybe(msg.Msg), // why a paid feature opened it, nil for none
 	trial_seen:       bool, // the trial banner was dismissed, until leita next starts
+	renewal_seen:     bool, // the renewal banner was dismissed, until leita next starts
+	// The banner slot (banners): the page of banners it shows, and whether the
+	// storage warning on it was dismissed, until leita next starts.
+	banner_at:        int,
+	storage_seen:     bool,
 	drawn:            bool, // a frame is done: no licence answer now means locked (unlocked)
 	buy_url:          string,
 	updates_open:     bool, // the Updates settings dialog
@@ -418,9 +423,6 @@ view :: proc(gtx: ^ui.Ctx, user: rawptr) {
 		if ui.column(gtx, gap = 12, align = .Fill) {
 			toolbar(gtx, m, prog)
 			status(gtx, m, prog)
-			if prog != nil && prog.storage_problem != "" {
-				primer.banner(gtx, tr(.Storage_Unkept), safe(gtx, prog.storage_problem), .Warning)
-			}
 		}
 	}
 	if prog == nil || prog.generation == 0 {
@@ -431,18 +433,15 @@ view :: proc(gtx: ^ui.Ctx, user: rawptr) {
 		// move the chart, and a scan that failed before it read anything has none to
 		// show. One that grew a tree keeps its chart, and says why in the status.
 		if ui.inset(gtx, {right = PAD}) {
-			primer.banner(gtx, tr(.Scan_Failed), safe(gtx, prog.problem), .Critical)
+			failed_banner(gtx, prog)
 		}
 	} else {
 		ui.flexible(gtx, 1)
 		if term := search_term(m); term != "" {
 			search_results(gtx, m, term)
-			dialogs(gtx, m)
-			record_dialog(gtx, m)
-			monitor_dialog(gtx, m)
-			return
+		} else {
+			chart_row(gtx, m)
 		}
-		chart_row(gtx, m)
 	}
 	dialogs(gtx, m)
 	reclaim_dialogs(gtx, m)
@@ -963,45 +962,226 @@ refocus_magnifier :: proc(gtx: ^ui.Ctx, m: ^Model, id: ops.Area_Id = 0) {
 // --- how the scan is going -----------------------------------------------------
 
 /*
-status is two lines tall, always, so the chart under it keeps its place: a
-primer.slot two lines of body text high holds, on the first, how the scan is
+status is as tall as a control and a line of text, always, so the chart under it
+keeps its place: a slot (status_slot) holds, on the first, how the scan is
 going and what it has found, and on the second the one message that matters
 most, if any. Messages do not stack: the second line shows the first of them
 and says how many more there are, which its tooltip lists. The banner a failed
-scan that read nothing shows stands in the chart's place (view), and the trial banner, which the
-licence answer brings at startup, keeps its place in flow under the slot.
+scan that read nothing shows stands in the chart's place (view); the banners that
+apply, the trial's, a release's and the rest, share the one slot under it (banners).
 */
 @(private)
 status :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
 	if prog == nil || prog.generation == 0 {
-		if primer.slot(gtx, lines = 2) {
-			if m.path_long {
-				path_long_line(gtx)
-			} else {
-				primer.text(gtx, tr(.Status_Empty), color = primer.color(.Fg_Color_Muted))
-			}
+		slot := status_slot(gtx)
+		if m.path_long {
+			path_long_line(gtx)
+		} else {
+			idle_line(gtx, m)
 		}
-		renewal_banner(gtx)
-		update_notice(gtx)
+		ui.close(&slot)
+		banners(gtx, m, prog)
 		return
 	}
-	if primer.slot(gtx, lines = 2) {
-		if ui.column(gtx, align = .Fill) {
-			state_line(gtx, prog)
-			message_line(gtx, m, prog)
-		}
+	slot := status_slot(gtx)
+	if ui.column(gtx, align = .Fill) {
+		state_line(gtx, m, prog)
+		message_line(gtx, m, prog)
 	}
+	ui.close(&slot)
 	notice(gtx, m, prog.notice)
-	trial_banner(gtx, m)
-	renewal_banner(gtx)
-	update_notice(gtx)
+	if !chart_lost(prog) || prog.problem == "" {
+		banners(gtx, m, prog)
+	}
+}
+
+// status_slot is the status' fixed room: its first line holds a control as tall
+// as TOOL, and its second a line of text, so the chart under it keeps its place
+// whether it is idle, scanning or done.
+@(private)
+status_slot :: proc(gtx: ^ui.Ctx) -> ui.Inset {
+	h := TOOL + primer.text_style(.Medium).line_height
+	return ui.sized_open(gtx, {min = {0, h}})
+}
+
+// idle_line is the status before any scan: the one Primary button of the view,
+// which scans the place the bar names, or asks for one, and the invitation.
+@(private)
+idle_line :: proc(gtx: ^ui.Ctx, m: ^Model) {
+	ui.row(gtx, gap = 8, align = .Center)
+	if primer.button(gtx, tr(.Scan), .Primary, .Small) {
+		scan_typed(gtx, m)
+	}
+	primer.text(gtx, tr(.Status_Empty), color = primer.color(.Fg_Color_Muted))
+}
+
+// scan_typed scans the path the bar holds, as Enter in it does; with none, it
+// asks for a folder.
+@(private)
+scan_typed :: proc(gtx: ^ui.Ctx, m: ^Model) {
+	path := strings.trim_space(ui.text_string(&m.path))
+	req := command.Scan {
+		path = command.text_make(path),
+	}
+	switch {
+	case path == "":
+		ui.pick_folder(gtx, SCAN_PICK, "")
+	case req.path.cut:
+		m.path_long = true
+	case:
+		ui.command(gtx, command.Command(req))
+		m.editing, m.path_long = false, false
+	}
+}
+
+// Banner_Kind is a banner the slot below the status can show, in the order of
+// their severity: the storage warning, a licence that did not renew, the end of
+// the trial, a release.
+@(private)
+Banner_Kind :: enum u8 {
+	Storage,
+	Renewal,
+	Trial,
+	Update,
+}
+
+// banner_kinds is the banners that apply now, most severe first.
+@(private)
+//review:ignore odin-allocator-parameter the frame's allocator is gtx.allocator, as in every proc of this file that builds a frame list
+banner_kinds :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) -> []Banner_Kind {
+	out := make([dynamic]Banner_Kind, gtx.allocator)
+	if prog != nil && prog.storage_problem != "" && !m.storage_seen {
+		append(&out, Banner_Kind.Storage)
+	}
+	lic, _ := ui.need(gtx, query.Licence{}, query.Licence_Result)
+	if lic != nil && lic.renewal != "" && !lic.licensed && !m.renewal_seen {
+		append(&out, Banner_Kind.Renewal)
+	}
+	if lic != nil && !lic.unlocked && !m.trial_seen {
+		append(&out, Banner_Kind.Trial)
+	}
+	up, _ := ui.need(gtx, query.Update{}, query.Update_Result)
+	if up != nil && up.notice && up.latest != "" {
+		append(&out, Banner_Kind.Update)
+	}
+	return out[:]
+}
+
+/*
+banners is the one slot for the banners under the status: the most severe that
+applies, and, when others do too, "1 of 3" with a button to the next, so the
+chart keeps its room. A banner that can be dismissed is, on its own ×, and the
+slot then shows what is left.
+*/
+@(private)
+banners :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
+	kinds := banner_kinds(gtx, m, prog)
+	if len(kinds) == 0 {
+		return
+	}
+	m.banner_at = clamp(m.banner_at, 0, len(kinds) - 1)
+	// The pager is inside the banner, in its top-right corner by the dismiss ×, so
+	// the slot is one banner tall whatever the count.
+	ui.column(gtx, gap = 4, align = .Fill)
+	pager: Banner_Pager
+	pg: ^Banner_Pager
+	if len(kinds) > 1 {
+		pager = {m, len(kinds)}
+		pg = &pager
+	}
+	switch kinds[m.banner_at] {
+	case .Storage:
+		args := pager_args(gtx, pg)
+		if primer.banner(
+			gtx,
+			tr(.Storage_Unkept),
+			safe(gtx, prog.storage_problem),
+			.Warning,
+			dismissible = true,
+			trailing = args.draw,
+			trailing_user = args.user,
+			trailing_width = args.width,
+		) == .Dismiss {
+			m.storage_seen = true
+		}
+	case .Renewal:
+		renewal_banner(gtx, m, pg)
+	case .Trial:
+		trial_banner(gtx, m, pg)
+	case .Update:
+		update_notice(gtx, pg)
+	}
+}
+
+// Banner_Pager is the slot's "1 of N" and its button to the next banner.
+@(private)
+Banner_Pager :: struct {
+	m: ^Model,
+	n: int,
+}
+
+@(private)
+Pager_Args :: struct {
+	draw:  proc(gtx: ^ui.Ctx, user: rawptr),
+	user:  rawptr,
+	width: f32,
+}
+
+// pager_args is pg as the trailing content of a primer.banner: nothing for nil.
+@(private)
+pager_args :: proc(gtx: ^ui.Ctx, pg: ^Banner_Pager) -> Pager_Args {
+	if pg == nil {
+		return {}
+	}
+	label := trf(gtx, .Banner_Page, pg.m.banner_at + 1, pg.n)
+	return {draw_pager, pg, text_width(gtx, label, .Small) + 4 + TOOL}
+}
+
+@(private)
+draw_pager :: proc(gtx: ^ui.Ctx, user: rawptr) {
+	pg := (^Banner_Pager)(user)
+	ui.row(gtx, gap = 4, align = .Center)
+	primer.text(
+		gtx,
+		trf(gtx, .Banner_Page, pg.m.banner_at + 1, pg.n),
+		.Small,
+		color = primer.color(.Fg_Color_Muted),
+	)
+	if primer.icon_button(gtx, .Chevron_Right, tr(.Banner_Next), .Invisible, .Small) {
+		pg.m.banner_at = (pg.m.banner_at + 1) % pg.n
+	}
+}
+
+// failed_banner is what stands in a chart's place when a scan failed with nothing
+// read: why, and the two ways on, the same place again or another.
+@(private)
+failed_banner :: proc(gtx: ^ui.Ctx, prog: ^query.Progress_Result) {
+	switch primer.banner(
+		gtx,
+		tr(.Scan_Failed),
+		safe(gtx, prog.problem),
+		.Critical,
+		primary = tr(.Try_Again) if can_rescan(prog) else "",
+		secondary = tr(.Scan_Choose),
+	) {
+	case .Primary:
+		rescan(gtx, prog)
+	case .Secondary:
+		ui.pick_folder(gtx, SCAN_PICK, prog.target)
+	case .Dismiss, .None:
+	}
 }
 
 // state_line is the status' first line: the scan's state, its counters, and
 // how it read its place as a muted fragment whose tooltip says the whole.
 @(private)
-state_line :: proc(gtx: ^ui.Ctx, prog: ^query.Progress_Result) {
+state_line :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
 	ui.row(gtx, gap = 8, align = .Center)
+	// Under a caption bar its Stop and Rescan are there; elsewhere this is their
+	// place, the same size either way, so nothing moves when a scan ends.
+	if !in_caption(gtx) {
+		scan_control(gtx, m, prog)
+	}
 	switch prog.state {
 	case .Scanning:
 		primer.spinner(gtx, .Small, label = tr(.Scanning))
@@ -1013,26 +1193,48 @@ state_line :: proc(gtx: ^ui.Ctx, prog: ^query.Progress_Result) {
 		primer.label(gtx, tr(.Failed), .Danger)
 	case .Idle:
 	}
-	// The counters and how the place was read, with no gap between them: the
-	// fragment starts with the " · " that joins the counters, its space a
-	// no-break one, since a line's leading plain space is not drawn.
+	// The counters are one paragraph; how the place was read, the method and the
+	// snapshots are in its tooltip, the words of the engine not being a reader's.
 	ui.row(gtx, align = .Center)
 	primer.text(gtx, counters(gtx, prog), color = primer.color(.Fg_Color_Muted))
-	if tip := retention_tip(gtx, prog); tip != "" {
+	if tip := counters_tip(gtx, prog); tip != "" {
 		primer.tooltip(gtx, tip, ui.last_widget(gtx))
 	}
-	short, whole := how_read(gtx, prog)
-	if short == "" {
+}
+
+// scan_control is the Stop button while a scan runs, and Rescan once it has: one
+// slot, TOOL square, so the line does not shift when the scan ends.
+@(private)
+scan_control :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
+	open := !dialog_open(m)
+	if prog.state == .Scanning {
+		if primer.icon_button(gtx, .Square_Fill, tr(.Stop), .Invisible, .Small, state = .Live if open else .Disabled) {
+			ui.command(gtx, command.Command(command.Stop{}))
+		}
 		return
 	}
-	ui.stack(gtx)
-	primer.text(
-		gtx,
-		strings.concatenate({"\u00A0· ", short}, gtx.allocator),
-		white_space = .Nowrap,
-		color = primer.color(.Fg_Color_Muted),
-	)
-	primer.tooltip(gtx, whole, ui.last_widget(gtx))
+	live := open && can_rescan(prog)
+	if primer.icon_button(gtx, .Sync, tr(.Rescan), .Invisible, .Small, state = .Live if live else .Disabled) {
+		rescan(gtx, prog)
+	}
+}
+
+// counters_tip is what the counters' tooltip says: the snapshot and purge
+// sentence, how the place was read, and the engine that read it.
+@(private)
+//review:ignore odin-allocator-parameter the frame's allocator is gtx.allocator, as in every proc of this file that builds a frame string
+counters_tip :: proc(gtx: ^ui.Ctx, prog: ^query.Progress_Result) -> string {
+	parts := make([dynamic]string, gtx.allocator)
+	if tip := retention_tip(gtx, prog); tip != "" {
+		append(&parts, tip)
+	}
+	if whole := how_read(gtx, prog); whole != "" {
+		append(&parts, whole)
+	}
+	if prog.engine != "" && !chart_lost(prog) {
+		append(&parts, trf(gtx, .Read_Method, prog.engine))
+	}
+	return strings.join(parts[:], "\n", gtx.allocator)
 }
 
 // retention_tip is the snapshot and delayed-purge sentence for the counters.
@@ -1074,8 +1276,8 @@ Status_Message :: struct {
 // that the scan failed or was stopped and the chart is short for it; folders
 // the scan could not open, and on macOS, where a refusal is commonly a folder
 // the system guards under the home directory, how to let the window in; that a
-// raw read would be far faster; then why the scan read its place whole. The
-// problem of a scan that failed with nothing read is the banner's (view).
+// raw read would be far faster. How the scan read its place is the counters'
+// tooltip's (how_read), not a line. The problem of a scan that failed with nothing read is the banner's (view).
 @(private)
 status_messages :: proc(
 	gtx: ^ui.Ctx,
@@ -1110,9 +1312,6 @@ status_messages :: proc(
 	if prog.slow {
 		append(&msgs, Status_Message{text = tr(.Slow_Hint), warning = true})
 	}
-	if prog.kept && !prog.updated && prog.why != "" {
-		append(&msgs, Status_Message{text = trf(gtx, .Read_Whole, prog.why)})
-	}
 	return msgs[:]
 }
 
@@ -1132,6 +1331,7 @@ path_long_line :: proc(gtx: ^ui.Ctx) {
 // "+N more" when others apply, listed in its tooltip. Nothing when there is
 // nothing to say; the slot keeps the line's height.
 @(private)
+//review:ignore odin-allocator-parameter the frame's allocator is gtx.allocator, as in every proc of this file that builds a frame list
 message_line :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
 	msgs := status_messages(gtx, m, prog)
 	if len(msgs) == 0 {
@@ -1188,31 +1388,32 @@ alert :: proc(gtx: ^ui.Ctx, fg: ops.Color, loc := #caller_location) {
 }
 
 // how_read is how a scan with history on read its place, as the command line's
-// summary says it (survey.how_read), in the window's language: short is the
-// fragment the counters line carries, whole the sentence its tooltip says, with
-// the count and date of an update or the reason for a whole read. Both "" with
-// history off.
+// summary says it (survey.how_read), in the window's language: the sentence the
+// counters' tooltip says, with the count and date of an update or the reason for
+// a whole read. "" with history off, or a whole read with no reason.
 @(private)
-how_read :: proc(gtx: ^ui.Ctx, prog: ^query.Progress_Result) -> (short, whole: string) {
+how_read :: proc(gtx: ^ui.Ctx, prog: ^query.Progress_Result) -> (whole: string) {
 	if !prog.kept {
 		return
 	}
 	if prog.updated {
 		since := taken_text(prog.since, gtx.allocator)
-		return tr(.Read_Updated_Short), trf(gtx, .Read_Updated, int(prog.reread), since)
+		return trf(gtx, .Read_Updated, int(prog.reread), since)
 	}
-	short = tr(.Read_Whole_Short)
 	if prog.why != "" {
 		whole = trf(gtx, .Read_Whole, prog.why)
 	}
 	return
 }
 
-// counters is what the scan has found, in one line.
+// counters is what the scan has found, in one line; a scan that read nothing has
+// found no items and no bytes to say, only the disk and the time.
 @(private)
 counters :: proc(gtx: ^ui.Ctx, prog: ^query.Progress_Result) -> string {
 	parts := make([dynamic]string, gtx.allocator)
-	append(&parts, trf(gtx, .Count_Items, int(prog.nodes)), human.bytes(prog.bytes))
+	if !chart_lost(prog) {
+		append(&parts, trf(gtx, .Count_Items, int(prog.nodes)), human.bytes(prog.bytes))
+	}
 	// The disk beside what the scan found, so the two can be read together.
 	if prog.disk_total > 0 {
 		append(
@@ -1221,9 +1422,6 @@ counters :: proc(gtx: ^ui.Ctx, prog: ^query.Progress_Result) -> string {
 		)
 	}
 	append(&parts, trf(gtx, .Count_Seconds, fmt.tprintf("%.1f", prog.seconds)))
-	if prog.engine != "" {
-		append(&parts, prog.engine)
-	}
 	if prog.pending > 0 {
 		append(&parts, trf(gtx, .Count_Pending, prog.pending))
 	}
