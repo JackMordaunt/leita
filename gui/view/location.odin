@@ -272,6 +272,8 @@ trail :: proc(gtx: ^ui.Ctx, m: ^Model, steps: []Step, here: string, room: f32 = 
 				primer.color(.Control_Transparent_Bg_Color_Hover),
 			)
 		}
+		// The ring draws inside the strip's clip, so it is the step's own outline.
+		design.paint_focus_visible_ring(gtx, c, rect, design.corners_all(4), primer.focus_outline())
 		ink := primer.color(.Fg_Color_Default if s.inside else .Fg_Color_Muted)
 		design.draw_paragraph(
 			gtx,
@@ -344,7 +346,6 @@ location_field :: proc(gtx: ^ui.Ctx, m: ^Model, have, magnifier: bool) {
 		gtx,
 		&m.path,
 		placeholder = tr(.Location_Placeholder),
-		leading = .File_Directory,
 		trailing = .File_Directory if magnifier else .None,
 		action = .Search if magnifier else .File_Directory,
 		action_name = tr(.Search) if magnifier else tr(.Scan_Choose),
@@ -370,10 +371,11 @@ location_field :: proc(gtx: ^ui.Ctx, m: ^Model, have, magnifier: bool) {
 		// A transparent button gives that visual its own keyboard and pointer
 		// action without painting the icon twice or covering the input text.
 		if ui.inset(gtx, {left = width - LOCATION_FOLDER_INSET, top = 4}) {
-			if location_icon_button(gtx, .None, tr(.Scan_Choose)) {
+			clicked, id := location_icon_button(gtx, .None, tr(.Scan_Choose))
+			if clicked {
 				ui.pick_folder(gtx, SCAN_PICK, strings.trim_space(ui.text_string(&m.path)))
 			}
-			button_focus = button_focus || ui.focused(gtx) == ui.last_widget(gtx).id
+			button_focus = button_focus || ui.focused(gtx) == id
 		}
 	}
 	if m.edit_focus {
@@ -419,8 +421,16 @@ location_icon_button :: proc(
 	gtx: ^ui.Ctx,
 	icon: primer.Icon,
 	name: string,
+	tip := "",
 	loc := #caller_location,
-) -> bool {
+) -> (
+	clicked: bool,
+	id: ops.Area_Id,
+) {
+	// The tooltip is drawn over the button, not at the row's start.
+	st := ui.stack_open(gtx)
+	defer ui.close(&st)
+
 	p := ui.widget_open(gtx, loc = loc)
 	box := ops.Rect{0, 0, 24, 24}
 	c := design.control(gtx, p.id, box, .Live)
@@ -451,5 +461,6 @@ location_icon_button :: proc(
 	ops.tag(gtx.scene, p.id, name)
 	ui.semantics(gtx, &p, {role = .Button, label = name})
 	ui.widget_close(gtx, &p, {size = {24, 24}})
-	return c.clicked
+	primer.tooltip(gtx, tip if tip != "" else name, ui.last_widget(gtx))
+	return c.clicked, p.id
 }

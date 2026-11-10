@@ -171,6 +171,7 @@ coloured_by_folder = Colorato per cartella principale
 arc_share = {0} · {1}% di {2}
 click_to_open = clic per aprire
 click_to_go_up = clic per salire
+go_up_to = Sali a {0}
 chart_title.one = {1} di {2}, {3}, {0} elemento
 chart_title.many = {1} di {2}, {3}, {0} di elementi
 chart_title = {1} di {2}, {3}, {0} elementi
@@ -222,6 +223,7 @@ month_12 = dic
 
 # What can be done to an entry
 actions_for = Azioni per {0}
+name_keys = {0} ({1})
 open = Apri
 open_file = Apri file
 locate = Mostra

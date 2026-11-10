@@ -154,6 +154,7 @@ coloured_by_folder = 最上位フォルダーで色分け
 arc_share = {0} · {2} の {1}%
 click_to_open = クリックして開く
 click_to_go_up = クリックして上の階層へ
+go_up_to = {0} へ上がる
 chart_title = {2} の{1}、{3}、{0} 項目
 chart_item = {0}、{1}、{3} の {2}%
 
@@ -203,6 +204,7 @@ month_12 = 12月
 
 # What can be done to an entry
 actions_for = {0} の操作
+name_keys = {0} ({1})
 open = 開く
 open_file = ファイルを開く
 locate = 場所を表示

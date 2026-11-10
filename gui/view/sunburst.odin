@@ -539,6 +539,17 @@ sunburst :: proc(
 	ops.fill(gtx.scene, hub, primer.color(.Bg_Color_Muted))
 	ops.stroke(gtx.scene, hub, primer.color(.Border_Color_Default), {width = 1})
 	ops.tag(gtx.scene, p.id, "hub")
+	// A directory with a parent has a way up, and the hub is it: an arrow says so.
+	can_up := len(r.crumbs) > 1
+	if can_up {
+		primer.icon(
+			gtx,
+			.Arrow_Up,
+			{b.center.x - 8, b.center.y - 8},
+			16,
+			primer.color(.Fg_Color_Muted),
+		)
+	}
 	if r.incomplete {
 		mark_incomplete(gtx, hub)
 		tag_incomplete(
@@ -587,7 +598,14 @@ sunburst :: proc(
 	if m.inside && hovered >= 0 && !m.menu_open {
 		preview = r.arcs[hovered].name
 	}
-	show_raw_tip(gtx, preview, {p.id, {side, side}})
+	if u, _ := hit_at(r, b, m.pointer); can_up && u == .Hub && m.inside && !m.menu_open {
+		// The hub's tooltip stands under the hub, naming where it goes.
+		up := safe(gtx, base_name(r.crumbs[len(r.crumbs) - 2].name))
+		near := ops.Rect{b.center.x - b.hub, b.center.y - b.hub, 2 * b.hub, 2 * b.hub}
+		primer.tooltip(gtx, trf(gtx, .Go_Up_To, up), {p.id, {side, side}}, near = near)
+	} else {
+		show_pointer_tip(gtx, preview, {p.id, {side, side}}, m.pointer)
+	}
 	if m.menu_open && m.menu_from == .Sunburst {
 		entry_menu(gtx, m, {p.id, {0, 0}}, m.menu_at)
 	}

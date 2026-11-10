@@ -183,6 +183,7 @@ coloured_by_folder = Coloured by top-level folder
 arc_share = {0} · {1}% of {2}
 click_to_open = click to open
 click_to_go_up = click to go up
+go_up_to = Up to {0}
 # A chart, for a screen reader: {0} how many items, {1} the chart's name, {2} the folder, {3} its size
 chart_title.one = {1} of {2}, {3}, {0} item
 chart_title = {1} of {2}, {3}, {0} items
@@ -239,6 +240,8 @@ month_12 = Dec
 
 # What can be done to an entry
 actions_for = Actions for {0}
+# An icon's tooltip: {0} its name, {1} its keyboard shortcut
+name_keys = {0} ({1})
 open = Open
 open_file = Open file
 locate = Locate

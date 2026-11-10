@@ -410,6 +410,11 @@ view :: proc(gtx: ^ui.Ctx, user: rawptr) {
 		ui.request_frame(gtx)
 	}
 	m.row_hover, m.row_hover_next = m.row_hover_next, {}
+	// While a context menu is open the pointer is on the menu, so the entry it is
+	// for stays lit in the chart: the menu says what it acts on.
+	if m.menu_open && !m.target.hub && m.target.node != 0 {
+		m.row_hover = hover_of(m.target.node)
+	}
 
 	// The caption is part of the client: a bar along the top (caption_bar)
 	// holds the window's controls over the toolbar. Buttons the frame draws
@@ -959,16 +964,22 @@ location_bar :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
 		}
 		top := (LOCATION_HEIGHT - size) / 2
 		if ui.inset(gtx, {left = x, top = top}) {
-			if location_icon_button(gtx, .File_Directory, tr(.Scan_Choose)) {
+			if clicked, _ := location_icon_button(gtx, .File_Directory, tr(.Scan_Choose)); clicked {
 				ui.pick_folder(gtx, SCAN_PICK, prog.target)
 			}
 		}
 		if magnifier {
 			if ui.inset(gtx, {left = x + TRAIL_BUTTON, top = top}) {
-				if location_icon_button(gtx, .Search, tr(.Search)) {
+				clicked, id := location_icon_button(
+					gtx,
+					.Search,
+					tr(.Search),
+					trf(gtx, .Name_Keys, tr(.Search), SEARCH_KEYS),
+				)
+				if clicked {
 					open_search(m)
 				}
-				refocus_magnifier(gtx, m)
+				refocus_magnifier(gtx, m, id)
 			}
 		}
 	} else {

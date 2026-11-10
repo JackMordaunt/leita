@@ -151,6 +151,7 @@ coloured_by_folder = 최상위 폴더별 색상
 arc_share = {0} · {2}의 {1}%
 click_to_open = 클릭하여 열기
 click_to_go_up = 클릭하여 상위로 이동
+go_up_to = {0}(으)로 올라가기
 chart_title = {2}의 {1}, {3}, 항목 {0}개
 chart_item = {0}, {1}, {3}의 {2}%
 
@@ -200,6 +201,7 @@ month_12 = 12월
 
 # What can be done to an entry
 actions_for = {0} 작업
+name_keys = {0} ({1})
 open = 열기
 open_file = 파일 열기
 locate = 위치 보기

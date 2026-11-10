@@ -174,6 +174,7 @@ coloured_by_folder = Coloré par dossier de premier niveau
 arc_share = {0} · {1} % de {2}
 click_to_open = cliquer pour ouvrir
 click_to_go_up = cliquer pour remonter
+go_up_to = Remonter vers {0}
 chart_title.one = {1} de {2}, {3}, {0} élément
 chart_title.many = {1} de {2}, {3}, {0} d’éléments
 chart_title = {1} de {2}, {3}, {0} éléments
@@ -225,6 +226,7 @@ month_12 = déc.
 
 # What can be done to an entry
 actions_for = Actions pour {0}
+name_keys = {0} ({1})
 open = Ouvrir
 open_file = Ouvrir le fichier
 locate = Afficher
