@@ -535,6 +535,16 @@ hit_close :: proc(
 	for e in ui.events(gtx, p.id) {
 		#partial switch e.kind {
 		case .Key:
+			target := Target {
+				node      = h.node,
+				name      = name,
+				directory = h.directory,
+				path      = h.path,
+				bytes     = h.bytes,
+			}
+			if handle_item_key(m, e, .Search, target) {
+				continue
+			}
 			#partial switch e.key {
 			case .Enter:
 				open_hit(gtx, m, h)

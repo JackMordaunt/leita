@@ -246,9 +246,7 @@ entry_menu :: proc(gtx: ^ui.Ctx, m: ^Model, anchor: ui.Last_Widget, at := ops.Po
 		return
 	}
 	if primer.action_menu_item(&menu, tr(.Rename), leading = .Pencil) {
-		ui.text_set(&m.rename, t.name)
-		ui.text_select(&m.rename, 0, len(t.name))
-		m.rename_open, m.rename_focus = true, true
+		begin_rename(m)
 	}
 	primer.action_menu_divider(&menu)
 	if primer.action_menu_item(&menu, tr(.Trash), leading = .Trash, variant = .Danger) {
@@ -256,9 +254,75 @@ entry_menu :: proc(gtx: ^ui.Ctx, m: ^Model, anchor: ui.Last_Widget, at := ops.Po
 	}
 }
 
+// begin_rename opens the Rename dialog for the target, its name selected.
+@(private)
+begin_rename :: proc(m: ^Model) {
+	ui.text_set(&m.rename, m.target.name)
+	ui.text_select(&m.rename, 0, len(m.target.name))
+	m.rename_open, m.rename_focus = true, true
+}
+
+// Item_Action is what a key on a focused item asks of it, the keyboard's
+// route to the entry menu's choices.
+@(private)
+Item_Action :: enum u8 {
+	None,
+	Menu, // Shift+F10 or the Menu key: the entry menu, anchored to the item
+	Trash, // Delete: the Move-to-Trash question
+	Rename, // F2: the Rename dialog
+}
+
+// item_action is the action Key event e asks of the item that has focus.
+@(private)
+item_action :: proc(e: ui.Event) -> Item_Action {
+	if e.kind != .Key {
+		return .None
+	}
+	switch {
+	case e.key == .Menu && e.mods == {}, e.key == .F10 && e.mods == {.Shift}:
+		return .Menu
+	case e.key == .Delete && e.mods == {}:
+		return .Trash
+	case e.key == .F2 && e.mods == {}:
+		return .Rename
+	}
+	return .None
+}
+
+// handle_item_key does what key event e asks of the focused item t, as the right-click
+// menu's choices would: aim at it, then open its menu (drawn from from, at
+// the point at in its anchor) or the question. A hub can only be asked about in
+// the menu. It reports whether e was one of those keys.
+@(private)
+handle_item_key :: proc(
+	m: ^Model,
+	e: ui.Event,
+	from: Menu_From,
+	t: Target,
+	at := ops.Point{},
+) -> bool {
+	act := item_action(e)
+	if act == .None || (t.hub && act != .Menu) {
+		return false
+	}
+	aim(m, t)
+	switch act {
+	case .Menu:
+		m.menu_from, m.menu_at, m.menu_open = from, at, true
+	case .Trash:
+		m.trash_open = true
+	case .Rename:
+		begin_rename(m)
+	case .None:
+	}
+	return true
+}
+
 // row_menu gives a list row's name button the right-click menu: a right press on it aims the menu at t and opens it there,
 // and while it is open for t from this list it is drawn under the button. A
 // button acts on left clicks only, so a right press reaches its area unclaimed.
+// The same row, focused, takes Shift+F10 and the Menu key for the menu, Delete
+// for the Trash and F2 for Rename.
 @(private)
 row_menu :: proc(gtx: ^ui.Ctx, m: ^Model, from: Menu_From, name: ui.Last_Widget, t: Target) {
 	for e in ui.events(gtx, name.id) {
@@ -266,6 +330,7 @@ row_menu :: proc(gtx: ^ui.Ctx, m: ^Model, from: Menu_From, name: ui.Last_Widget,
 			aim(m, t)
 			m.menu_from, m.menu_open = from, true
 		}
+		handle_item_key(m, e, from, t)
 	}
 	if m.menu_open && m.menu_from == from && m.target.node == t.node && !m.target.hub {
 		entry_menu(gtx, m, name)

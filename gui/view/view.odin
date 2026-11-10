@@ -170,6 +170,7 @@ Model :: struct {
 	target:           Target,
 	menu_open:        bool,
 	menu_at:          ops.Point, // in the sunburst's space
+	menu_arc:         u32, // the chart arc a key asked a menu for, until the chart has placed it
 	menu_from:        Menu_From,
 	trash_open:       bool,
 	rename_open:      bool,

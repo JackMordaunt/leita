@@ -503,6 +503,23 @@ blocks :: proc(
 			m.menu_open, m.menu_at, m.menu_from = true, m.pointer, k.from
 		}
 	}
+	if i := arc_of(r, m.menu_arc); m.menu_arc != 0 && i >= 0 {
+		// A key asked for the arc's menu: it opens in the middle of its box.
+		for b in boxes {
+			if b.arc == i {
+				mid := ops.Point{b.rect.x + b.rect.w / 2, b.rect.y + b.rect.h / 2}
+				handle_item_key(
+					m,
+					ui.Event{kind = .Key, key = .Menu},
+					k.from,
+					arc_target(gtx, r, i),
+					mid,
+				)
+				break
+			}
+		}
+	}
+	m.menu_arc = 0
 	preview := ""
 	if m.inside && lit == .Arc && at >= 0 && !m.menu_open {
 		preview = r.arcs[at].name

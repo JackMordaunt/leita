@@ -401,6 +401,19 @@ crumb_path :: proc(gtx: ^ui.Ctx, crumbs: []query.Crumb, more: ..string) -> strin
 	return strings.to_string(sb)
 }
 
+// arc_target is the entry arc at stands for, as a menu or dialog is about it.
+@(private)
+arc_target :: proc(gtx: ^ui.Ctx, r: ^query.Rings_Result, at: int) -> Target {
+	a := r.arcs[at]
+	return {
+		node = a.node,
+		name = a.name,
+		directory = a.directory,
+		path = arc_path(gtx, r, at),
+		bytes = a.bytes,
+	}
+}
+
 // arc_path is the path of the entry arc at stands for: the way down to the centre,
 // then the arc in each ring between that holds it. Each ring nests in the one
 // inside it, so the ancestor in a ring is the arc there whose sweep spans this
@@ -594,6 +607,21 @@ sunburst :: proc(
 		case .Nothing:
 		}
 	}
+	if i := arc_of(r, m.menu_arc); m.menu_arc != 0 && i >= 0 {
+		// A key asked for the arc's menu: it opens in the middle of the arc.
+		a := r.arcs[i]
+		mid := b.hub + b.ring * (f32(a.depth) - 0.5)
+		turn := angle(a.start + a.sweep / 2)
+		at := ops.Point{b.center.x + mid * math.cos(turn), b.center.y + mid * math.sin(turn)}
+		handle_item_key(
+			m,
+			ui.Event{kind = .Key, key = .Menu},
+			.Sunburst,
+			arc_target(gtx, r, i),
+			at,
+		)
+	}
+	m.menu_arc = 0
 	preview := ""
 	if m.inside && hovered >= 0 && !m.menu_open {
 		preview = r.arcs[hovered].name

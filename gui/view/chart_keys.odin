@@ -24,6 +24,9 @@ the info block and for a screen reader (describe_chart), until the pointer moves
 Down opens the folder in the chart's tree and Up closes it again
 (toggle_said_open), so what a reader hears and what the keys do agree.
 
+Shift+F10 or the Menu key opens the entry menu of the picked entry, at the arc;
+Delete asks to move it to the Trash and F2 to rename it (handle_item_key).
+
 Keys held with a modifier belong to the window: Alt with an arrow walks the
 history (walk_history).
 */
@@ -92,6 +95,19 @@ set_chart_pick :: proc(m: ^Model, r: ^query.Rings_Result, at: int) {
 // the pointer or the pick, -1 for none.
 @(private)
 chart_key :: proc(gtx: ^ui.Ctx, m: ^Model, r: ^query.Rings_Result, e: ui.Event, at: int) {
+	if at >= 0 && item_action(e) != .None {
+		a := r.arcs[at]
+		if item_action(e) == .Menu {
+			// Only the chart knows where the arc lies, once it has drawn them,
+			// so it opens the menu: it reads menu_arc when it has.
+			m.menu_arc = a.node
+		} else {
+			handle_item_key(m, e, .Sunburst, arc_target(gtx, r, at))
+		}
+		ui.request_frame(gtx)
+		return
+	}
+
 	if e.mods != {} {
 		return
 	}
