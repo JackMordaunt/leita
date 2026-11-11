@@ -180,7 +180,7 @@ describe_chart :: proc(
 	if r.incomplete {
 		title = strings.concatenate({title, ", ", tr(.Incomplete)}, gtx.allocator)
 	}
-	ui.semantics(gtx, p, {role = .Tree, label = title})
+	ui.semantics(gtx, p, {role = .Tree, label = title, active_descendant = t.chosen})
 
 	// Every item's words go in one buffer, so a layer of fifty makes one string
 	// rather than fifty, and are cut from it once it is whole.

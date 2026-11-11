@@ -154,6 +154,13 @@ a_chart_says_its_largest_entries_a_layer_at_a_time_and_sums_the_rest :: proc(t: 
 		"g60's summary is selected:\n%s",
 		said,
 	)
+	// The tree names it as its active descendant, the item a reader is on.
+	testing.expectf(
+		t,
+		strings.contains(said, `active "and 20 smaller items, 20.5 kB between them" at`),
+		"the tree's active item is the summary:\n%s",
+		said,
+	)
 
 	// Closed again, big's entries go; so they do with a new scan.
 	toggle_said_open(&c.m, 2)
@@ -167,6 +174,12 @@ a_chart_says_its_largest_entries_a_layer_at_a_time_and_sums_the_rest :: proc(t: 
 			f00,
 		),
 		"closed, big is selected for g60 and holds no layer:\n%s",
+		said,
+	)
+	testing.expectf(
+		t,
+		strings.contains(said, `active "big, 71.7 kB, 53.8% of top" at`),
+		"and is the tree's active item:\n%s",
 		said,
 	)
 	toggle_said_open(&c.m, 2)
