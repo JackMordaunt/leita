@@ -328,6 +328,32 @@ a_long_record_is_capped_and_scrolls :: proc(t: ^testing.T) {
 	testing.expectf(t, abs(after.h - dialog.h) < 2, "the dialog stays %v tall, is %v", dialog.h, after.h)
 }
 
+// At the end of a long record the last row is whole, and flush with the list's foot.
+@(test)
+the_last_row_of_a_long_record_is_whole_at_the_end :: proc(t: ^testing.T) {
+	r: Record_Rig
+	record_rig_open(&r)
+	defer record_rig_close(&r)
+
+	p := &r.h.p
+
+	now := noon_of(1_800_000_000)
+	r.m.record_now = now
+	r.m.record_open = true
+	recorded(&r, {kept = true, actions = forty(now)})
+	dialog := ui.probe_bounds(p, "Activity")
+	ui.probe_scroll_at(p, {dialog.x + dialog.w / 2, dialog.y + dialog.h / 2}, 1000)
+	ui.probe_advance(p, 5, 1.0 / 60)
+	last := ui.probe_bounds(p, "/top/p39")
+	testing.expect(t, last.y >= dialog.y && last.y + last.h <= dialog.y + dialog.h, "the last row is inside the dialog")
+	heads := 0
+	for e in r.m.record_entries {
+		heads += 1 if e.header else 0
+	}
+	content := f32(40) * RECORD_ROW + f32(heads) * RECORD_HEAD
+	testing.expect_value(t, r.m.record_list.offset, content - RECORD_HEIGHT)
+}
+
 // The dialog keeps clear of the window's edges, at 800x600 as at any size.
 @(test)
 the_record_fits_a_small_window_with_a_margin :: proc(t: ^testing.T) {

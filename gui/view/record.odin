@@ -187,8 +187,8 @@ record_line :: proc(e: Record_Entry) -> f32 {
 
 // record_list is the lines, set in a list of RECORD_HEIGHT or less, and of less
 // where the window is too short for the dialog to keep clear of its edge; only
-// those in view are laid out: the record keeps a thousand. It is a list of lines
-// of two heights, so it is not ui.list, which measures one and assumes the rest.
+// those in view are laid out: the record keeps a thousand. It is a ui.list of
+// lines of two heights.
 @(private)
 record_list :: proc(gtx: ^ui.Ctx, m: ^Model, r: ^query.Record_Result) {
 	// The lines are worked out again when the record changes, not every frame:
@@ -216,45 +216,15 @@ record_list :: proc(gtx: ^ui.Ctx, m: ^Model, r: ^query.Record_Result) {
 	}
 	list := Record_List{r, entries, now}
 
-	s := &m.record_list
-	size := ui.constrain(cs, {width, view})
 	if ui.sized(gtx, {min = {width, view}, max = {width, view}}) {
-		if ui.clip_box(gtx) {
-			if ui.stack(gtx) {
-				// The wheel and the scroll bar come first, so that a drag moves
-				// the lines this frame; the bar is painted after them.
-				p := ui.widget_open(gtx, 0)
-				for ev in ui.events(gtx, p.id) {
-					if ev.kind == .Scroll {
-						s.offset += ev.scroll.y * ui.SCROLL_STEP
-					}
-				}
-				s.offset = clamp(s.offset, 0, max(content - view, 0))
-				s.offset = ui.scroll_bar_handle(gtx, ui.id_mix(p.id, 1), .Vertical, size, content, s.offset)
-				ops.input_area(gtx.scene, p.id, ops.Rect{0, 0, size.x, size.y}, {.Scroll})
-				ui.widget_close(gtx, &p, {size = {0, 0}})
-
-				saved := gtx.layout.scope
-
-				top := f32(0)
-				for e, i in entries {
-					h := record_line(e)
-					if top + h > s.offset && top < s.offset + size.y {
-						ops.transform_push(gtx.scene, ops.translate(0, top - s.offset))
-						gtx.layout.scope = ui.id_mix(p.id, u64(i))
-						record_row(gtx, i, &list)
-						ops.transform_pop(gtx.scene)
-					}
-					top += h
-				}
-				gtx.layout.scope = saved
-
-				q := ui.widget_open(gtx, 0)
-				ui.scroll_bar_paint(gtx, ui.id_mix(p.id, 1), .Vertical, size, content, s.offset)
-				ui.widget_close(gtx, &q, {size = {0, 0}})
-			}
-		}
+		ui.list(gtx, &m.record_list, len(entries), record_row, &list, height_of = record_height)
 	}
+}
+
+// record_height is how tall line i is, for the list.
+@(private)
+record_height :: proc(i: int, user: rawptr) -> f32 {
+	return record_line((^Record_List)(user).entries[i])
 }
 
 // RECORD_HOVER mixes a row's id into that of its observer of the pointer.
