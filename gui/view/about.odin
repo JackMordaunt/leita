@@ -33,6 +33,9 @@ HOME_URL :: "https://mordaunt.dev/leita"
 // ABOUT_MARK_SIZE is the mark's size in the About dialog.
 ABOUT_MARK_SIZE :: 72
 
+// ABOUT_MARK_COMPACT is the mark's size in a short window.
+ABOUT_MARK_COMPACT :: 40
+
 
 // about_dialog is About, over everything while it is open.
 @(private)
@@ -54,9 +57,12 @@ about_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 		width = .Medium,
 		narrow = .Fullscreen,
 	) {
-		ui.column(gtx, gap = 12, align = .Fill)
+		// A short window drops the mark to a small one and puts the two links in a
+		// row, so that the dialog fits it without scrolling.
+		short := compact(gtx)
+		ui.column(gtx, gap = gap_in(gtx, 12), align = .Fill)
 		if ui.row(gtx, gap = 16, align = .Center) {
-			about_mark(gtx)
+			about_mark(gtx, ABOUT_MARK_COMPACT if short else ABOUT_MARK_SIZE)
 			if ui.column(gtx, gap = 2) {
 				title(gtx, version.PRODUCT)
 				primer.text(
@@ -72,19 +78,22 @@ about_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 		if line := licence_line(gtx); line != "" {
 			primer.text(gtx, line, .Small, color = primer.color(.Fg_Color_Muted))
 		}
-		if primer.link(gtx, "mordaunt.dev/leita") {
-			ui.open_url(gtx, HOME_URL)
+		rights := fmt.aprintf("© %d %s", version.YEAR, BUSINESS, allocator = gtx.allocator)
+		if ui.wrap(gtx, gap = 16, line_gap = 4, align = .Center) {
+			if primer.link(gtx, "mordaunt.dev/leita") {
+				ui.open_url(gtx, HOME_URL)
+			}
+			if primer.link(gtx, tr(.Notices)) {
+				m.about_open = false
+				m.notices_open = true
+			}
+			if short {
+				primer.text(gtx, rights, .Small, color = primer.color(.Fg_Color_Muted))
+			}
 		}
-		if primer.link(gtx, tr(.Notices)) {
-			m.about_open = false
-			m.notices_open = true
+		if !short {
+			primer.text(gtx, rights, .Small, color = primer.color(.Fg_Color_Muted))
 		}
-		primer.text(
-			gtx,
-			fmt.aprintf("© %d %s", version.YEAR, BUSINESS, allocator = gtx.allocator),
-			.Small,
-			color = primer.color(.Fg_Color_Muted),
-		)
 	}
 }
 
@@ -127,8 +136,20 @@ updates_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 		buttons[n] = {content = tr(.Renew_Licence), type = .Primary, trailing = .Link_External, clicked = &renew}
 		n += 1
 	}
-	if primer.dialog(gtx, &m.updates_open, tr(.Updates), footer = buttons[:n], width = .Large, align = .Top, narrow = .Fullscreen) {
-		ui.column(gtx, gap = 12, align = .Start)
+	// The version follows the title in the header, as the trial's countdown does in
+	// the Licence dialog, so the body is the check and what it found.
+	if primer.dialog(
+		gtx,
+		&m.updates_open,
+		tr(.Updates),
+		subtitle = trf(gtx, .Version, version.VERSION),
+		footer = buttons[:n],
+		subtitle_inline = true,
+		width = .Large,
+		align = .Top,
+		narrow = .Fullscreen,
+	) {
+		ui.column(gtx, gap = gap_in(gtx, 12), align = .Start)
 		update_check(gtx, m, r)
 	}
 	if close {
@@ -247,7 +268,6 @@ update_check :: proc(gtx: ^ui.Ctx, m: ^Model, r: ^query.Update_Result) {
 	state := r.state if r != nil else query.Update_State.Idle
 	offer := update_offer(r)
 	muted := primer.color(.Fg_Color_Muted)
-	primer.text(gtx, trf(gtx, .Version, version.VERSION), .Small, color = muted)
 	// The row wraps in a narrow window rather than clip Check now.
 	if ui.wrap(gtx, gap = 8, line_gap = 8, align = .Center) {
 		primer.text(gtx, tr(.Automatic_Checks_Label))
@@ -282,11 +302,18 @@ update_check :: proc(gtx: ^ui.Ctx, m: ^Model, r: ^query.Update_Result) {
 		)
 	}
 	ineligible := state == .Failed && r.problem == .Ineligible
-	if primer.slot(gtx, 1, .Small) {
-		update_status(gtx, r, ineligible)
-	}
-	if state == .Failed && !ineligible && r.page != "" && primer.link(gtx, tr(.Release_Page)) {
-		ui.open_url(gtx, r.page)
+	// The link to the release follows the status on its line, and wraps under it
+	// when the status is long.
+	if ui.wrap(gtx, gap = 12, line_gap = 4, align = .Center) {
+		if primer.slot(gtx, 1, .Small) {
+			update_status(gtx, r, ineligible)
+		}
+		if state == .Failed && !ineligible && r.page != "" && primer.link(gtx, tr(.Release_Page)) {
+			ui.open_url(gtx, r.page)
+		}
+		if (offer || state == .Applying) && r.latest != "" && primer.link(gtx, tr(.Update_Notes)) {
+			ui.open_url(gtx, r.page)
+		}
 	}
 	if !ineligible {
 		coverage_message(gtx, r)
@@ -294,12 +321,9 @@ update_check :: proc(gtx: ^ui.Ctx, m: ^Model, r: ^query.Update_Result) {
 	if line := guidance_line(gtx, r); line != "" && offer {
 		primer.text(gtx, line, .Small, color = muted)
 	}
-	if (offer || state == .Applying) && r.latest != "" && primer.link(gtx, tr(.Update_Notes)) {
-		ui.open_url(gtx, r.page)
-	}
 	// The saved choice is unchanged. This does not say the click took effect.
 	if s != nil && s.automatic_checks_unsaved {
-		primer.inline_message(gtx, trf(gtx, .Automatic_Checks_Unsaved, version.PRODUCT), .Warning)
+		primer.inline_message(gtx, trf(gtx, .Automatic_Checks_Unsaved, version.PRODUCT), .Warning, .Small)
 	}
 }
 
@@ -484,6 +508,11 @@ guidance_line :: proc(gtx: ^ui.Ctx, r: ^query.Update_Result) -> string {
 	return ""
 }
 
+// NOTICES_HEIGHT is how tall the components' list is at most while the dialog
+// floats, and NOTICES_FLOOR the least it is kept to in a short window.
+NOTICES_HEIGHT :: f32(440)
+NOTICES_FLOOR :: f32(96)
+
 // notices_dialog is the licences of what leita is built on: each component's
 // name, licence and page, and its notice as its licence words it, the window's
 // own copy of gui/notices.
@@ -500,20 +529,26 @@ notices_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 		tr(.Notices),
 		footer = buttons[:],
 		width = .XLarge,
-		height = .Large,
 		narrow = .Fullscreen,
 	) {
-		ui.column(gtx, gap = 24, align = .Start)
+		// The intro stays put and the components scroll below it, in a list the
+		// window's height caps: nothing static sits in a scroll box.
+		ui.column(gtx, gap = gap_in(gtx, 12), align = .Fill)
 		primer.text(gtx, trf(gtx, .Notices_Intro, version.PRODUCT))
-		for n, i in notices.ALL {
-			component(gtx, n, u64(i + 1))
-		}
-		// WINDOWS is compiled on every OS so THIRD_PARTY.md can name what a
-		// Windows build links. The dialog lists it only on Windows, where
-		// those libraries are actually linked.
-		when ODIN_OS == .Windows {
-			for n, i in notices.WINDOWS {
-				component(gtx, n, u64(len(notices.ALL) + i + 1))
+		room := pinned_room(gtx, ui.last_widget(gtx).size.y + gap_in(gtx, 12), NOTICES_HEIGHT, NOTICES_FLOOR)
+		if ui.sized(gtx, {max = {0, room}}) {
+			ui.scroll_box(gtx, fit = true)
+			ui.column(gtx, gap = 24, align = .Start)
+			for n, i in notices.ALL {
+				component(gtx, n, u64(i + 1))
+			}
+			// WINDOWS is compiled on every OS so THIRD_PARTY.md can name what a
+			// Windows build links. The dialog lists it only on Windows, where
+			// those libraries are actually linked.
+			when ODIN_OS == .Windows {
+				for n, i in notices.WINDOWS {
+					component(gtx, n, u64(len(notices.ALL) + i + 1))
+				}
 			}
 		}
 	}
@@ -570,12 +605,12 @@ reflow :: proc(text: string, allocator := context.allocator) -> string {
 	return strings.to_string(b)
 }
 
-// about_mark is the mark at ABOUT_MARK_SIZE, in the scheme's ink, its find in sea.
+// about_mark is the mark at size, in the scheme's ink, its find in sea.
 @(private)
-about_mark :: proc(gtx: ^ui.Ctx, loc := #caller_location) {
+about_mark :: proc(gtx: ^ui.Ctx, size: f32 = ABOUT_MARK_SIZE, loc := #caller_location) {
 	p := ui.widget_open(gtx, loc = loc)
-	mark.draw(gtx, {0, 0}, ABOUT_MARK_SIZE, primer.color(.Fg_Color_Default), mark.SEA)
-	ui.widget_close(gtx, &p, {size = {ABOUT_MARK_SIZE, ABOUT_MARK_SIZE}})
+	mark.draw(gtx, {0, 0}, size, primer.color(.Fg_Color_Default), mark.SEA)
+	ui.widget_close(gtx, &p, {size = {size, size}})
 }
 
 // licence_line is the licence leita runs under, in a line, as the licence

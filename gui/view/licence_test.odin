@@ -328,8 +328,6 @@ licence_form_and_summary_fit_without_scrolling :: proc(t: ^testing.T) {
 		testing.expect(t, ui.probe_click_top(&h.p, "Close"))
 		ui.probe_frame(&h.p)
 		testing.expect(t, !m.licence_open)
-		licence_show(&m)
-		testing.expect(t, !m.licence_details, "every new opening starts compact")
 	}
 }
 
@@ -390,10 +388,12 @@ a_licensed_copy_reveals_the_key_field_on_request :: proc(t: ^testing.T) {
 	testing.expect(t, found, "Replace the licence reveals it")
 	testing.expect_value(t, ui.probe_focus_name(&h.p), "Licence to add")
 	testing.expect(t, !ui.probe_tagged(&h.p, "order ord_7"), "the order stays out of the headline")
-	testing.expect(t, ui.probe_click_top(&h.p, tr(.Licence_More)))
-	ui.probe_frame(&h.p)
-	testing.expect(t, ui.probe_tagged(&h.p, tr(.Licence_Terms)), "the licensed disclosure holds the terms")
 	testing.expect(t, ui.probe_tagged(&h.p, msg.trf(current(), .Licence_Details, "Pro", "ord_7", "19 Oct 2026")), "the details give the order and the issue date")
+	testing.expect(t, !ui.probe_tagged(&h.p, tr(.Licence_Terms)), "the terms wait behind the icon")
+	c, _ := ui.probe_center(&h.p, tr(.Licence_More))
+	ui.probe_move(&h.p, c.x, c.y)
+	ui.probe_advance(&h.p, 10, 1.0 / 60)
+	testing.expect(t, ui.probe_tagged(&h.p, tr(.Licence_Terms)), "the icon's tooltip holds the terms")
 }
 
 // Adding a key is a fixed layout: the button keeps its label and width and
@@ -537,8 +537,6 @@ a_licence_that_stopped_covering_the_build_offers_renewal :: proc(t: ^testing.T) 
 	testing.expect(t, ui.probe_click_top(&h.p, "Renew licence"))
 	ui.probe_advance(&h.p, 2, 1.0 / 60)
 	testing.expect_value(t, ui.probe_opened_url(&h.p), BUY_URL)
-	testing.expect(t, ui.probe_click_top(&h.p, tr(.Licence_More)))
-	ui.probe_advance(&h.p, 6, 1.0 / 60)
 	testing.expect(t, ui.probe_tagged(&h.p, msg.trf(current(), .Licence_Details, "Pro", "ord_7", "19 Oct 2026")))
 }
 

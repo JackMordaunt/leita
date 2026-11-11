@@ -40,7 +40,6 @@ licence_item :: proc(gtx: ^ui.Ctx, menu: ^primer.Action_Menu) -> bool {
 @(private)
 licence_show :: proc(m: ^Model, why: Maybe(msg.Msg) = nil) {
 	m.licence_open = true
-	m.licence_details = false
 	m.licence_replace = false
 	m.licence_focus = true
 	m.licence_why = why
@@ -135,7 +134,7 @@ licence_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 		narrow = .Fullscreen,
 		align = .Top,
 	) {
-		ui.column(gtx, gap = 12, align = .Fill)
+		ui.column(gtx, gap = gap_in(gtx, 12), align = .Fill)
 		if why, ok := m.licence_why.?; ok && !r.unlocked {
 				// An offer to unlock, not a fault: the neutral tone with a lock.
 			primer.inline_message(gtx, locked_text(gtx, why), .None, leading = .Lock)
@@ -212,13 +211,23 @@ licence_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 				if primer.button(gtx, tr(.Open_Licence_File), .Invisible, leading = .File) {
 					ui.pick_file(gtx, LICENCE_PICK)
 				}
+				// A short window has no line for what Pro adds: the icon beside the
+				// buttons says it, with the free boundary and the paid year.
+				if compact(gtx) && !r.licensed {
+					primer.icon_button(gtx, .Info, tr(.Licence_Pro_About), .Invisible, .XSmall,
+						description = pro_about(gtx), tooltip_direction = .N)
+				}
 			}
 		}
-		if !r.licensed {
+		if !r.licensed && !compact(gtx) {
 			muted := primer.color(.Fg_Color_Muted)
 				// One line says what Pro adds; the free boundary and the paid year sit behind the icon.
 			if ui.row(gtx, gap = 4, align = .Center) {
-				primer.text(gtx, tr(.Licence_Pro_Adds), .Small, color = muted)
+				// The line wraps in the room the icon leaves, so that a longer language
+				// keeps the icon in the dialog.
+				if ui.sized(gtx, {max = {gtx.constraints.max.x - 28, 0}}) {
+					primer.text(gtx, tr(.Licence_Pro_Adds), .Small, color = muted)
+				}
 				primer.icon_button(gtx, .Info, tr(.Licence_Pro_About), .Invisible, .XSmall,
 					description = strings.concatenate(
 						{tr(.Licence_Free_Summary), " ", tr(.Licence_Year_Summary)},
@@ -229,16 +238,25 @@ licence_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 		}
 
 		if r.licensed {
-			d := primer.details_open(gtx, &m.licence_details)
-			if primer.details_summary(&d, primer.button(gtx, tr(.Licence_More), .Link,
-				trailing = .Chevron_Up if m.licence_details else .Chevron_Down)) {
-				muted := primer.color(.Fg_Color_Muted)
-				ui.spacer(gtx, 8)
-				ui.column(gtx, gap = 8, align = .Fill)
-				primer.text(gtx, trf(gtx, .Licence_Details, r.tier, r.order, date_of(gtx, r.issued)), .Small, color = muted)
-				primer.text(gtx, tr(.Licence_Terms), .Small, color = muted)
+			// The order and when it was issued are state; what the licence covers is
+			// prose, so it sits behind the icon.
+			if ui.wrap(gtx, gap = 4, line_gap = 4, align = .Center) {
+				primer.text(
+					gtx,
+					trf(gtx, .Licence_Details, r.tier, r.order, date_of(gtx, r.issued)),
+					.Small,
+					color = primer.color(.Fg_Color_Muted),
+				)
+				primer.icon_button(
+					gtx,
+					.Info,
+					tr(.Licence_More),
+					.Invisible,
+					.XSmall,
+					description = tr(.Licence_Terms),
+					tooltip_direction = .E,
+				)
 			}
-			primer.details_close(&d)
 		}
 	}
 	if buy {
@@ -255,6 +273,15 @@ licence_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 	if add && pasted != "" && !r.activating && len(pasted) <= command.MAX_PATH {
 		send_licence(gtx, m, r, pasted, file = false)
 	}
+}
+
+// pro_about is what Pro adds, the free boundary and the paid year, in one text.
+@(private)
+pro_about :: proc(gtx: ^ui.Ctx) -> string {
+	return strings.concatenate(
+		{tr(.Licence_Pro_Adds), " ", tr(.Licence_Free_Summary), " ", tr(.Licence_Year_Summary)},
+		gtx.allocator,
+	)
 }
 
 // date_of is the day of an RFC 3339 timestamp in the order and words of the

@@ -411,9 +411,10 @@ chosen_total :: proc(m: ^Model, r: ^query.Reclaim_Result) -> (count: int, bytes:
 // list short.
 CLEAN_LISTED :: 100
 
-// CLEAN_FITS is about how many paths the confirmation holds under its warning
-// before it is as tall as a Large dialog.
-CLEAN_FITS :: 8
+// CLEAN_HEIGHT is how tall the list of paths is at most while the dialog floats,
+// and CLEAN_FLOOR the least it is kept to in a short window: three rows.
+CLEAN_HEIGHT :: f32(360)
+CLEAN_FLOOR :: f32(72)
 
 // CLEAN_ROOM is the width a path has in the confirmation: the dialog's, less the
 // padding of its body and the scroll bar.
@@ -435,43 +436,48 @@ clean_dialog :: proc(gtx: ^ui.Ctx, m: ^Model, r: ^query.Reclaim_Result) {
 		trf(gtx, .Delete_Title, count),
 		footer = buttons[:],
 		width = .Large,
-		// A long list scrolls in a dialog of a set height: one sized to its
-		// content grows past the window and takes Delete and Cancel with it.
-		height = .Large if count > CLEAN_FITS else .Auto,
 		narrow = .Fullscreen,
 	) {
-		// One column, the paths close under the warning: the body lays its
-		// children one over another otherwise.
-		ui.column(gtx, gap = 4, align = .Fill)
-		// The warning first and short: this is not the Trash.
-		primer.text(gtx, tr(.Delete_Body))
-		primer.text(
-			gtx,
-			trf(gtx, .Delete_Charged, human.bytes(bytes)),
-			.Small,
-			color = primer.color(.Fg_Color_Muted),
-		)
-		ui.spacer(gtx, 8)
-		listed := 0
-		for g in r.groups {
-			if g.trash {
-				continue
-			}
-			for it in g.items {
-				if !is_chosen(m, it) || listed == CLEAN_LISTED {
+		// The warning and the sum it frees stay put: only the paths scroll, in a
+		// list the window's height caps, so that neither sits in a scroll box.
+		ui.column(gtx, gap = gap_in(gtx, 8), align = .Fill)
+		if ui.column(gtx, gap = 4, align = .Fill) {
+			// The warning first and short: this is not the Trash.
+			primer.text(gtx, tr(.Delete_Body))
+			primer.text(
+				gtx,
+				trf(gtx, .Delete_Charged, human.bytes(bytes)),
+				.Small,
+				color = primer.color(.Fg_Color_Muted),
+			)
+		}
+
+		room := pinned_room(gtx, ui.last_widget(gtx).size.y + gap_in(gtx, 8), CLEAN_HEIGHT, CLEAN_FLOOR)
+		if ui.sized(gtx, {max = {0, room}}) {
+			ui.scroll_box(gtx, fit = true)
+			ui.column(gtx, gap = 4, align = .Fill)
+
+			listed := 0
+			for g in r.groups {
+				if g.trash {
 					continue
 				}
-				path := cut_path(gtx, safe(gtx, it.path), CLEAN_ROOM)
-				if ui.row(gtx, gap = 12, align = .Center) {
-					ui.flexible(gtx, 1)
-					primer.text(gtx, path, .Small, color = primer.color(.Fg_Color_Muted))
-					size_cell(gtx, human.bytes(it.bytes), color = primer.color(.Fg_Color_Muted))
+				for it in g.items {
+					if !is_chosen(m, it) || listed == CLEAN_LISTED {
+						continue
+					}
+					path := cut_path(gtx, safe(gtx, it.path), CLEAN_ROOM)
+					if ui.row(gtx, gap = 12, align = .Center) {
+						ui.flexible(gtx, 1)
+						primer.text(gtx, path, .Small, color = primer.color(.Fg_Color_Muted))
+						size_cell(gtx, human.bytes(it.bytes), color = primer.color(.Fg_Color_Muted))
+					}
+					listed += 1
 				}
-				listed += 1
 			}
-		}
-		if count > listed {
-			primer.text(gtx, trf(gtx, .Delete_More, count - listed), .Small)
+			if count > listed {
+				primer.text(gtx, trf(gtx, .Delete_More, count - listed), .Small)
+			}
 		}
 	}
 	if cancel {

@@ -251,7 +251,6 @@ Model :: struct {
 	// the offer count when one was sent until the host answers, whether it has
 	// answered since the dialog opened, and where Buy goes ("" for BUY_URL).
 	licence_open:     bool,
-	licence_details: bool,
 	licence_replace:  bool, // a licensed copy has opened its key field
 	licence_focus:    bool, // the key field is asked to take focus
 	licence_text:     ui.Text_State,
