@@ -195,7 +195,7 @@ settings_menu :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result, siz
 	if primer.action_menu_item(&menu, tr(.Monitoring), leading = .Pulse, trailing_text = pro_cue) {
 		m.settings_dialog = .Monitoring
 	}
-	if primer.action_menu_item(&menu, tr(.Activity), leading = .Pulse) {
+	if primer.action_menu_item(&menu, tr(.Activity), leading = .History) {
 		m.settings_dialog = .Activity
 	}
 	primer.action_menu_divider(&menu)
