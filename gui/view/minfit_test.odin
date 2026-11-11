@@ -84,12 +84,6 @@ fit_states := [?]Fit_State {
 		}},
 }
 
-// FOOTER_WRAPS is the one state a long language cannot fit in 480px: Updates'
-// three footer buttons wrap onto two rows in French and Spanish, and the
-// second row is the body's.
-@(private = "file")
-FOOTER_WRAPS :: "Updates heavy"
-
 // fit_open opens state in a rig at size and lets the dialog settle.
 @(private = "file")
 fit_open :: proc(r: ^Narrow_Rig, s: Fit_State, size: ops.Size, locale: i18n.Locale) {
@@ -153,9 +147,6 @@ no_dialog_scrolls_in_the_smallest_window :: proc(t: ^testing.T) {
 no_dialog_scrolls_in_the_smallest_window_in_any_language :: proc(t: ^testing.T) {
 	for locale in msg.OFFERED {
 		for s in fit_states {
-			if s.name == FOOTER_WRAPS && locale != .English {
-				continue
-			}
 			r: Narrow_Rig
 			fit_open(&r, s, MIN_WINDOW, locale)
 			defer narrow_rig_close(&r)
