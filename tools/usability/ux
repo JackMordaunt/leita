@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# ux — drive one Leita usability session step by step (tools/usability/ux).
+#   ux start DIR [driver flags...]   start a session whose files live in DIR (must not exist)
+#   ux DIR '<command>'               send one command, print its observation
+#   ux stop DIR                      end the session (sends done if still running)
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+RUN=$here/run # the driver, with the machine's systemd units hidden
+
+lines() { [ -f "$1/log.jsonl" ] && wc -l < "$1/log.jsonl" || echo 0; }
+
+case "${1:-}" in
+start)
+	dir=$2; shift 2
+	[ -e "$dir" ] && { echo "ux: $dir exists" >&2; exit 2; }
+	mkdir -p "$dir.ux"
+	mkfifo "$dir.ux/in"
+	# Hold the pipe open so the driver never sees EOF between commands.
+	nohup sleep infinity > "$dir.ux/in" 2>/dev/null &
+	echo $! > "$dir.ux/holder"
+	nohup "$RUN" --out "$dir" "$@" < "$dir.ux/in" > "$dir.ux/out" 2>&1 &
+	echo $! > "$dir.ux/pid"
+	# Wait for the driver to be ready (it scans on start unless --no-scan).
+	for _ in $(seq 1 600); do
+		[ -s "$dir.ux/out" ] || [ -f "$dir/log.jsonl" ] && break
+		kill -0 "$(cat "$dir.ux/pid")" 2>/dev/null || { cat "$dir.ux/out"; exit 1; }
+		sleep 0.1
+	done
+	echo "session started in $dir"
+	;;
+stop)
+	dir=$2
+	pid=$(cat "$dir.ux/pid")
+	kill -0 "$pid" 2>/dev/null && echo 'done "session stopped"' > "$dir.ux/in" || true
+	sleep 1
+	kill "$pid" 2>/dev/null || true
+	kill "$(cat "$dir.ux/holder")" 2>/dev/null || true
+	echo stopped
+	;;
+*)
+	dir=$1; cmd=$2
+	pid=$(cat "$dir.ux/pid")
+	kill -0 "$pid" 2>/dev/null || { echo "ux: the session has ended"; tail -5 "$dir.ux/out"; exit 1; }
+	before=$(lines "$dir")
+	off=$(stat -c %s "$dir.ux/out")
+	printf '%s\n' "$cmd" > "$dir.ux/in"
+	# An observation is complete once its log line lands; then let stdout drain.
+	for _ in $(seq 1 1200); do
+		[ "$(lines "$dir")" -gt "$before" ] && break
+		kill -0 "$pid" 2>/dev/null || break
+		sleep 0.1
+	done
+	sleep 0.3
+	tail -c +"$((off + 1))" "$dir.ux/out"
+	;;
+esac

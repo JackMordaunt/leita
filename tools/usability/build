@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Build build/usability: the headless, interactive driver for usability tests.
+# It builds only the libraries the capture driver does and opens no desktop.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/../.." && pwd)
+jm=${JM:-"$root/jm"}
+cd "$root"
+JM="$jm" just sqlite
+(cd "$jm"; ls ui/blend2d/lib/*blend2d* >/dev/null 2>&1 || just blend2d)
+(cd "$jm"; ls ui/kb/lib/kb_text_shape.* >/dev/null 2>&1 || just kb)
+out=${USABILITY_OUT:-build/usability}
+os=()
+case "$(uname -s)" in
+  Linux) os+=(-define:JM_HTTP_DLOPEN=true) ;;
+  *) echo "usability: Linux only (the fixture's Trash and stand-in programs are freedesktop.org)" >&2; exit 1 ;;
+esac
+# pdf's test file is compiled into this host and #load's a font from the repo's
+# jm checkout; capture/build links it the same way.
+font="$root/jm/ui/shape/testdata/ascii.ttf"
+if [ ! -f "$font" ]; then
+  mkdir -p "$(dirname "$font")"
+  ln -s "$jm/ui/shape/testdata/ascii.ttf" "$font"
+fi
+# The version and release instant the stub's signed release and licence are cut
+# against (tools/usability/stub.odin: BUILD_VERSION, RELEASED).
+mkdir -p "$(dirname "$out")"
+"${ODIN:-odin}" build tools/usability -o:minimal -vet -strict-style \
+  "-collection:jm=$jm" \
+  -define:LEITA_VERSION=v0.1.0 -define:LEITA_YEAR=2026 -define:LEITA_SHORT=le \
+  "-define:LEITA_RELEASED='2027-01-01T00:00:00Z'" \
+  "${os[@]}" -out:"$out"

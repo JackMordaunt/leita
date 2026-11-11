@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# run — start the usability driver with the machine's systemd units hidden.
+# The app asks whether the recorder (leita-journal.service) is installed by
+# looking at /etc/systemd/system, which no setting can move. This binds an empty
+# folder over it (and /usr/lib/systemd/system) in a private mount namespace, so
+# every machine sees the same: no recorder, unless --recorder installed-stopped
+# or running puts a unit there. It also binds the fixture's home at /mnt/home, so
+# the window's breadcrumb is "/ > mnt > home" instead of the deep /tmp path
+# (the app resolves symbolic links, so a mount is the only way). Same flags as the driver; usage:
+#   tools/usability/run --out DIR [driver flags...]
+set -euo pipefail
+root=$(cd "$(dirname "$0")/../.." && pwd)
+bin=${USABILITY_BIN:-$root/build/usability}
+out="" recorder=none
+args=("$@")
+for ((i = 0; i < ${#args[@]}; i++)); do
+	case "${args[i]}" in
+	--out) out=${args[i + 1]:-} ;;
+	--recorder) recorder=${args[i + 1]:-none} ;;
+	esac
+done
+if [ -z "$out" ]; then exec "$bin" "$@"; fi
+if ! unshare --user --map-root-user --mount true 2>/dev/null; then
+	echo "usability: no private mount namespace; the host's /etc/systemd shows" >&2
+	exec "$bin" "$@"
+fi
+sys=$(realpath -m "$out").sys
+mkdir -p "$sys/etc" "$sys/lib" "$sys/home"
+if [ "$recorder" != none ]; then
+	printf '[Unit]\nDescription=Leita recorder (usability stand-in)\n' > "$sys/etc/leita-journal.service"
+fi
+uid=$(id -u) gid=$(id -g)
+# Mount as the namespace's root, then drop back to this user (the driver refuses root).
+exec unshare --user --map-root-user --mount sh -c '
+	mount --bind "$1/etc" /etc/systemd/system &&
+	mount -t tmpfs tmpfs /mnt && mkdir /mnt/home && mount --bind "$1/home" /mnt/home &&
+	{ [ ! -d /usr/lib/systemd/system ] || mount --bind "$1/lib" /usr/lib/systemd/system; } &&
+	exec env USABILITY_HOME=/mnt/home USABILITY_HOME_SRC="$1/home" unshare --user --map-user="$2" --map-group="$3" "$4" "${@:5}"
+' sh "$sys" "$uid" "$gid" "$bin" "$@"

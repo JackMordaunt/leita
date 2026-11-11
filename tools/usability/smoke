@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# A scripted session against build/usability, checked afterwards on disk: look,
+# scan, Monitoring and its switches, the Theme row by keyboard, Reclaim, Clean up,
+# a rescan, then Export with PDF to the app's own default folder. A second, short
+# session asks for the warnings the first must not show. Usage:
+#   tools/usability/smoke [OUT_DIR]
+# OUT_DIR must not exist; the default is a fresh directory under /tmp. OUT_DIR,
+# OUT_DIR.warn and the .sys folders beside them are yours to delete.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/../.." && pwd)
+out=${1:-$(mktemp -u /tmp/leita-usability-smoke.XXXXXX)}
+bin=$root/build/usability
+[ -x "$bin" ] || { echo "build it first: tools/usability/build" >&2; exit 1; }
+# 1/5 scale (--unit-kb 200): the story is the same and the fixture is 40 MB.
+"$here/run" --out "$out" --unit-kb 200 > "$out.txt" <<'SESSION'
+look
+wait 3
+say "Is the scan done? Then the menu, to find Monitoring."
+click "Menu"
+click "Monitoring"
+look
+click "Scheduled scans"
+look
+key Escape
+look
+click "Menu"
+key Down
+key Down
+key Down
+key Down
+key Down
+key Down
+key Down
+key Down
+key Down
+key Right
+look
+key Escape
+click "Reclaim"
+look
+click "Projects/api-server/node_modules"
+click "Clean up"
+look
+click "Delete"
+look
+click "Rescan"
+wait 3
+look
+click "Menu"
+click "Export"
+click "PDF"
+look
+click "Export"
+pick
+look
+done "smoke session finished"
+SESSION
+mv "$out.txt" "$out/session.txt"
+"$here/run" --out "$out.warn" --unit-kb 200 --linger no --recorder installed-stopped > "$out.warn.txt" <<'SESSION'
+wait 3
+click "Menu"
+click "Monitoring"
+click "Scheduled scans"
+look
+done "warnings asked for"
+SESSION
+mv "$out.warn.txt" "$out.warn/session.txt"
+fail=0
+check() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
+home=$out/fixture/home
+s=$out/session.txt
+check "the ticked candidate is gone from the fixture" '[ ! -e "$home/Projects/api-server/node_modules" ]'
+check "the pre-ticked old candidate is gone too" '[ ! -e "$home/Projects/webapp/node_modules" ]'
+check "the unticked recent build output is still there" '[ -d "$home/Projects/engine/build" ]'
+check "the project's sources are untouched" '[ -d "$home/Projects/api-server/src" ]'
+check "the disk was the story's: nearly full" 'grep -q "free of 51.2 MB" "$s"'
+check "the Menu opened over the window" 'grep -q "menu item \"Monitoring\"" "$s"'
+check "Monitoring is a dialog" 'grep -q "^DIALOG \"Monitoring\"" "$s"'
+check "Escape closed it" '! sed -n "/^\[010\]/,\$p" "$s" | grep -q "^DIALOG \"Monitoring\""'
+check "Clean up asked first" 'grep -q "^DIALOG \"Delete" "$s"'
+check "Export has PDF selected" 'grep -q "button \"PDF\" \[selected" "$s"'
+check "three or more screenshots were written" '[ "$(ls "$out"/step-*.png | wc -l)" -ge 3 ]'
+check "the log has every step" '[ "$(wc -l < "$out/log.jsonl")" -ge 18 ]'
+check "the theme menu row turned Dark on (radio checked or selected)" 'grep -Eq "radio \"Dark theme\" \[(checked|selected)" "$s"'
+check "and the window is dark" 'grep -q "^== window .* dark theme" "$s"'
+check "the save dialog starts in Documents" 'grep -q "NATIVE DIALOG OPEN (Save): suggested \"[^\"]*\" in \"[^\"]*/Documents\"" "$s"'
+check "the report was written to Documents" 'ls "$home"/Documents/leita-report-*.pdf >/dev/null 2>&1'
+check "the export toast is reported" 'grep -Eq "notice: \"Saved report.*\(gone after [0-9]+ s\)" "$s"'
+free=$(grep -o "[0-9.]* MB free of" "$s")
+check "free space changed after Clean up and Rescan" '[ "$(echo "$free" | head -1)" != "$(echo "$free" | tail -1)" ]'
+check "no linger or recorder warning by default" '! grep -Eqi "logged in|installed but not running|loginctl" "$s"'
+check "a short breadcrumb (at most 3 stops)" '[ "$(awk "/^navigation \"Location\"/{f=1;next} f&&/^  button/{n++;next} f{exit} END{print n+0}" "$s" | sort -n | tail -1)" -le 3 ]'
+check "the other warnings do appear when asked for" 'grep -Eq "logged in" "$out.warn/session.txt" && grep -q "installed but not running" "$out.warn/session.txt"'
+echo "session: $s   log: $out/log.jsonl"
+exit $fail
