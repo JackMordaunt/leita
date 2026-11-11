@@ -178,6 +178,53 @@ a_click_picks_a_hit_and_a_double_click_opens_it :: proc(t: ^testing.T) {
 	testing.expect_value(t, node, u32(2))
 }
 
+// A folder hit is shown in the charts, as the menu's Open shows it, by Return
+// and by a double click alike; the file manager is Locate's.
+@(test)
+return_and_a_double_click_on_a_folder_hit_show_it_in_the_charts :: proc(t: ^testing.T) {
+	s: Search_Rig
+	searching_open(&s)
+	defer searching_close(&s)
+	p := &s.h.p
+
+	open_search(&s.m)
+	settle(p)
+	settle(p)
+	ui.probe_type(p, "main")
+	settle(p)
+	ui.probe_deliver(p, query.Search{generation = 1, term = "main"}, found)
+	settle(p)
+
+	// Down picks the best, the folder, and Return shows it.
+	press(p, .Down)
+	testing.expect_value(t, s.m.search_pick, u32(4))
+	ui.probe_key(p, .Enter)
+	settle(p)
+	_, sent := opened(p)
+	testing.expect(t, !sent, "no file manager for a folder")
+	testing.expect_value(t, s.m.dir, u32(4))
+	testing.expect(t, !s.m.searching, "the charts take over from the search")
+
+	// So does a double click on it.
+	go_back(&s.m)
+	open_search(&s.m)
+	settle(p)
+	settle(p)
+	ui.probe_type(p, "main")
+	settle(p)
+	ui.probe_deliver(p, query.Search{generation = 1, term = "main"}, found)
+	settle(p)
+	at, _ := ui.probe_center(p, "main")
+	ui.router_push(&p.router, {kind = .Press, pos = at, button = .Left, clicks = 2})
+	ui.probe_frame(p)
+	ui.router_push(&p.router, {kind = .Release, pos = at, button = .Left})
+	settle(p)
+	_, sent = opened(p)
+	testing.expect(t, !sent, "no file manager for a folder")
+	testing.expect_value(t, s.m.dir, u32(4))
+	testing.expect(t, !s.m.searching)
+}
+
 // many is a result of n hits, f0 to f<n-1>, nodes 10 on.
 @(private = "file")
 many :: proc(n: int) -> query.Search_Result {

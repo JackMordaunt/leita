@@ -3552,15 +3552,12 @@ a_search_typed_during_a_scan_refines_until_it_is_done :: proc(t: ^testing.T) {
 	testing.expectf(t, after != during, "the total grew from %q", during)
 	testing.expect_value(t, first_hit(&r), "cache")
 
-	// Return opens the best as the system would; a made-up disk's are not
-	// there to open, and the window says so.
+	// Return shows the best, a folder, in the charts, as the menu's Open does,
+	// and the search gives way.
 	ui.probe_key(&r.p, .Enter)
 	hand_on(&r)
-	testing.expect(
-		t,
-		settle(&r, "Could not open it: this disk is made up, so its files are not on disk"),
-		"the made-up disk's files are not opened",
-	)
+	testing.expect(t, !r.m.searching, "Return on a folder hit leaves the search")
+	testing.expect(t, r.m.dir != query.ROOT, "and shows the folder")
 }
 
 /*

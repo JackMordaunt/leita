@@ -314,9 +314,14 @@ hit_index :: proc(r: ^query.Search_Result, node: u32) -> int {
 	return -1
 }
 
-// open_hit asks the host to open h as the system would.
+// open_hit opens h as the menu's Open does: a folder is shown in the charts, a
+// file is opened as the system would. Locate is the way to the file manager.
 @(private)
 open_hit :: proc(gtx: ^ui.Ctx, m: ^Model, h: query.Hit) {
+	if h.directory {
+		open(m, h.node)
+		return
+	}
 	open_file(gtx, m, h.node)
 }
 
