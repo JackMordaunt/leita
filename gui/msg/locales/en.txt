@@ -439,16 +439,16 @@ nothing_to_scan = nothing here can be scanned
 path_too_long = that path is too long to scan
 reader_failed = could not start the reader
 
-# Monitoring: scheduled scans of the places watched. {0} of monitoring_explain is the product's name; of monitoring_through, the product's name; of monitoring_scheduler, where the system keeps the schedule (a name such as systemd user timer leita-monitor.timer, not translated); of last_scanned, when, then {1} a size and {2} seconds.
+# Monitoring: scheduled scans of the places watched. {0} of monitoring_explain is the product's name; of monitoring_through, the product's name; of monitoring_scheduler, where the system keeps the schedule (a name such as systemd user timer leita-monitor.timer, not translated); of last_scanned, when, then {1} a size.
 monitoring = Monitoring
 monitoring_locked = Scheduled scans need a licence now the 30-day Pro evaluation has ended. It can still be turned off, and places removed.
+monitoring_locked_short = Scheduled scans need a licence.
 scheduled_scans = Scheduled scans
 monitoring_explain = {0} scans each place below on its schedule while it is closed, gently, and keeps every scan so you can see what changed. Nothing runs while this is off.
 monitoring_through = {0} checks every hour and scans each place at its own pace.
 scans_off_places = Scheduled scans are off, so watched places are not scanned.
-turn_on = Turn on
 monitoring_scheduler = Run every hour by the {0}.
-watched_places = Watched places
+watched_count = Watched places ({0})
 watched_none = No place is watched yet.
 every_hourly = Every hour
 every_daily = Every day
@@ -459,7 +459,7 @@ stop_watching_title = Stop watching this place?
 stop_watching_body = {0} will no longer be scanned, and its schedule and alert limits are forgotten.
 stop_watching_confirm = Stop watching
 not_scanned_yet = Not scanned yet
-last_scanned = Scanned {0}: {1} in {2} s
+last_scanned = Last scan {0} · {1}
 last_scan_failed = The scan of {0} failed: {1}
 watch_placeholder = A folder or drive to watch
 watch_place = Place to watch
@@ -475,6 +475,8 @@ monitor_linger_unknown = The linger state is unknown, so it is not known whether
 record_changes = Record changes as they happen
 record_changes_explain = On Linux, {0} can keep a log of which folders change, so a scan reads only those. Turning this on installs a small system service, leita-journal, and needs administrator rights; turning it off removes it.
 record_changes_stopped = The recorder is installed but not running: systemctl status leita-journal.service says why.
+record_changes_stopped_short = Not running
+record_changes_running = Running
 record_changes_failed = Could not change the recorder: {0}
 
 # Alerts on scheduled scans, worded for a desktop notification and the Monitoring dialog. {0} is the place watched, but in alert_filling, where {0} is a count of days and {1} the place; percents and sizes come in already written.
@@ -503,6 +505,8 @@ save = Save
 recent_alerts = Recent alerts
 alerts_none = No alerts yet.
 alerting = Alert
+place_alerts = Alerts {0}
+place_alerts_other = Alerts set
 
 # Monitoring, with scheduled scans off: {0} is the product's name, and of monitoring_scheduler_off where the system keeps the schedule.
 monitoring_through_off = {0} would check every hour and scan each place at its own pace.
@@ -522,7 +526,10 @@ record_yesterday = Yesterday
 copy_path = Copy path
 # Webhooks: the person's own servers alerts are sent to. {0} of webhooks_explain is the product's name; of webhook_waiting a count; of the rest a URL, a date, or why a delivery failed.
 webhooks = Webhooks
-webhooks_explain = {0} sends each new alert, with a summary of the scan, to the servers you add here, over https, and to nowhere else. Folder paths inside a place stay out unless you allow them. Each request carries X-Leita-Timestamp and X-Leita-Signature: sha256= and the HMAC-SHA256, keyed with the webhook's secret, of the timestamp, a full stop and the body.
+webhooks_explain = {0} sends a scan summary over https to these servers only; folder paths stay out unless allowed.
+alerts_webhooks = Alerts and webhooks
+webhooks_sends = Each new alert is sent to these servers.
+webhooks_signing = Each request is signed: X-Leita-Timestamp and X-Leita-Signature: sha256= and the HMAC-SHA256, keyed with this webhook's secret, of the timestamp, a full stop and the body.
 webhooks_none = No webhook yet.
 webhook_url = Webhook URL
 webhook_url_placeholder = https://example.com/leita

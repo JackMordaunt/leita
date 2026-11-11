@@ -296,16 +296,19 @@ Model :: struct {
 	// since the dialog opened.
 	monitor_open:     bool,
 	monitor_drawn:    bool, // drawn at least once; an open menu waits until then
+	focus_field:      u8, // frames left to ask for the keyboard to go to the field of a place
 	watch_text:       ui.Text_State,
 	monitor_sent:     Maybe(u32),
 	monitor_want:     Maybe(bool),
-	limits_saving:    bool, // the alerts editor's save is out: its answer says it was kept
+	limits_saving:    bool, // the alerts dialog's save is out: its answer says it was kept
 	recorder_want:    Maybe(bool),
 	monitor_answered: bool,
 	monitor_part:     Monitor_Part, // where the last change was asked from
-	// The alerts editor (monitor.odin): whether it is open, under which place,
-	// its fields, and whether they last failed to read.
+	// The alerts dialog (monitor.odin): whether it is open, for which place,
+	// its fields, whether they last failed to read, and whether the keyboard
+	// is yet to be taken to the first.
 	limits_open:      bool,
+	limits_fresh:     u8, // frames left to ask for the keyboard to go to the first field
 	limits_place:     string,
 	limit_warn:       ui.Text_State,
 	limit_fail:       ui.Text_State,
@@ -313,7 +316,10 @@ Model :: struct {
 	limit_days:       ui.Text_State,
 	limit_growth:     bool,
 	limits_bad:       Limit_Field, // the field that last failed to read
-	// The webhook field and whether the one typed may carry folder paths.
+	// The dialog of alerts and webhooks: whether it is open and the part shown,
+	// then the webhook field and whether the one typed may carry folder paths.
+	hooks_open:       bool,
+	hooks_tab:        Alerts_Tab,
 	hook_text:        ui.Text_State,
 	hook_paths:       bool,
 	// A stop watching or webhook removal waiting to be confirmed.

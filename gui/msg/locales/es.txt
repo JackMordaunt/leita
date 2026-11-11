@@ -418,13 +418,13 @@ reader_failed = no se pudo iniciar el lector
 
 monitoring = Supervisión
 monitoring_locked = La supervisión necesita una licencia ahora que terminó la prueba de 30 días. Aún puede desactivarse y quitar lugares.
+monitoring_locked_short = Los escaneos programados necesitan una licencia.
 scheduled_scans = Escaneos programados
 monitoring_explain = {0} escanea cada lugar de abajo según su horario mientras está cerrado, con suavidad, y guarda cada escaneo para que veas qué cambió. Nada se ejecuta mientras esto esté desactivado.
 monitoring_through = {0} comprueba cada hora y escanea cada lugar a su propio ritmo.
 scans_off_places = Los escaneos programados están desactivados, así que los lugares supervisados no se escanean.
-turn_on = Activar
 monitoring_scheduler = Lo ejecuta cada hora el {0}.
-watched_places = Lugares supervisados
+watched_count = Lugares supervisados ({0})
 watched_none = Todavía no se supervisa ningún lugar.
 every_hourly = Cada hora
 every_daily = Cada día
@@ -435,7 +435,7 @@ stop_watching_title = ¿Dejar de supervisar este lugar?
 stop_watching_body = {0} dejará de analizarse, y se olvidarán su programación y sus límites de alerta.
 stop_watching_confirm = Dejar de supervisar
 not_scanned_yet = Aún sin escanear
-last_scanned = Escaneado {0}: {1} en {2} s
+last_scanned = Último escaneo {0} · {1}
 last_scan_failed = El escaneo del {0} falló: {1}
 watch_placeholder = Una carpeta o unidad para supervisar
 watch_place = Lugar para supervisar
@@ -450,6 +450,8 @@ monitor_linger_unknown = El estado de linger es desconocido, así que no se sabe
 record_changes = Registrar los cambios al momento
 record_changes_explain = En Linux, {0} puede llevar un registro de qué carpetas cambian, para que un escaneo lea solo esas. Activarlo instala un pequeño servicio del sistema, leita-journal, y pide permisos de administrador; desactivarlo lo elimina.
 record_changes_stopped = El registrador está instalado pero no se ejecuta: systemctl status leita-journal.service dice por qué.
+record_changes_stopped_short = No se ejecuta
+record_changes_running = En ejecución
 record_changes_failed = No se pudo cambiar el registrador: {0}
 
 alert_warn_used = El disco de {0} está usado al {1}, por encima del aviso del {2}.
@@ -478,6 +480,8 @@ save = Guardar
 recent_alerts = Alertas recientes
 alerts_none = Aún no hay alertas.
 alerting = Alerta
+place_alerts = Alertas {0}
+place_alerts_other = Alertas definidas
 monitoring_through_off = {0} comprobaría cada hora y escanearía cada lugar a su propio ritmo.
 monitoring_scheduler_off = Lo ejecutaría cada hora el {0}.
 activity = Actividad
@@ -493,7 +497,10 @@ record_yesterday = Ayer
 copy_path = Copiar ruta
 
 webhooks = Webhooks
-webhooks_explain = {0} envía cada alerta nueva, con un resumen del escaneo, a los servidores que añadas aquí, por https, y a ningún otro sitio. Las rutas de carpetas dentro de un lugar no se envían salvo que lo permitas. Cada solicitud lleva X-Leita-Timestamp y X-Leita-Signature: sha256= y el HMAC-SHA256, con la clave secreta del webhook, de la marca de tiempo, un punto y el cuerpo.
+webhooks_explain = {0} envía un resumen del escaneo por https solo a estos servidores; las rutas de carpetas no se envían salvo que lo permitas.
+alerts_webhooks = Alertas y webhooks
+webhooks_sends = Cada alerta nueva se envía a estos servidores.
+webhooks_signing = Cada solicitud va firmada: X-Leita-Timestamp y X-Leita-Signature: sha256= y el HMAC-SHA256, con la clave secreta de este webhook, de la marca de tiempo, un punto y el cuerpo.
 webhooks_none = Todavía no hay webhooks.
 webhook_url = URL del webhook
 webhook_url_placeholder = https://example.com/leita

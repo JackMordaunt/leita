@@ -414,13 +414,13 @@ reader_failed = impossibile avviare il lettore
 
 monitoring = Monitoraggio
 monitoring_locked = Il monitoraggio richiede una licenza ora che la prova di 30 giorni è terminata. Si può ancora disattivare e rimuovere i percorsi.
+monitoring_locked_short = Le scansioni pianificate richiedono una licenza.
 scheduled_scans = Scansioni pianificate
 monitoring_explain = {0} scansiona ogni percorso qui sotto secondo la sua pianificazione mentre è chiuso, con delicatezza, e conserva ogni scansione così puoi vedere cosa è cambiato. Nulla viene eseguito mentre questo è disattivato.
 monitoring_through = {0} controlla ogni ora e scansiona ogni percorso con i suoi tempi.
 scans_off_places = Le scansioni pianificate sono disattivate, quindi i percorsi monitorati non vengono scansionati.
-turn_on = Attiva
 monitoring_scheduler = Eseguito ogni ora dal {0}.
-watched_places = Percorsi monitorati
+watched_count = Percorsi monitorati ({0})
 watched_none = Nessun percorso è ancora monitorato.
 every_hourly = Ogni ora
 every_daily = Ogni giorno
@@ -431,7 +431,7 @@ stop_watching_title = Smettere di monitorare questa posizione?
 stop_watching_body = {0} non verrà più analizzato, e pianificazione e soglie di allerta vengono dimenticate.
 stop_watching_confirm = Smetti di monitorare
 not_scanned_yet = Non ancora scansionato
-last_scanned = Scansionato il {0}: {1} in {2} s
+last_scanned = Ultima scansione {0} · {1}
 last_scan_failed = La scansione del {0} non è riuscita: {1}
 watch_placeholder = Una cartella o un'unità da monitorare
 watch_place = Percorso da monitorare
@@ -446,6 +446,8 @@ monitor_linger_unknown = Lo stato di linger è sconosciuto, quindi non si sa se 
 record_changes = Registra le modifiche mentre avvengono
 record_changes_explain = Su Linux, {0} può tenere traccia di quali cartelle cambiano, così una scansione legge solo quelle. Attivarlo installa un piccolo servizio di sistema, leita-journal, e richiede i diritti di amministratore; disattivarlo lo rimuove.
 record_changes_stopped = Il registratore è installato ma non è in esecuzione: systemctl status leita-journal.service spiega perché.
+record_changes_stopped_short = Non in esecuzione
+record_changes_running = In esecuzione
 record_changes_failed = Impossibile modificare il registratore: {0}
 
 alert_warn_used = Il disco di {0} è usato al {1}, oltre l'avviso al {2}.
@@ -474,6 +476,8 @@ save = Salva
 recent_alerts = Avvisi recenti
 alerts_none = Ancora nessun avviso.
 alerting = Avviso
+place_alerts = Avvisi {0}
+place_alerts_other = Avvisi impostati
 monitoring_through_off = {0} controllerebbe ogni ora e scansionerebbe ogni percorso con i suoi tempi.
 monitoring_scheduler_off = Sarebbe eseguito ogni ora dal {0}.
 activity = Attività
@@ -489,7 +493,10 @@ record_yesterday = Ieri
 copy_path = Copia percorso
 
 webhooks = Webhook
-webhooks_explain = {0} invia ogni nuovo avviso, con un riepilogo della scansione, ai server che aggiungi qui, via https, e da nessun'altra parte. I percorsi delle cartelle dentro un percorso monitorato restano fuori, a meno che tu non li consenta. Ogni richiesta porta X-Leita-Timestamp e X-Leita-Signature: sha256= e l'HMAC-SHA256, con il segreto del webhook, dell'orario, un punto e il corpo.
+webhooks_explain = {0} invia un riepilogo della scansione via https solo a questi server; i percorsi delle cartelle restano fuori, a meno che tu non li consenta.
+alerts_webhooks = Avvisi e webhook
+webhooks_sends = Ogni nuovo avviso viene inviato a questi server.
+webhooks_signing = Ogni richiesta è firmata: X-Leita-Timestamp e X-Leita-Signature: sha256= e l'HMAC-SHA256, con il segreto di questo webhook, dell'orario, un punto e il corpo.
 webhooks_none = Ancora nessun webhook.
 webhook_url = URL del webhook
 webhook_url_placeholder = https://example.com/leita

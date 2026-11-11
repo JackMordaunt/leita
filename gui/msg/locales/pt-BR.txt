@@ -417,13 +417,13 @@ reader_failed = não foi possível iniciar o leitor
 
 monitoring = Monitoramento
 monitoring_locked = O monitoramento precisa de uma licença agora que o teste de 30 dias terminou. Ainda é possível desativá-lo e remover locais.
+monitoring_locked_short = As varreduras agendadas precisam de uma licença.
 scheduled_scans = Varreduras agendadas
 monitoring_explain = O {0} varre cada local abaixo conforme o agendamento enquanto está fechado, com suavidade, e guarda cada varredura para você ver o que mudou. Nada é executado enquanto isto estiver desativado.
 monitoring_through = O {0} verifica a cada hora e varre cada local no seu próprio ritmo.
 scans_off_places = As varreduras agendadas estão desativadas, então os locais monitorados não são varridos.
-turn_on = Ativar
 monitoring_scheduler = Executado a cada hora pelo {0}.
-watched_places = Locais monitorados
+watched_count = Locais monitorados ({0})
 watched_none = Nenhum local é monitorado ainda.
 every_hourly = A cada hora
 every_daily = Todo dia
@@ -434,7 +434,7 @@ stop_watching_title = Parar de monitorar este local?
 stop_watching_body = {0} deixará de ser verificado, e sua programação e seus limites de alerta serão esquecidos.
 stop_watching_confirm = Parar de monitorar
 not_scanned_yet = Ainda não varrido
-last_scanned = Varrido em {0}: {1} em {2} s
+last_scanned = Última varredura em {0} · {1}
 last_scan_failed = A varredura de {0} falhou: {1}
 watch_placeholder = Uma pasta ou unidade para monitorar
 watch_place = Local para monitorar
@@ -449,6 +449,8 @@ monitor_linger_unknown = O estado de linger é desconhecido, então não se sabe
 record_changes = Registrar as mudanças na hora
 record_changes_explain = No Linux, o {0} pode registrar quais pastas mudam, para que uma varredura leia só essas. Ativar instala um pequeno serviço do sistema, leita-journal, e pede direitos de administrador; desativar o remove.
 record_changes_stopped = O registrador está instalado, mas não está em execução: systemctl status leita-journal.service diz por quê.
+record_changes_stopped_short = Parado
+record_changes_running = Em execução
 record_changes_failed = Não foi possível alterar o registrador: {0}
 
 alert_warn_used = O disco de {0} está com {1} de uso, acima do aviso de {2}.
@@ -477,6 +479,8 @@ save = Salvar
 recent_alerts = Alertas recentes
 alerts_none = Nenhum alerta ainda.
 alerting = Alerta
+place_alerts = Alertas {0}
+place_alerts_other = Alertas definidos
 monitoring_through_off = O {0} verificaria a cada hora e varreria cada local no seu próprio ritmo.
 monitoring_scheduler_off = Seria executado a cada hora pelo {0}.
 activity = Atividade
@@ -492,7 +496,10 @@ record_yesterday = Ontem
 copy_path = Copiar caminho
 
 webhooks = Webhooks
-webhooks_explain = O {0} envia cada alerta novo, com um resumo da varredura, aos servidores que você adicionar aqui, por https, e a nenhum outro lugar. Caminhos de pastas dentro de um local ficam de fora, a menos que você permita. Cada requisição leva X-Leita-Timestamp e X-Leita-Signature: sha256= e o HMAC-SHA256, com o segredo do webhook, do carimbo de tempo, um ponto e o corpo.
+webhooks_explain = O {0} envia um resumo da varredura por https apenas a estes servidores; caminhos de pastas ficam de fora, a menos que você permita.
+alerts_webhooks = Alertas e webhooks
+webhooks_sends = Cada alerta novo é enviado a estes servidores.
+webhooks_signing = Cada requisição é assinada: X-Leita-Timestamp e X-Leita-Signature: sha256= e o HMAC-SHA256, com o segredo deste webhook, do carimbo de tempo, um ponto e o corpo.
 webhooks_none = Nenhum webhook ainda.
 webhook_url = URL do webhook
 webhook_url_placeholder = https://example.com/leita

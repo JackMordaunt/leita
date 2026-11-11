@@ -417,13 +417,13 @@ reader_failed = impossible de démarrer le lecteur
 
 monitoring = Surveillance
 monitoring_locked = La surveillance nécessite une licence maintenant que l’essai de 30 jours est terminé. Elle peut encore être désactivée et des emplacements retirés.
+monitoring_locked_short = Les analyses planifiées nécessitent une licence.
 scheduled_scans = Analyses planifiées
 monitoring_explain = {0} analyse chaque emplacement ci-dessous selon son planning lorsqu’il est fermé, en douceur, et conserve chaque analyse pour que vous voyiez ce qui a changé. Rien ne s’exécute tant que ceci est désactivé.
 monitoring_through = {0} vérifie toutes les heures et analyse chaque emplacement à son rythme.
 scans_off_places = Les analyses planifiées sont désactivées : les emplacements surveillés ne sont pas analysés.
-turn_on = Activer
 monitoring_scheduler = Exécuté toutes les heures par le {0}.
-watched_places = Emplacements surveillés
+watched_count = Emplacements surveillés ({0})
 watched_none = Aucun emplacement n’est encore surveillé.
 every_hourly = Toutes les heures
 every_daily = Tous les jours
@@ -434,7 +434,7 @@ stop_watching_title = Ne plus surveiller cet emplacement ?
 stop_watching_body = {0} ne sera plus analysé, et son planning et ses seuils d’alerte sont oubliés.
 stop_watching_confirm = Ne plus surveiller
 not_scanned_yet = Pas encore analysé
-last_scanned = Analysé le {0} : {1} en {2} s
+last_scanned = Dernière analyse le {0} · {1}
 last_scan_failed = L’analyse du {0} a échoué : {1}
 watch_placeholder = Un dossier ou un lecteur à surveiller
 watch_place = Emplacement à surveiller
@@ -449,6 +449,8 @@ monitor_linger_unknown = L’état linger est inconnu, donc on ne sait pas si le
 record_changes = Enregistrer les changements au fil de l’eau
 record_changes_explain = Sous Linux, {0} peut noter quels dossiers changent, pour qu’une analyse ne lise que ceux-là. L’activer installe un petit service système, leita-journal, et demande les droits d’administrateur ; le désactiver le supprime.
 record_changes_stopped = L’enregistreur est installé mais ne s’exécute pas : systemctl status leita-journal.service indique pourquoi.
+record_changes_stopped_short = À l’arrêt
+record_changes_running = En cours
 record_changes_failed = Impossible de modifier l’enregistreur : {0}
 
 alert_warn_used = Le disque de {0} est utilisé à {1}, au-delà de l’avertissement à {2}.
@@ -477,6 +479,8 @@ save = Enregistrer
 recent_alerts = Alertes récentes
 alerts_none = Aucune alerte pour l’instant.
 alerting = Alerte
+place_alerts = Alertes {0}
+place_alerts_other = Alertes définies
 monitoring_through_off = {0} vérifierait toutes les heures et analyserait chaque emplacement à son rythme.
 monitoring_scheduler_off = Serait exécuté toutes les heures par le {0}.
 activity = Activité
@@ -492,7 +496,10 @@ record_yesterday = Hier
 copy_path = Copier le chemin
 
 webhooks = Webhooks
-webhooks_explain = {0} envoie chaque nouvelle alerte, avec un résumé de l’analyse, aux serveurs que vous ajoutez ici, en https, et nulle part ailleurs. Les chemins des dossiers d’un emplacement ne sont pas envoyés sans votre accord. Chaque requête porte X-Leita-Timestamp et X-Leita-Signature : sha256= et le HMAC-SHA256, avec le secret du webhook, de l’horodatage, d’un point et du corps.
+webhooks_explain = {0} envoie un résumé de l’analyse en https à ces serveurs seulement ; les chemins des dossiers restent exclus sans votre accord.
+alerts_webhooks = Alertes et webhooks
+webhooks_sends = Chaque nouvelle alerte est envoyée à ces serveurs.
+webhooks_signing = Chaque requête est signée : X-Leita-Timestamp et X-Leita-Signature : sha256= et le HMAC-SHA256, avec le secret de ce webhook, de l’horodatage, d’un point et du corps.
 webhooks_none = Aucun webhook pour l’instant.
 webhook_url = URL du webhook
 webhook_url_placeholder = https://example.com/leita

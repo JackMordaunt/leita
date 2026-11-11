@@ -3824,7 +3824,14 @@ monitoring_watches_a_place_and_hands_it_to_the_scheduler :: proc(t: ^testing.T) 
 
 	testing.expect(t, ui.probe_click_top(&r.p, "Scheduled scans"), "the switch is off")
 	hand_on(&r)
-	testing.expect(t, settle(&r, "Leita checks every hour and scans each place at its own pace."))
+	// A place is watched and the switch was off: the warning in the status line goes.
+	testing.expect(t, settle(&r, "Scheduled scans are off, so watched places are not scanned.", false))
+	for _ in 0 ..< 3000 {
+		if os.exists(timer) {
+			break
+		}
+		pump(&r, 10)
+	}
 	timer_text, _ := os.read_entire_file(timer, context.temp_allocator)
 	testing.expect(
 		t,
@@ -3848,23 +3855,17 @@ monitoring_watches_a_place_and_hands_it_to_the_scheduler :: proc(t: ^testing.T) 
 		)
 	}
 
-	// The bell opens the place's alerts; one set and saved is checked by the
-	// next run, whose alert the dialog shows within a few seconds.
-	testing.expect(t, ui.probe_click(&r.p, fmt.tprintf("Alerts for %s", root)))
+	// Alerts opens the place's alerts in a dialog; one set and saved is checked by
+	// the next run, whose alert the dialog of alerts shows within a few seconds.
+	testing.expect(t, ui.probe_click_top(&r.p, "Alerts"))
 	ui.probe_advance(&r.p, 5, 1.0 / 60)
 	testing.expect(t, ui.probe_tagged(&r.p, msg.tr(r.m.strings, .Warn_Used_Label)))
 	ui.text_set(&r.m.limit_warn, "1")
 	ui.probe_advance(&r.p, 20, 1.0 / 60)
 	testing.expect(t, render.headless_png(&r.hl, "build/test/monitoring_alerts_editor.png"))
-	// Where the recorder's switch is offered, the editor's Save opens below
-	// the dialog's fold at this window's height, and a click where Save is
-	// laid out but not drawn lands on nothing: the body is scrolled to it
-	// first, as a person would.
-	testing.expect(t, ui.probe_scroll(&r.p, msg.tr(r.m.strings, .Warn_Used_Label), 10))
-	ui.probe_advance(&r.p, 20, 1.0 / 60)
 	testing.expect(t, ui.probe_click_top(&r.p, "Save"))
 	hand_on(&r)
-	testing.expect(t, settle(&r, msg.tr(r.m.strings, .Warn_Used_Label), false), "the editor closes")
+	testing.expect(t, settle(&r, msg.tr(r.m.strings, .Warn_Used_Label), false), "the alerts dialog closes")
 	out := strings.builder_make(context.temp_allocator)
 	code := monitor.run(
 		{paths = monitor.paths_beside(kept, context.temp_allocator), now = time.now(), all = true},
@@ -3873,6 +3874,7 @@ monitoring_watches_a_place_and_hands_it_to_the_scheduler :: proc(t: ^testing.T) 
 	testing.expectf(t, code == 0, "the run: %s", strings.to_string(out))
 	testing.expect(t, strings.contains(strings.to_string(out), "alert:"), strings.to_string(out))
 	testing.expect(t, settle(&r, "Alert"), "the place is marked")
+	testing.expect(t, ui.probe_click_top(&r.p, "Alerts and webhooks"))
 	testing.expect(t, settle(&r, "Recent alerts"))
 
 	view.pin_theme(&r.m, false)
@@ -3897,8 +3899,8 @@ monitoring_watches_a_place_and_hands_it_to_the_scheduler :: proc(t: ^testing.T) 
 	testing.expect(t, started)
 	defer loopback.stop(srv)
 	ui.text_set(&r.m.hook_text, "http://example.com/leita")
-	// The dialog is taller than the window: its webhooks are scrolled to.
-	testing.expect(t, ui.probe_scroll(&r.p, "Recent alerts", 2000))
+	// The webhooks are the second part of the dialog of alerts.
+	testing.expect(t, ui.probe_click_top(&r.p, "Webhooks"))
 	ui.probe_advance(&r.p, 20, 1.0 / 60)
 	testing.expect(t, ui.probe_click_top(&r.p, "Add webhook"))
 	hand_on(&r)
@@ -3908,8 +3910,6 @@ monitoring_watches_a_place_and_hands_it_to_the_scheduler :: proc(t: ^testing.T) 
 	testing.expect(t, ui.probe_click_top(&r.p, "Add webhook"))
 	hand_on(&r)
 	testing.expect(t, settle(&r, "Nothing delivered yet"))
-	testing.expect(t, ui.probe_scroll(&r.p, "Webhooks", 2000))
-	ui.probe_advance(&r.p, 20, 1.0 / 60)
 	testing.expect(t, ui.probe_click_top(&r.p, "Send test"))
 	hand_on(&r)
 	testing.expect(t, settle_prefix(&r, "Last delivered"), "the test was delivered")
@@ -3931,9 +3931,9 @@ monitoring_watches_a_place_and_hands_it_to_the_scheduler :: proc(t: ^testing.T) 
 	testing.expect(t, ui.probe_click_top(&r.p, msg.tr(r.m.strings, .Remove_Webhook_Confirm)))
 	hand_on(&r)
 	testing.expect(t, settle(&r, "No webhook yet."))
-	// Back to the top, where the switch is.
-	testing.expect(t, ui.probe_scroll(&r.p, "Webhooks", -4000))
-	ui.probe_advance(&r.p, 20, 1.0 / 60)
+	// Back to Monitoring, where the switch is.
+	ui.probe_key(&r.p, .Escape)
+	ui.probe_advance(&r.p, 30, 1.0 / 60)
 
 	testing.expect(t, ui.probe_click(&r.p, fmt.tprintf("Stop watching %s", root)))
 	// Stopping asks first, naming the place.
@@ -3943,10 +3943,13 @@ monitoring_watches_a_place_and_hands_it_to_the_scheduler :: proc(t: ^testing.T) 
 	testing.expect(t, settle(&r, "No place is watched yet."))
 	testing.expect(t, ui.probe_click_top(&r.p, "Scheduled scans"), "the switch is on")
 	hand_on(&r)
-	testing.expect(
-		t,
-		settle(&r, "Leita checks every hour and scans each place at its own pace.", false),
-	)
+	for _ in 0 ..< 3000 {
+		if !os.exists(timer) {
+			break
+		}
+		pump(&r, 10)
+	}
+
 	testing.expect(t, !os.exists(timer), "turning it off takes the timer away")
 }
 
@@ -3993,13 +3996,13 @@ monitoring_warns_of_running_only_while_logged_in_from_the_start :: proc(t: ^test
 	testing.expect(t, choose(&r, "Monitoring"), "the menu offers monitoring")
 	ui.probe_frame(&r.p)
 	hand_on(&r)
-	testing.expect(t, settle(&r, "Watched places"))
+	testing.expect(t, settle(&r, "Watched places (0)"))
 	testing.expect(t, ui.probe_tagged(&r.p, note), "the warning is there with the dialog")
 
 	ui.probe_advance(&r.p, 20, 1.0 / 60)
 	testing.expect(t, ui.probe_click_top(&r.p, "Scheduled scans"), "the switch is off")
 	hand_on(&r)
-	testing.expect(t, settle(&r, "Leita checks every hour and scans each place at its own pace."))
+	pump(&r, 300)
 	testing.expect(t, ui.probe_tagged(&r.p, note), "the warning stays as the switch turns on")
 
 	ui.text_set(&r.m.watch_text, root)
@@ -4008,6 +4011,19 @@ monitoring_warns_of_running_only_while_logged_in_from_the_start :: proc(t: ^test
 	hand_on(&r)
 	testing.expect(t, settle(&r, "Not scanned yet"), "the place scanned is watched")
 	testing.expect(t, ui.probe_tagged(&r.p, note), "the warning stays as a place is watched")
+}
+
+// pump takes the host's answers for ms milliseconds, for a change that shows nothing new.
+@(private = "file")
+pump :: proc(r: ^Rig, ms: int) {
+	for _ in 0 ..< ms {
+		if ui.inbox_pending(&r.h.inbox) {
+			take_answers(r)
+		}
+		time.sleep(time.Millisecond)
+	}
+
+	ui.probe_advance(&r.p, 10, 1.0 / 60)
 }
 
 // publish_release writes a release as release.yml does for update.asset(.Window):

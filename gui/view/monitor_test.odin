@@ -1,11 +1,12 @@
 package leita_view
 
+import "core:fmt"
+import "core:strconv"
 import "core:strings"
 import "core:testing"
 
 import "jm:ui"
 import "jm:ui/ops"
-import tok "jm:ui/primer/tokens"
 import "jm:ui/render"
 
 import "../command"
@@ -56,6 +57,59 @@ monitor_answer :: proc(s: ^Monitor_Rig, r: query.Monitor_Result) {
 monitor_close :: proc(s: ^Monitor_Rig) {
 	render.headless_destroy(&s.h)
 	model_destroy(&s.m)
+}
+
+// semantic_rect is the box the semantics give the node named name, a button, a
+// combo box, a switch or a dialog: a place's controls share their labels with its
+// neighbours', and a dialog its title with the button that opens it, so these are
+// told apart by the names that say whose they are.
+@(private)
+semantic_rect :: proc(p: ^ui.Probe, name: string, kind := "") -> (box: ops.Rect, found: bool) {
+	said := ui.probe_semantics(p, context.temp_allocator)
+	at := strings.index(said, fmt.tprintf("%s%q", fmt.tprintf("%s ", kind) if kind != "" else "", name))
+	if at < 0 {
+		return
+	}
+	line := said[at:]
+	if nl := strings.index(line, "\n"); nl >= 0 {
+		line = line[:nl]
+	}
+	i := strings.last_index(line, " at ")
+	if i < 0 {
+		return
+	}
+	parts := strings.split_multi(line[i + 4:], {",", " ", "x"}, context.temp_allocator)
+	if len(parts) != 4 {
+		return
+	}
+	box.x, _ = strconv.parse_f32(parts[0])
+	box.y, _ = strconv.parse_f32(parts[1])
+	box.w, _ = strconv.parse_f32(parts[2])
+	box.h, _ = strconv.parse_f32(parts[3])
+	return box, true
+}
+
+// click_named clicks the node semantic_rect finds, at its centre.
+@(private)
+click_named :: proc(p: ^ui.Probe, name: string) -> bool {
+	box, found := semantic_rect(p, name)
+	if found {
+		ui.probe_click_at(p, {box.x + box.w / 2, box.y + box.h / 2})
+	}
+	return found
+}
+
+// open_alerts_and_webhooks opens the dialog of alerts and webhooks, at its
+// webhooks when webhooks is set.
+@(private)
+open_alerts_and_webhooks :: proc(p: ^ui.Probe, webhooks := false) -> bool {
+	ok := ui.probe_click_top(p, "Alerts and webhooks")
+	ui.probe_advance(p, 20, 1.0 / 60)
+	if ok && webhooks {
+		ok = ui.probe_click_top(p, "Webhooks")
+		ui.probe_advance(p, 20, 1.0 / 60)
+	}
+	return ok
 }
 
 // The switch's state: what the dialog says scheduled scans are. The switch
@@ -153,10 +207,9 @@ recorder_switch_shows_where_offered_and_sends_recording :: proc(t: ^testing.T) {
 		&s,
 		{scheduler = "systemd", changed = 1, recorder_shown = true, recorder_on = true},
 	)
-	stopped :=
-		"The recorder is installed but not running: " +
-		"systemctl status leita-journal.service says why."
+	stopped := tr(.Record_Changes_Stopped_Short)
 	testing.expect(t, ui.probe_tagged(p, stopped), "a recorder not running is not said")
+	testing.expect(t, !ui.probe_tagged(p, tr(.Record_Changes_Running)), "a stopped recorder is said to run")
 	monitor_answer(
 		&s,
 		{
@@ -168,6 +221,7 @@ recorder_switch_shows_where_offered_and_sends_recording :: proc(t: ^testing.T) {
 		},
 	)
 	testing.expect(t, !ui.probe_tagged(p, stopped), "a running recorder is said to have stopped")
+	testing.expect(t, ui.probe_tagged(p, tr(.Record_Changes_Running)), "a running recorder is not said to run")
 }
 
 // The field's folder button opens the folder dialog where the field points; the
@@ -210,34 +264,55 @@ watch_field_folder_button_fills_the_field_from_the_folder_dialog :: proc(t: ^tes
 	testing.expect_value(t, ui.text_string(&s.m.watch_text), "/some/dir")
 }
 
-// The note of how scans will run sits above the switch, so turning scans on,
-// which adds the line of where they run, moves nothing above that line.
+// The one line under the switch says how scans run, or, in its place and at its
+// height, what is wrong with them: a note of how they run here, scans off with
+// places watched, a licence that has ended. The line, the field under the list and the
+// footer stay where they are through each of them, with no place and with one.
 @(test)
-monitoring_note_holds_still_as_scans_turn_on :: proc(t: ^testing.T) {
+a_warning_takes_the_status_line_and_moves_nothing :: proc(t: ^testing.T) {
 	s: Monitor_Rig
 	monitor_open(&s)
 	defer monitor_close(&s)
 	p := &s.h.p
-	note := "Scans run only while ann is logged in."
+	note := "Scheduled scans run only while ann is logged in."
+	through := "Leita checks every hour and scans each place at its own pace."
+	off := tr(.Scans_Off_Places)
+	one := []query.Watched_Place{{place = "/project", every = .Daily}}
 
-	monitor_answer(&s, {on = false, scheduler = "systemd", note = note})
+	monitor_answer(&s, {on = true, scheduler = "systemd"})
 	ui.probe_advance(p, 30, 1.0 / 60)
-	before := ui.probe_bounds(p, note)
-	switch_before := ui.probe_bounds(p, "Scheduled scans")
-	monitor_answer(&s, {on = true, scheduler = "systemd", note = note})
-	ui.probe_advance(p, 30, 1.0 / 60)
-	testing.expect(
-		t,
-		ui.probe_tagged(p, "Leita checks every hour and scans each place at its own pace."),
-		"how often scans run shows",
-	)
-	testing.expect_value(t, ui.probe_bounds(p, note), before)
-	testing.expect_value(t, ui.probe_bounds(p, "Scheduled scans"), switch_before)
+	line := ui.probe_bounds(p, through)
+	field := ui.probe_bounds(p, tr(.Watch_Place))
+	dialog := ui.probe_bounds(p, "Monitoring")
+	testing.expect(t, line.h > 0 && field.h > 0 && dialog.h > 0, "the dialog is measured")
+	Case :: struct {
+		said:   string,
+		answer: query.Monitor_Result,
+	}
+	cases := [?]Case {
+		{note, {on = true, scheduler = "systemd", note = note}},
+		{off, {on = false, scheduler = "systemd", watched = one}},
+		{note, {on = false, scheduler = "systemd", note = note, watched = one}},
+		{through, {on = true, scheduler = "systemd", watched = one}},
+	}
+	for c in cases {
+		monitor_answer(&s, c.answer)
+		ui.probe_advance(p, 30, 1.0 / 60)
+		testing.expectf(t, ui.probe_tagged(p, c.said), "%q is not said", c.said)
+		at := ui.probe_bounds(p, c.said)
+		testing.expectf(t, at.y == line.y && at.h == line.h, "%q is at %v, not in the line at %v", c.said, at, line)
+		testing.expect_value(t, ui.probe_bounds(p, tr(.Watch_Place)), field)
+		testing.expect_value(t, ui.probe_bounds(p, "Monitoring"), dialog)
+		if c.said != through {
+			testing.expectf(t, !ui.probe_tagged(p, through), "%q is said beside a warning", through)
+		}
+	}
+	testing.expect(t, !ui.probe_tagged(p, "Turn on"), "the switch is the action, not a second button")
 }
 
-// What sits under the switch comes and goes, where scans run, the refusal of a
-// change, a recorder that stopped, each in a slot that holds its height: the
-// places and the dialog's buttons stay where they were through every state.
+// Every state of the dialog is as tall as the others and holds its field and its
+// footer where they were: with no place and with one, the warning, the refusal of a
+// change, and a recorder that stopped, each in a line that holds its height.
 @(test)
 places_and_buttons_hold_still_through_every_state_of_the_switch :: proc(t: ^testing.T) {
 	s: Monitor_Rig
@@ -249,14 +324,14 @@ places_and_buttons_hold_still_through_every_state_of_the_switch :: proc(t: ^test
 	ui.probe_advance(p, 30, 1.0 / 60)
 	testing.expect(t, ui.probe_tagged(p, "Leita would check every hour and scan each place at its own pace."), "off says how often")
 	// The footer's Close shares its tag with the title's, so the dialog's own
-	// rect stands for the footer: it is as tall as the content above the buttons.
-	places := ui.probe_bounds(p, "Watched places")
-	alerts := ui.probe_bounds(p, "Recent alerts")
+	// rect stands for the footer.
+	field := ui.probe_bounds(p, tr(.Watch_Place))
+	recorder := ui.probe_bounds(p, tr(.Record_Changes))
 	dialog := ui.probe_bounds(p, "Monitoring")
-	testing.expect(t, places.h > 0 && alerts.y > places.y, "the dialog is measured")
-	still :: proc(t: ^testing.T, p: ^ui.Probe, places, alerts, dialog: ops.Rect, loc := #caller_location) {
-		testing.expect_value(t, ui.probe_bounds(p, "Watched places"), places, loc = loc)
-		testing.expect_value(t, ui.probe_bounds(p, "Recent alerts"), alerts, loc = loc)
+	testing.expect(t, field.h > 0 && recorder.y > field.y, "the dialog is measured")
+	still :: proc(t: ^testing.T, p: ^ui.Probe, field, recorder, dialog: ops.Rect, loc := #caller_location) {
+		testing.expect_value(t, ui.probe_bounds(p, tr(.Watch_Place)), field, loc = loc)
+		testing.expect_value(t, ui.probe_bounds(p, tr(.Record_Changes)), recorder, loc = loc)
 		testing.expect_value(t, ui.probe_bounds(p, "Monitoring"), dialog, loc = loc)
 	}
 
@@ -265,9 +340,9 @@ places_and_buttons_hold_still_through_every_state_of_the_switch :: proc(t: ^test
 	monitor_answer(&s, {on = true, scheduler = "systemd", changed = 1, recorder_shown = true})
 	ui.probe_advance(p, 30, 1.0 / 60)
 	testing.expect(t, ui.probe_tagged(p, "Leita checks every hour and scans each place at its own pace."), "on says how often")
-	still(t, p, places, alerts, dialog)
+	still(t, p, field, recorder, dialog)
 
-	// Refused: the problem shows in its slot.
+	// Refused: a toast, and the dialog does not move.
 	testing.expect(t, ui.probe_click_top(p, "Scheduled scans"))
 	monitor_answer(
 		&s,
@@ -275,9 +350,9 @@ places_and_buttons_hold_still_through_every_state_of_the_switch :: proc(t: ^test
 	)
 	ui.probe_advance(p, 30, 1.0 / 60)
 	testing.expect(t, ui.probe_tagged(p, "no"), "the refusal is shown")
-	still(t, p, places, alerts, dialog)
+	still(t, p, field, recorder, dialog)
 
-	// A recorder installed but not running: its warning shows in its slot.
+	// A recorder installed but not running: its warning shows in its line.
 	monitor_answer(
 		&s,
 		{
@@ -289,11 +364,14 @@ places_and_buttons_hold_still_through_every_state_of_the_switch :: proc(t: ^test
 		},
 	)
 	ui.probe_advance(p, 30, 1.0 / 60)
-	stopped :=
-		"The recorder is installed but not running: " +
-		"systemctl status leita-journal.service says why."
-	testing.expect(t, ui.probe_tagged(p, stopped), "the stopped recorder is said")
-	still(t, p, places, alerts, dialog)
+	testing.expect(t, ui.probe_tagged(p, tr(.Record_Changes_Stopped_Short)), "the stopped recorder is said")
+	still(t, p, field, recorder, dialog)
+
+	// A first place: the list has a row, and nothing moves.
+	watched := []query.Watched_Place{{place = "/project", every = .Daily}}
+	monitor_answer(&s, {on = true, scheduler = "systemd", recorder_shown = true, recorder_on = true, recorder_running = true, watched = watched, changed = 3})
+	ui.probe_advance(p, 30, 1.0 / 60)
+	still(t, p, field, recorder, dialog)
 }
 
 // hover_tip is the pointer resting on the widget tagged name, long enough for
@@ -328,7 +406,6 @@ monitoring_explanations_are_tooltips_behind_info_icons :: proc(t: ^testing.T) {
 	tips := [?]Tip {
 		{"About Scheduled scans", "Leita scans each place below on its schedule"},
 		{"About Record changes as they happen", "On Linux, Leita can keep a log of which folders change"},
-		{"About Webhooks", "Leita sends each new alert"},
 	}
 	for tip in tips {
 		testing.expectf(t, !ui.probe_tagged(p, tip.words), "%s is on the dialog unasked", tip.words)
@@ -344,8 +421,7 @@ monitoring_explanations_are_tooltips_behind_info_icons :: proc(t: ^testing.T) {
 	}
 }
 
-// The alerts editor's caption is a tooltip behind its own icon, and the editor
-// has no title that repeats its place's bell.
+// The alerts dialog's caption is a tooltip behind its own icon, not a paragraph.
 @(test)
 alerts_editor_caption_is_a_tooltip :: proc(t: ^testing.T) {
 	s: Monitor_Rig
@@ -355,7 +431,7 @@ alerts_editor_caption_is_a_tooltip :: proc(t: ^testing.T) {
 	p := &s.h.p
 	watched := []query.Watched_Place{{place = "/project", every = .Daily}}
 	monitor_answer(&s, {scheduler = "systemd", watched = watched})
-	testing.expect(t, ui.probe_click_top(p, "Alerts for /project"), "the bell opens the editor")
+	testing.expect(t, click_named(p, "Alerts for /project"), "the Alerts button opens the dialog")
 	ui.probe_advance(p, 30, 1.0 / 60)
 	caption := "Leave a box empty to skip it."
 	testing.expect(t, !ui.probe_tagged(p, caption), "the caption is not drawn")
@@ -367,47 +443,31 @@ alerts_editor_caption_is_a_tooltip :: proc(t: ^testing.T) {
 	testing.expect(t, heard, "the icon says it")
 }
 
-// The common state, a watched place with a webhook and an alert on a Linux host,
-// fits the 1100 by 800 window without scrolling: the webhook's field, the last
-// thing in the dialog, ends above the footer.
+// What is sent to a webhook and where is a tooltip behind the icon of the
+// webhooks, two lines, and how a server checks a request is behind the button that
+// copies the secret: neither is on the dialog unasked.
 @(test)
-monitoring_common_state_fits_without_scrolling :: proc(t: ^testing.T) {
+the_webhooks_explanations_are_tooltips :: proc(t: ^testing.T) {
 	s: Monitor_Rig
 	monitor_open(&s)
 	defer monitor_close(&s)
-
 	p := &s.h.p
-	p.size = {1100, 800}
-	watched := []query.Watched_Place {
-		{place = "/home/ann", every = .Daily, scanned = true, started = 1700000000, bytes = 1 << 30, seconds = 2},
-		{place = "/mnt/backup", every = .Weekly, scanned = true, started = 1700000000, problem = "gone"},
+	monitor_answer(&s, {on = true, scheduler = "systemd", webhooks = two_hooks[:1]})
+	testing.expect(t, open_alerts_and_webhooks(p, true), "the webhooks are opened")
+	explain := "Leita sends a scan summary"
+	signing := "Each request is signed"
+	testing.expect(t, !ui.probe_tagged(p, explain) && !ui.probe_tagged(p, signing), "prose is on the dialog unasked")
+	for tip in ([2][2]string{{"About Webhooks", explain}, {msg.trf(current(), .Copy_Secret_Of, two_hooks[0].url), signing}}) {
+		testing.expect(t, hover_tip(p, tip[0]), tip[0])
+		heard := false
+		for tag in ui.probe_current(p).tags {
+			heard ||= strings.has_prefix(tag.name, tip[1])
+		}
+		testing.expectf(t, heard, "hovering %s does not say %s", tip[0], tip[1])
+		ui.probe_move(p, 0, 0)
+		ui.probe_advance(p, 6, 1.0 / 60)
 	}
-	alerts := []query.Raised_Alert{{raised = 1700000000, text = "/mnt/backup is 91% used"}}
-	hooks := []query.Hook{{url = "https://hooks.example.com/leita", secret = "x"}}
-	monitor_answer(
-		&s,
-		{
-			on = true,
-			scheduler = "systemd",
-			recorder_shown = true,
-			watched = watched,
-			alerts = alerts,
-			webhooks = hooks,
-		},
-	)
-	ui.probe_advance(p, 30, 1.0 / 60)
-	field, has_field := last_tag(p, "Webhook URL")
-	footer, has_footer := last_tag(p, "Close")
-	if !testing.expect(t, has_field && has_footer, "the field and the footer are drawn") {return}
-	testing.expectf(
-		t,
-		field.y + field.h <= footer.y,
-		"the webhook field ends at %v, under the footer at %v",
-		field.y + field.h,
-		footer.y,
-	)
-	dialog := ui.probe_bounds(p, "Monitoring")
-	testing.expectf(t, dialog.y + dialog.h <= 800, "the dialog runs to %v, past the window", dialog.y + dialog.h)
+	testing.expect(t, len(tr(.Webhooks_Explain)) < 110, "the tooltip of the webhooks is two lines")
 }
 
 // The menu is still open when Monitoring's answer arrives, then closes and
@@ -432,6 +492,7 @@ the_monitoring_dialog_keeps_the_keyboard_when_the_menu_closes :: proc(t: ^testin
 		query.Progress{},
 		query.Progress_Result{generation = 1, state = .Scanning, target = "/top"},
 	)
+	ui.probe_deliver(p, query.Licence{}, query.Licence_Result{unlocked = true})
 	ui.probe_frame(p)
 	testing.expect(t, ui.probe_click(p, "Menu"))
 	ui.probe_advance(p, 6, 1.0 / 60)
@@ -456,12 +517,8 @@ the_monitoring_dialog_keeps_the_keyboard_when_the_menu_closes :: proc(t: ^testin
 		"the keyboard left the gear:\n%s",
 		said,
 	)
-	testing.expectf(
-		t,
-		strings.contains(said, `button "Close" focused`),
-		"the dialog took it:\n%s",
-		said,
-	)
+	// With no place watched the dialog is for one, and takes the keyboard to its field.
+	testing.expect_value(t, ui.probe_focus_name(p), "Place to watch")
 }
 
 // Recovering an escaped focus must leave existing controls and their nested
@@ -551,7 +608,7 @@ monitoring_takes_focus_when_its_answer_arrives_as_the_language_menu_closes :: pr
 		"the language selection closed the menu",
 	)
 	testing.expect(t, s.m.monitor_open, "the answer opened Monitoring")
-	testing.expect_value(t, ui.probe_focus_name(p), "Close")
+	testing.expect_value(t, ui.probe_focus_name(p), "Place to watch")
 }
 
 // Send test is a fixed layout while a test runs: the button keeps its label
@@ -570,6 +627,7 @@ a_webhook_test_in_flight_moves_nothing :: proc(t: ^testing.T) {
 		ui.probe_advance(&s.h.p, 30, 1.0 / 60)
 	}
 	answer(&s, false)
+	testing.expect(t, open_alerts_and_webhooks(p, true), "the webhooks are opened")
 	idle_button := semantic_box(p, msg.trf(current(), .Send_Test_To, url))
 	idle := [2]ops.Rect{ui.probe_bounds(p, "Webhook URL"), ui.probe_bounds(p, "Close")}
 	testing.expect(t, idle_button != "", "the button is in the dump")
@@ -596,64 +654,56 @@ two_hooks := [?]query.Hook {
 	{url = "https://b.example.com/x", secret = "y"},
 }
 
-// The dialog with three places, two webhooks and the alerts editor open is
-// taller than the window: it stays inside it, the body scrolls with the wheel,
-// and the footer stays where it is, its Close button on the window.
+// Six places are more than the list holds: the wheel moves its rows, and the
+// switch, the heading, the field under the list, the recorder and the footer stay
+// where they are, the dialog as tall as it was with none.
 @(test)
-a_tall_monitoring_dialog_scrolls_inside_the_window :: proc(t: ^testing.T) {
+only_the_list_of_places_scrolls :: proc(t: ^testing.T) {
 	s: Monitor_Rig
 	monitor_open(&s)
 	defer monitor_close(&s)
 
 	p := &s.h.p
 	p.size = {1100, 800}
-	monitor_answer(
-		&s,
-		{
-			on = true,
-			scheduler = "systemd",
-			recorder_shown = true,
-			watched = three_places[:],
-			webhooks = two_hooks[:],
-		},
-	)
+	places := [?]query.Watched_Place {
+		{place = "/p0", every = .Daily}, {place = "/p1", every = .Daily}, {place = "/p2", every = .Daily},
+		{place = "/p3", every = .Daily}, {place = "/p4", every = .Daily}, {place = "/p5", every = .Daily},
+		{place = "/p6", every = .Daily}, {place = "/p7", every = .Daily},
+	}
+	monitor_answer(&s, {on = true, scheduler = "systemd", recorder_shown = true})
 	ui.probe_advance(p, 30, 1.0 / 60)
-	testing.expect(t, ui.probe_click_top(p, "Alerts for /home/ann"), "the bell opens the editor")
+	empty := ui.probe_bounds(p, "Monitoring")
+	monitor_answer(&s, {on = true, scheduler = "systemd", recorder_shown = true, watched = places[:], changed = 1})
 	ui.probe_advance(p, 30, 1.0 / 60)
 
-	// The footer's Close is the last one drawn; the title's × shares its tag.
-	footer, has := last_tag(p, "Close")
-	if !testing.expect(t, has, "the footer is drawn") {return}
-	dialog := ui.probe_bounds(p, "Monitoring")
-	testing.expectf(t, footer.y + footer.h <= 800, "Close ends at %v, past the window", footer.y + footer.h)
-	testing.expectf(t, dialog.y + dialog.h <= 800, "the dialog ends at %v", dialog.y + dialog.h)
-	webhooks := ui.probe_bounds(p, "Webhooks")
-	testing.expectf(
-		t,
-		webhooks.y + webhooks.h > footer.y,
-		"the webhooks at %v end above the footer at %v: nothing needs scrolling",
-		webhooks.y,
-		footer.y,
-	)
+	Fixed :: struct {
+		name: string,
+		at:   ops.Rect,
+	}
+	fixed := [?]Fixed {
+		{"Scheduled scans", {}}, {tr(.Watch_Place), {}}, {tr(.Record_Changes), {}},
+		{"Alerts and webhooks", {}}, {"Watch", {}}, {"Monitoring", {}},
+	}
+	for &f in fixed {
+		f.at = ui.probe_bounds(p, f.name)
+		testing.expectf(t, f.at.h > 0, "%s is not drawn", f.name)
+	}
+	footer, _ := last_tag(p, "Close")
+	testing.expect_value(t, ui.probe_bounds(p, "Monitoring"), empty)
+	first := ui.probe_bounds(p, "/p0")
+	last := ui.probe_bounds(p, "/p7")
+	testing.expectf(t, last.y > first.y, "the rows are listed")
+	list_end := ui.probe_bounds(p, tr(.Watch_Place)).y
+	testing.expectf(t, last.y + last.h > list_end, "all eight rows fit in the list: nothing to scroll (%v, %v)", last, list_end)
 
-	// The wheel moves the body, over the dialog, and the footer stays.
-	places := ui.probe_bounds(p, "Watched places")
-	ui.probe_scroll_at(p, {550, 400}, 600)
-	ui.probe_advance(p, 30, 1.0 / 60)
-	testing.expectf(
-		t,
-		ui.probe_bounds(p, "Watched places").y < places.y,
-		"the wheel did not scroll the body: still at %v",
-		places.y,
-	)
+	ui.probe_scroll_at(p, {first.x + 60, first.y + 4}, 400)
+	ui.probe_advance(p, 20, 1.0 / 60)
+	testing.expect(t, ui.probe_bounds(p, "/p0").y < first.y, "the wheel did not scroll the list")
+	for f in fixed {
+		testing.expect_value(t, ui.probe_bounds(p, f.name), f.at)
+	}
 	after, _ := last_tag(p, "Close")
 	testing.expect_value(t, after, footer)
-	testing.expect_value(t, ui.probe_bounds(p, "Monitoring"), dialog)
-	// Scrolled to the end, the last webhook's field is reachable above the footer.
-	ui.probe_scroll_at(p, {550, 400}, 2000)
-	ui.probe_advance(p, 30, 1.0 / 60)
-	field, _ := last_tag(p, "Webhook URL")
-	testing.expectf(t, field.y + field.h <= footer.y, "the webhook field is cut off at %v", field.y + field.h)
 }
 
 // A confirmation names the place or the webhook before it is lost: the click
@@ -701,6 +751,7 @@ stopping_watching_and_removing_a_webhook_are_confirmed :: proc(t: ^testing.T) {
 	// The webhook: asked, named, then removed from its own part of the dialog.
 	ui.probe_advance(p, 30, 1.0 / 60)
 	url :: "https://hooks.example.com/leita"
+	testing.expect(t, open_alerts_and_webhooks(p, true), "the webhooks are opened")
 	testing.expect(t, ui.probe_click_top(p, msg.trf(current(), .Remove_Webhook, url)))
 	ui.probe_advance(p, 30, 1.0 / 60)
 	_, removed := sent(p, command.Remove_Webhook).?
@@ -729,7 +780,7 @@ the_alerts_editor_marks_only_the_field_that_failed :: proc(t: ^testing.T) {
 	p := &s.h.p
 	p.size = {1100, 800}
 	monitor_answer(&s, {scheduler = "systemd", watched = three_places[:1]})
-	testing.expect(t, ui.probe_click_top(p, "Alerts for /home/ann"))
+	testing.expect(t, click_named(p, "Alerts for /home/ann"))
 	ui.probe_advance(p, 30, 1.0 / 60)
 	ui.text_set(&s.m.limit_warn, "80")
 	ui.text_set(&s.m.limit_free, "twenty")
@@ -763,10 +814,11 @@ the_alerts_editor_marks_only_the_field_that_failed :: proc(t: ^testing.T) {
 	testing.expect_value(t, c.min_free, 20_000_000_000)
 }
 
-// The editor's fields have short labels, their units being in the boxes, and the
-// info icon belongs to the editor: it sits over the fields, not on the checkbox.
+// The dialog's fields have short labels, their units being in the boxes, and the
+// info icon belongs to the dialog's caption: it sits beside the checkbox that
+// ends the fields, under them.
 @(test)
-the_alerts_editor_is_headed_and_its_labels_are_short :: proc(t: ^testing.T) {
+the_alerts_dialog_is_headed_and_its_labels_are_short :: proc(t: ^testing.T) {
 	s: Monitor_Rig
 	monitor_open(&s)
 	defer monitor_close(&s)
@@ -774,14 +826,15 @@ the_alerts_editor_is_headed_and_its_labels_are_short :: proc(t: ^testing.T) {
 	p := &s.h.p
 	p.size = {1100, 800}
 	monitor_answer(&s, {scheduler = "systemd", watched = three_places[:1]})
-	testing.expect(t, ui.probe_click_top(p, "Alerts for /home/ann"))
+	testing.expect(t, click_named(p, "Alerts for /home/ann"))
 	ui.probe_advance(p, 30, 1.0 / 60)
 	icon := ui.probe_bounds(p, "About Alerts")
 	warn := ui.probe_bounds(p, tr(.Warn_Used_Label))
 	growth := ui.probe_bounds(p, tr(.Growth_Label))
-	testing.expect(t, icon.h > 0 && warn.h > 0 && growth.h > 0, "the editor is drawn")
-	testing.expectf(t, icon.y + icon.h <= warn.y, "the icon at %v is not over the fields at %v", icon.y, warn.y)
-	testing.expectf(t, growth.y > icon.y + icon.h, "the checkbox is beside the icon")
+	testing.expect(t, icon.h > 0 && warn.h > 0 && growth.h > 0, "the dialog is drawn")
+	testing.expectf(t, icon.y + icon.h > warn.y + warn.h, "the icon at %v is not under the fields at %v", icon.y, warn.y)
+	testing.expectf(t, icon.x > growth.x, "the icon is beside the checkbox")
+	testing.expect(t, ui.probe_tagged(p, "/home/ann"), "the dialog names its place")
 	for label in ([]msg.Msg{.Warn_Used_Label, .Fail_Used_Label, .Min_Free_Label, .Full_Within_Label}) {
 		testing.expectf(t, len(tr(label)) <= 32, "%q is not short", tr(label))
 	}
@@ -807,6 +860,7 @@ copying_a_secret_says_so :: proc(t: ^testing.T) {
 	p.size = {1100, 800}
 	monitor_answer(&s, {on = true, scheduler = "systemd", webhooks = two_hooks[:1]})
 	ui.probe_advance(p, 30, 1.0 / 60)
+	testing.expect(t, open_alerts_and_webhooks(p, true), "the webhooks are opened")
 	testing.expect(t, !ui.probe_tagged(p, tr(.Secret_Copied)))
 	testing.expect(t, ui.probe_click_top(p, msg.trf(current(), .Copy_Secret_Of, two_hooks[0].url)))
 	ui.probe_advance(p, 10, 1.0 / 60)
@@ -814,9 +868,24 @@ copying_a_secret_says_so :: proc(t: ^testing.T) {
 	testing.expect(t, ui.probe_tagged(p, tr(.Secret_Copied)), "the copy is confirmed")
 }
 
-// A locked dialog is one warning with the way out beside it: Buy opens the
-// shop as Licence's does. With scans off, the note of how they would run, which
-// they cannot, is not a second warning.
+// disabled_in is whether the semantics name the control as disabled.
+@(private = "file")
+disabled_in :: proc(said, kind, name: string) -> bool {
+	at := strings.index(said, fmt.tprintf("%s %q", kind, name))
+	if at < 0 {
+		return false
+	}
+	line := said[at:]
+	if nl := strings.index(line, "\n"); nl >= 0 {
+		line = line[:nl]
+	}
+	return strings.contains(line, " disabled")
+}
+
+// A locked dialog is one warning in the status line, with the way out beside the
+// switch: Buy, a secondary button, opens the shop as Licence's does. A note of how
+// scans run is not a second warning, and every control that would change
+// something is disabled, the webhooks' too.
 @(test)
 a_locked_monitoring_dialog_offers_buy_and_one_warning :: proc(t: ^testing.T) {
 	s: Monitor_Rig
@@ -826,19 +895,38 @@ a_locked_monitoring_dialog_offers_buy_and_one_warning :: proc(t: ^testing.T) {
 	p := &s.h.p
 	ui.probe_deliver(p, query.Licence{}, query.Licence_Result{})
 	note := "Scans run only while ann is logged in."
-	monitor_answer(&s, {on = false, scheduler = "systemd", note = note})
+	watched := []query.Watched_Place{{place = "/project", every = .Daily}}
+	monitor_answer(&s, {on = false, scheduler = "systemd", note = note, watched = watched, webhooks = two_hooks[:1]})
 	ui.probe_advance(p, 30, 1.0 / 60)
-	testing.expect(t, ui.probe_tagged(p, tr(.Monitoring_Locked)), "the dialog is locked")
-	testing.expect(t, !ui.probe_tagged(p, note), "scans off and locked: the note is not a second warning")
+	testing.expect(t, ui.probe_tagged(p, tr(.Monitoring_Locked_Short)), "the dialog is locked")
+	testing.expect(t, !ui.probe_tagged(p, note), "the note is not a second warning")
+	testing.expect(t, !ui.probe_tagged(p, tr(.Scans_Off_Places)), "the off-warning is not a second warning")
 	testing.expect_value(t, ui.probe_opened_url(p), "")
 	testing.expect(t, ui.probe_click_top(p, tr(.Buy_Licence)), "Buy is offered")
 	ui.probe_frame(p)
 	testing.expect_value(t, ui.probe_opened_url(p), BUY_URL)
 
-	// Locked but running, the note is state of the running scans.
+	said := ui.probe_semantics(p, context.temp_allocator)
+	testing.expect(t, disabled_in(said, "text field", "Place to watch"), "the field is disabled")
+	testing.expect(t, disabled_in(said, "button", "Watch"), "Watch is disabled")
+	testing.expect(t, disabled_in(said, "combo box", "How often to scan /project"), "the schedule is disabled")
+	testing.expect(t, disabled_in(said, "button", "Alerts for /project"), "the alerts are disabled")
+	testing.expect(t, disabled_in(said, "switch", "Scheduled scans"), "the switch is disabled")
+	testing.expect(t, !disabled_in(said, "button", "Stop watching /project"), "a place can still be removed")
+	testing.expect(t, open_alerts_and_webhooks(p, true), "the webhooks are opened")
+	said = ui.probe_semantics(p, context.temp_allocator)
+	testing.expect(t, disabled_in(said, "text field", "Webhook URL"), "the webhook field is disabled")
+	testing.expect(t, disabled_in(said, "checkbox", tr(.Webhook_Paths)), "Include folder paths is disabled")
+	testing.expect(t, disabled_in(said, "button", msg.trf(current(), .Send_Test_To, two_hooks[0].url)), "Send test is disabled")
+	ui.probe_key(p, .Escape)
+	ui.probe_advance(p, 20, 1.0 / 60)
+
+	// Locked but running, the licence is still the warning, and the switch can turn it off.
 	monitor_answer(&s, {on = true, scheduler = "systemd", note = note, changed = 1})
 	ui.probe_advance(p, 5, 1.0 / 60)
-	testing.expect(t, ui.probe_tagged(p, note), "scans on: the note stays")
+	testing.expect(t, ui.probe_tagged(p, tr(.Monitoring_Locked_Short)), "still locked")
+	said = ui.probe_semantics(p, context.temp_allocator)
+	testing.expect(t, !disabled_in(said, "switch", "Scheduled scans"), "a running monitor can be turned off")
 }
 
 // The field starts with the place scanned now, unless the dialog is locked: its
@@ -882,11 +970,11 @@ a_refusal_is_a_toast_and_moves_nothing :: proc(t: ^testing.T) {
 	monitor_answer(&s, {on = false, scheduler = "systemd", watched = three_places[:1]})
 	ui.probe_advance(p, 30, 1.0 / 60)
 	switch_line := ui.probe_bounds(p, tr(.Scheduled_Scans))
-	places := ui.probe_bounds(p, "Watched places")
-	// The warning that scans are off takes its own slot, held whether it shows or not.
+	places := ui.probe_bounds(p, "Watched places (1)")
+	// The warning that scans are off is the status line's: no slot besides it.
 	testing.expectf(
 		t,
-		places.y - (switch_line.y + switch_line.h) < 60 + tok.CONTROL_SMALL_SIZE + 12,
+		places.y - (switch_line.y + switch_line.h) < 40,
 		"the places are %v under the switch's label: a slot is held open",
 		places.y - (switch_line.y + switch_line.h),
 	)
@@ -894,7 +982,7 @@ a_refusal_is_a_toast_and_moves_nothing :: proc(t: ^testing.T) {
 	monitor_answer(&s, {on = false, scheduler = "systemd", watched = three_places[:1], changed = 1, problem = "no cron"})
 	ui.probe_advance(p, 30, 1.0 / 60)
 	testing.expect(t, ui.probe_tagged(p, "no cron"), "the refusal is said")
-	testing.expect_value(t, ui.probe_bounds(p, "Watched places"), places)
+	testing.expect_value(t, ui.probe_bounds(p, "Watched places (1)"), places)
 }
 
 // The line under the switch says how often scans run without naming the timer,
@@ -919,10 +1007,11 @@ the_scheduler_line_leaves_the_timer_to_the_tooltip :: proc(t: ^testing.T) {
 	testing.expect(t, heard, "the tooltip names the timer")
 }
 
-// A watched place with scheduled scans off is warned of, with the way to turn
-// them on; the warning leaves when they are on, and nothing below it moves.
+// A watched place with scheduled scans off is warned of, in the status line under
+// the switch, which is the way to turn them on: the warning leaves when they
+// are on, and nothing moves.
 @(test)
-a_watched_place_with_scans_off_is_warned_of_with_a_turn_on :: proc(t: ^testing.T) {
+a_watched_place_with_scans_off_is_warned_of_in_the_status_line :: proc(t: ^testing.T) {
 	s: Monitor_Rig
 	monitor_open(&s)
 	defer monitor_close(&s)
@@ -938,16 +1027,17 @@ a_watched_place_with_scans_off_is_warned_of_with_a_turn_on :: proc(t: ^testing.T
 	monitor_answer(&s, {on = false, scheduler = "systemd", watched = watched})
 	ui.probe_advance(p, 30, 1.0 / 60)
 	testing.expect(t, ui.probe_tagged(p, warning), "a place with a frequency and the switch off")
-	places := ui.probe_bounds(p, "Watched places")
-	alerts := ui.probe_bounds(p, "Recent alerts")
-	testing.expect(t, ui.probe_click_top(p, "Turn on"), "the warning's action")
+	testing.expect(t, !ui.probe_tagged(p, "Turn on"), "no second button for the switch")
+	field := ui.probe_bounds(p, tr(.Watch_Place))
+	dialog := ui.probe_bounds(p, "Monitoring")
+	testing.expect(t, ui.probe_click_top(p, "Scheduled scans"), "the switch is the action")
 	c, ok := sent(p, command.Monitoring).?
 	testing.expect(t, ok && c.on, "turns scheduled scans on")
 	ui.probe_advance(p, 30, 1.0 / 60)
 	testing.expect_value(t, say_switch(p), "On")
 	testing.expect(t, !ui.probe_tagged(p, warning), "the warning goes at once")
-	testing.expect_value(t, ui.probe_bounds(p, "Watched places"), places)
-	testing.expect_value(t, ui.probe_bounds(p, "Recent alerts"), alerts)
+	testing.expect_value(t, ui.probe_bounds(p, tr(.Watch_Place)), field)
+	testing.expect_value(t, ui.probe_bounds(p, "Monitoring"), dialog)
 	monitor_answer(&s, {on = true, scheduler = "systemd", watched = watched, changed = 1})
 	ui.probe_advance(p, 30, 1.0 / 60)
 	testing.expect(t, !ui.probe_tagged(p, warning), "and stays gone")
@@ -963,7 +1053,7 @@ the_alerts_caption_says_what_warn_and_alert_are :: proc(t: ^testing.T) {
 	p := &s.h.p
 	watched := []query.Watched_Place{{place = "/project", every = .Daily}}
 	monitor_answer(&s, {scheduler = "systemd", watched = watched})
-	testing.expect(t, ui.probe_click_top(p, "Alerts for /project"))
+	testing.expect(t, click_named(p, "Alerts for /project"))
 	ui.probe_advance(p, 30, 1.0 / 60)
 	testing.expect(t, hover_tip(p, "About Alerts"))
 	heard := false
@@ -984,7 +1074,7 @@ saving_the_alerts_editor_is_confirmed_by_a_toast :: proc(t: ^testing.T) {
 	p := &s.h.p
 	p.size = {1100, 800}
 	monitor_answer(&s, {scheduler = "systemd", watched = three_places[:1]})
-	testing.expect(t, ui.probe_click_top(p, "Alerts for /home/ann"))
+	testing.expect(t, click_named(p, "Alerts for /home/ann"))
 	ui.probe_advance(p, 30, 1.0 / 60)
 	ui.text_set(&s.m.limit_fail, "90")
 	ui.probe_advance(p, 3, 1.0 / 60)
@@ -996,7 +1086,7 @@ saving_the_alerts_editor_is_confirmed_by_a_toast :: proc(t: ^testing.T) {
 	testing.expect(t, ui.probe_tagged(p, "Alerts saved"), "kept: the toast says so")
 
 	// A refusal is the error toast alone.
-	testing.expect(t, ui.probe_click_top(p, "Alerts for /home/ann"))
+	testing.expect(t, click_named(p, "Alerts for /home/ann"))
 	ui.probe_advance(p, 30, 1.0 / 60)
 	testing.expect(t, ui.probe_click_top(p, "Save"))
 	ui.probe_advance(p, 3, 1.0 / 60)
@@ -1004,4 +1094,210 @@ saving_the_alerts_editor_is_confirmed_by_a_toast :: proc(t: ^testing.T) {
 	ui.probe_advance(p, 10, 1.0 / 60)
 	testing.expect(t, ui.probe_tagged(p, "no"))
 	testing.expect_value(t, s.m.limits_saving, false)
+}
+
+// has_tag_containing is whether any tag drawn has text in it.
+@(private = "file")
+has_tag_containing :: proc(p: ^ui.Probe, words: string) -> bool {
+	for tag in ui.probe_current(p).tags {
+		if strings.contains(tag.name, words) {
+			return true
+		}
+	}
+	return false
+}
+
+// The Alerts button opens a dialog of its own with the six alerts, Cancel and
+// Save, Save the one Primary; Save sends the change and closes it, and the place's
+// row says what it is now alerted at. Escape, or Cancel, goes back to Monitoring.
+@(test)
+the_alerts_dialog_saves_and_the_row_shows_the_thresholds :: proc(t: ^testing.T) {
+	s: Monitor_Rig
+	monitor_open(&s)
+	defer monitor_close(&s)
+
+	p := &s.h.p
+	p.size = {1100, 800}
+	new_place := []query.Watched_Place{{place = "/project", every = .Daily}}
+	monitor_answer(&s, {scheduler = "systemd", watched = new_place})
+	ui.probe_advance(p, 30, 1.0 / 60)
+	testing.expect(t, ui.probe_tagged(p, "Not scanned yet"), "no place alerts yet: the row says nothing of them")
+
+	testing.expect(t, click_named(p, "Alerts for /project"))
+	ui.probe_advance(p, 30, 1.0 / 60)
+	testing.expect(t, s.m.limits_open, "the dialog is open")
+	testing.expect(t, ui.probe_tagged(p, tr(.Warn_Used_Label)), "its fields are drawn")
+	said := ui.probe_semantics(p, context.temp_allocator)
+	testing.expect(t, strings.contains(said, `dialog "Alerts"`), said)
+	testing.expect_value(t, ui.probe_focus_name(p), tr(.Warn_Used_Label))
+
+	// Escape closes it and leaves Monitoring.
+	ui.probe_key(p, .Escape)
+	ui.probe_advance(p, 20, 1.0 / 60)
+	testing.expect(t, !s.m.limits_open && s.m.monitor_open, "Escape goes back to Monitoring")
+	_, saved := sent(p, command.Watch).?
+	testing.expect(t, !saved, "Escape sends nothing")
+
+	// Cancel does as much.
+	testing.expect(t, click_named(p, "Alerts for /project"))
+	ui.probe_advance(p, 30, 1.0 / 60)
+	testing.expect(t, ui.probe_click_top(p, "Cancel"))
+	ui.probe_advance(p, 20, 1.0 / 60)
+	testing.expect(t, !s.m.limits_open && s.m.monitor_open, "Cancel goes back to Monitoring")
+
+	// Save sends the six, closes, and once the host has kept them the row says so.
+	testing.expect(t, click_named(p, "Alerts for /project"))
+	ui.probe_advance(p, 30, 1.0 / 60)
+	ui.text_set(&s.m.limit_warn, "80")
+	ui.text_set(&s.m.limit_fail, "95")
+	ui.probe_advance(p, 3, 1.0 / 60)
+	testing.expect(t, s.m.limits_open, "the dialog is open again")
+	testing.expect_value(t, ui.text_string(&s.m.limit_warn), "80")
+	testing.expect(t, ui.probe_click_top(p, "Save"))
+	c, ok := sent(p, command.Watch).?
+	testing.expect(t, ok, "Save sends the change")
+	ui.probe_advance(p, 20, 1.0 / 60)
+	testing.expect_value(t, c.warn_used, 80)
+	testing.expect_value(t, c.fail_used, 95)
+	testing.expect(t, !s.m.limits_open && s.m.monitor_open, "Save goes back to Monitoring")
+	kept := []query.Watched_Place{{place = "/project", every = .Daily, warn_used = 80, fail_used = 95}}
+	monitor_answer(&s, {scheduler = "systemd", watched = kept, changed = 1})
+	ui.probe_advance(p, 20, 1.0 / 60)
+	testing.expect(t, ui.probe_tagged(p, "Alerts saved"), "the toast says so")
+	testing.expect(t, has_tag_containing(p, "Not scanned yet · Alerts 80% / 95%"), "the row shows the thresholds")
+}
+
+// Alerts and webhooks are one button on the heading of the places, and a dialog
+// of two parts, one at a time: the alerts raised, and the webhooks. Escape goes back.
+@(test)
+alerts_and_webhooks_open_in_a_dialog_of_their_own :: proc(t: ^testing.T) {
+	s: Monitor_Rig
+	monitor_open(&s)
+	defer monitor_close(&s)
+
+	p := &s.h.p
+	p.size = {1100, 800}
+	alerts := []query.Raised_Alert{{raised = 1700000000, text = "/mnt/backup is 91% used"}}
+	monitor_answer(&s, {on = true, scheduler = "systemd", alerts = alerts, webhooks = two_hooks[:1]})
+	ui.probe_advance(p, 30, 1.0 / 60)
+	testing.expect(t, !ui.probe_tagged(p, "/mnt/backup is 91% used"), "the alerts are not on Monitoring")
+	testing.expect(t, !ui.probe_tagged(p, "Webhook URL"), "nor is the webhooks' field")
+
+	testing.expect(t, open_alerts_and_webhooks(p))
+	testing.expect(t, s.m.hooks_open, "the dialog is open")
+	testing.expect(t, ui.probe_tagged(p, "/mnt/backup is 91% used"), "the alerts are its first part")
+	testing.expect(t, !ui.probe_tagged(p, "Webhook URL"), "the webhooks are the second")
+	testing.expect(t, ui.probe_click_top(p, "Webhooks"))
+	ui.probe_advance(p, 20, 1.0 / 60)
+	testing.expect(t, ui.probe_tagged(p, "Webhook URL"), "the webhooks' field")
+	testing.expect(t, ui.probe_tagged(p, two_hooks[0].url), "the webhook is listed")
+	testing.expect(t, !ui.probe_tagged(p, "/mnt/backup is 91% used"), "the alerts are not")
+	ui.probe_key(p, .Escape)
+	ui.probe_advance(p, 20, 1.0 / 60)
+	testing.expect(t, !s.m.hooks_open && s.m.monitor_open, "Escape goes back to Monitoring")
+
+	// No alerts says so, in the list's place.
+	monitor_answer(&s, {on = true, scheduler = "systemd", changed = 1})
+	testing.expect(t, open_alerts_and_webhooks(p))
+	testing.expect(t, ui.probe_click_top(p, "Recent alerts"))
+	ui.probe_advance(p, 20, 1.0 / 60)
+	testing.expect(t, ui.probe_tagged(p, tr(.Alerts_None)), "an empty list says so")
+}
+
+// The keyboard starts in the field when no place is watched, otherwise on the
+// dialog's first control.
+@(test)
+the_keyboard_starts_in_the_field_with_no_place :: proc(t: ^testing.T) {
+	for places in ([]int{0, 1}) {
+		s: Monitor_Rig
+		monitor_open(&s)
+		defer monitor_close(&s)
+
+		p := &s.h.p
+		s.m.monitor_open = false
+		ui.probe_advance(p, 5, 1.0 / 60)
+		s.m.monitor_open = true
+		s.m.monitor_drawn = false
+		watched := three_places[:places]
+		monitor_answer(&s, {on = true, scheduler = "systemd", watched = watched})
+		ui.probe_advance(p, 20, 1.0 / 60)
+		want := "Place to watch" if places == 0 else "Close"
+		testing.expect_value(t, ui.probe_focus_name(p), want)
+	}
+}
+
+// Tab reaches every control of the dialog, in an order that follows the page,
+// and comes round again: nothing is out of the tab order, and nothing that
+// is on the page is out of reach.
+@(test)
+tab_reaches_every_control :: proc(t: ^testing.T) {
+	s: Monitor_Rig
+	monitor_open(&s)
+	defer monitor_close(&s)
+
+	p := &s.h.p
+	p.size = {1100, 800}
+	watched := []query.Watched_Place{{place = "/project", every = .Daily}}
+	monitor_answer(&s, {on = true, scheduler = "systemd", recorder_shown = true, watched = watched})
+	ui.probe_advance(p, 20, 1.0 / 60)
+	ui.text_set(&s.m.watch_text, "/top")
+	ui.probe_advance(p, 3, 1.0 / 60)
+
+	seen := make(map[string]bool, 16, context.temp_allocator)
+	for _ in 0 ..< 40 {
+		ui.probe_key(p, .Tab)
+		ui.probe_advance(p, 2, 1.0 / 60)
+		seen[strings.clone(ui.probe_focus_name(p), context.temp_allocator)] = true
+	}
+	for name in ([]string {
+			"Close",
+			"About Scheduled scans",
+			"Scheduled scans",
+			"Alerts and webhooks",
+			"How often to scan /project",
+			"Alerts", // the button, named for its place by the semantics
+			"Stop watching /project",
+			"Place to watch",
+			"Choose a folder to watch",
+			"Watch",
+			"About Record changes as they happen",
+			"Record changes as they happen",
+		}) {
+		testing.expectf(t, seen[name], "Tab does not reach %q: reached %v", name, seen)
+	}
+}
+
+// Tab in a sub-dialog reaches every one of its controls, and Escape goes back to
+// the Monitoring dialog with the keyboard on the button that opened it.
+@(test)
+a_sub_dialog_traps_the_keyboard_and_escape_returns :: proc(t: ^testing.T) {
+	s: Monitor_Rig
+	monitor_open(&s)
+	defer monitor_close(&s)
+
+	p := &s.h.p
+	p.size = {1100, 800}
+	watched := []query.Watched_Place{{place = "/project", every = .Daily}}
+	monitor_answer(&s, {on = true, scheduler = "systemd", watched = watched})
+	ui.probe_advance(p, 20, 1.0 / 60)
+	testing.expect(t, click_named(p, "Alerts for /project"))
+	ui.probe_advance(p, 30, 1.0 / 60)
+	seen := make(map[string]bool, 16, context.temp_allocator)
+	for _ in 0 ..< 24 {
+		ui.probe_key(p, .Tab)
+		ui.probe_advance(p, 2, 1.0 / 60)
+		seen[strings.clone(ui.probe_focus_name(p), context.temp_allocator)] = true
+	}
+	for name in ([]string{tr(.Warn_Used_Label), tr(.Fail_Used_Label), tr(.Min_Free_Label), tr(.Full_Within_Label), tr(.Growth_Label), "About Alerts", "Cancel", "Save", "Close"}) {
+		testing.expectf(t, seen[name], "Tab does not reach %q in the alerts dialog: reached %v", name, seen)
+	}
+	testing.expect(t, !seen["Scheduled scans"] && !seen["Place to watch"], "the keyboard left the dialog")
+	ui.probe_key(p, .Escape)
+	ui.probe_advance(p, 20, 1.0 / 60)
+	testing.expect(t, s.m.monitor_open && !s.m.limits_open, "back at Monitoring")
+	said := ui.probe_semantics(p, context.temp_allocator)
+	testing.expect(t, strings.contains(said, `dialog "Monitoring"`) && !strings.contains(said, `dialog "Alerts"`), said)
+	// The keyboard is on the dialog, where it was when the Alerts button was pressed.
+	name := ui.probe_focus_name(p)
+	testing.expectf(t, name == "Alerts" || name == "Close", "the keyboard is on %q", name)
 }

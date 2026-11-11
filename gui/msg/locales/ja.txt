@@ -377,13 +377,13 @@ reader_failed = 読み取りを開始できませんでした
 
 monitoring = モニタリング
 monitoring_locked = 30 日間の試用期間が終了したため、モニタリングにはライセンスが必要です。オフにすることと場所の削除は引き続き可能です。
+monitoring_locked_short = 定期スキャンにはライセンスが必要です。
 scheduled_scans = 定期スキャン
 monitoring_explain = {0} は閉じている間、下の各場所をそれぞれのスケジュールで穏やかにスキャンし、変化がわかるよう毎回のスキャンを保存します。オフの間は何も実行されません。
 monitoring_through = {0} は 1 時間ごとに確認し、各場所をそれぞれのペースでスキャンします。
 scans_off_places = 定期スキャンがオフのため、監視中の場所はスキャンされません。
-turn_on = オンにする
 monitoring_scheduler = {0} が 1 時間ごとに実行します。
-watched_places = 監視中の場所
+watched_count = 監視中の場所 ({0})
 watched_none = まだ監視している場所はありません。
 every_hourly = 1 時間ごと
 every_daily = 毎日
@@ -394,7 +394,7 @@ stop_watching_title = この場所の監視をやめますか？
 stop_watching_body = {0} はスキャンされなくなり、スケジュールとアラートの上限も破棄されます。
 stop_watching_confirm = 監視をやめる
 not_scanned_yet = まだスキャンしていません
-last_scanned = {0} にスキャン: {1}、{2} 秒
+last_scanned = 前回のスキャン {0} · {1}
 last_scan_failed = {0} のスキャンに失敗しました: {1}
 watch_placeholder = 監視するフォルダーまたはドライブ
 watch_place = 監視する場所
@@ -409,6 +409,8 @@ monitor_linger_unknown = linger の状態が不明なため、ログアウト後
 record_changes = 変更をその場で記録
 record_changes_explain = Linux では、{0} はどのフォルダーが変わったかを記録し、スキャンでそのフォルダーだけを読み取れます。オンにすると小さなシステムサービス leita-journal をインストールし、管理者権限が必要です。オフにすると削除します。
 record_changes_stopped = 記録サービスはインストールされていますが実行されていません。理由は systemctl status leita-journal.service で確認できます。
+record_changes_stopped_short = 停止中
+record_changes_running = 実行中
 record_changes_failed = 記録サービスを変更できませんでした: {0}
 
 alert_warn_used = {0} のディスク使用率が {1} になり、警告の {2} を超えました。
@@ -435,6 +437,8 @@ save = 保存
 recent_alerts = 最近のアラート
 alerts_none = まだアラートはありません。
 alerting = アラート
+place_alerts = アラート {0}
+place_alerts_other = アラート設定あり
 monitoring_through_off = {0} は 1 時間ごとに確認し、各場所をそれぞれのペースでスキャンすることになります。
 monitoring_scheduler_off = {0} が 1 時間ごとに実行することになります。
 activity = アクティビティ
@@ -450,7 +454,10 @@ record_yesterday = 昨日
 copy_path = パスをコピー
 
 webhooks = Webhook
-webhooks_explain = {0} は新しいアラートをスキャンの概要とともに、ここで追加したサーバーにだけ https で送信します。場所の中のフォルダーのパスは、許可しない限り送信しません。各リクエストには X-Leita-Timestamp と X-Leita-Signature が付きます。署名は sha256= に続く、タイムスタンプ、ピリオド、本文の HMAC-SHA256 (鍵は Webhook のシークレット) です。
+webhooks_explain = {0} は、スキャンの概要を https でこれらのサーバーにだけ送信します。フォルダーのパスは、許可しない限り送信しません。
+alerts_webhooks = アラートと Webhook
+webhooks_sends = 新しいアラートはすべてこれらのサーバーに送信されます。
+webhooks_signing = 各リクエストには署名が付きます。X-Leita-Timestamp と X-Leita-Signature があり、署名は sha256= に続く、タイムスタンプ、ピリオド、本文の HMAC-SHA256 (鍵はこの Webhook のシークレット) です。
 webhooks_none = まだ Webhook はありません。
 webhook_url = Webhook の URL
 webhook_url_placeholder = https://example.com/leita

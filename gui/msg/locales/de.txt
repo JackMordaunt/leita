@@ -396,13 +396,13 @@ reader_failed = der Lesevorgang konnte nicht gestartet werden
 
 monitoring = Überwachung
 monitoring_locked = Nach Ablauf der 30-tägigen Testphase erfordert die Überwachung eine Lizenz. Sie lässt sich weiterhin ausschalten, und Orte lassen sich entfernen.
+monitoring_locked_short = Geplante Scans erfordern eine Lizenz.
 scheduled_scans = Geplante Scans
 monitoring_explain = {0} scannt jeden Ort unten nach seinem Zeitplan, während es geschlossen ist, schonend, und behält jeden Scan, damit Sie sehen, was sich geändert hat. Solange dies aus ist, läuft nichts.
 monitoring_through = {0} prüft stündlich und scannt jeden Ort in seinem eigenen Takt.
 scans_off_places = Geplante Scans sind aus, daher werden überwachte Orte nicht gescannt.
-turn_on = Einschalten
 monitoring_scheduler = Stündlich ausgeführt vom {0}.
-watched_places = Überwachte Orte
+watched_count = Überwachte Orte ({0})
 watched_none = Noch wird kein Ort überwacht.
 every_hourly = Stündlich
 every_daily = Täglich
@@ -413,7 +413,7 @@ stop_watching_title = Überwachung dieses Ortes beenden?
 stop_watching_body = {0} wird nicht mehr gescannt, und Zeitplan und Alarmgrenzen werden verworfen.
 stop_watching_confirm = Nicht mehr überwachen
 not_scanned_yet = Noch nicht gescannt
-last_scanned = Gescannt {0}: {1} in {2} s
+last_scanned = Letzter Scan {0} · {1}
 last_scan_failed = Der Scan am {0} ist fehlgeschlagen: {1}
 watch_placeholder = Ein Ordner oder Laufwerk zum Überwachen
 watch_place = Zu überwachender Ort
@@ -428,6 +428,8 @@ monitor_linger_unknown = Der Linger-Zustand ist unbekannt, daher ist nicht bekan
 record_changes = Änderungen aufzeichnen, sobald sie geschehen
 record_changes_explain = {0} kann unter Linux mitschreiben, welche Ordner sich ändern, damit ein Scan nur diese liest. Einschalten installiert einen kleinen Systemdienst, leita-journal, und braucht Administratorrechte; Ausschalten entfernt ihn.
 record_changes_stopped = Der Aufzeichner ist installiert, läuft aber nicht: systemctl status leita-journal.service sagt, warum.
+record_changes_stopped_short = Läuft nicht
+record_changes_running = Läuft
 record_changes_failed = Der Aufzeichner konnte nicht geändert werden: {0}
 
 alert_warn_used = Der Datenträger unter {0} ist zu {1} belegt, über der Warnschwelle von {2}.
@@ -455,6 +457,8 @@ save = Speichern
 recent_alerts = Letzte Warnungen
 alerts_none = Noch keine Warnungen.
 alerting = Warnung
+place_alerts = Warnungen {0}
+place_alerts_other = Warnungen gesetzt
 monitoring_through_off = {0} würde stündlich prüfen und jeden Ort in seinem eigenen Takt scannen.
 monitoring_scheduler_off = Würde stündlich ausgeführt vom {0}.
 activity = Aktivität
@@ -470,7 +474,10 @@ record_yesterday = Gestern
 copy_path = Pfad kopieren
 
 webhooks = Webhooks
-webhooks_explain = {0} sendet jede neue Warnung mit einer Zusammenfassung des Scans an die Server, die Sie hier hinzufügen, über https, und sonst nirgendwohin. Ordnerpfade innerhalb eines Orts bleiben draußen, solange Sie sie nicht erlauben. Jede Anfrage trägt X-Leita-Timestamp und X-Leita-Signature: sha256= und den HMAC-SHA256 mit dem Geheimnis des Webhooks über Zeitstempel, einen Punkt und den Inhalt.
+webhooks_explain = {0} sendet eine Scan-Zusammenfassung über https nur an diese Server; Ordnerpfade bleiben draußen, solange Sie sie nicht erlauben.
+alerts_webhooks = Warnungen und Webhooks
+webhooks_sends = Jede neue Warnung geht an diese Server.
+webhooks_signing = Jede Anfrage ist signiert: X-Leita-Timestamp und X-Leita-Signature: sha256= und der HMAC-SHA256 über Zeitstempel, einen Punkt und den Inhalt, mit dem Geheimnis dieses Webhooks.
 webhooks_none = Noch kein Webhook.
 webhook_url = Webhook-URL
 webhook_url_placeholder = https://example.com/leita

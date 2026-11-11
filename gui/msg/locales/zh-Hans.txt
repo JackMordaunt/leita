@@ -376,13 +376,13 @@ reader_failed = 无法启动读取器
 
 monitoring = 监控
 monitoring_locked = 30 天试用期已结束，监控需要许可证。仍可关闭监控并移除位置。
+monitoring_locked_short = 定时扫描需要许可证。
 scheduled_scans = 定时扫描
 monitoring_explain = {0} 关闭时会按各自的计划温和地扫描下列每个位置，并保留每次扫描，方便你查看变化。关闭此项时不会运行任何内容。
 monitoring_through = {0} 每小时检查一次，并按各自的节奏扫描每个位置。
 scans_off_places = 定时扫描已关闭，因此被监控的位置不会被扫描。
-turn_on = 开启
 monitoring_scheduler = 由 {0} 每小时运行一次。
-watched_places = 监控的位置
+watched_count = 监控的位置（{0}）
 watched_none = 尚未监控任何位置。
 every_hourly = 每小时
 every_daily = 每天
@@ -393,7 +393,7 @@ stop_watching_title = 停止监控此位置？
 stop_watching_body = 将不再扫描 {0}，其计划和报警阈值也会被清除。
 stop_watching_confirm = 停止监控
 not_scanned_yet = 尚未扫描
-last_scanned = {0} 扫描：{1}，用时 {2} 秒
+last_scanned = 上次扫描 {0} · {1}
 last_scan_failed = {0} 的扫描失败：{1}
 watch_placeholder = 要监控的文件夹或驱动器
 watch_place = 要监控的位置
@@ -408,6 +408,8 @@ monitor_linger_unknown = linger 状态未知，因此无法确定定时扫描在
 record_changes = 实时记录更改
 record_changes_explain = 在 Linux 上，{0} 可以记录哪些文件夹发生了变化，让扫描只读取这些文件夹。开启会安装一个小型系统服务 leita-journal，需要管理员权限；关闭会将其移除。
 record_changes_stopped = 记录服务已安装但未运行：systemctl status leita-journal.service 会说明原因。
+record_changes_stopped_short = 未运行
+record_changes_running = 运行中
 record_changes_failed = 无法更改记录服务：{0}
 
 alert_warn_used = {0} 所在磁盘已用 {1}，超过 {2} 的警告线。
@@ -434,6 +436,8 @@ save = 保存
 recent_alerts = 最近的警报
 alerts_none = 暂无警报。
 alerting = 警报
+place_alerts = 警报 {0}
+place_alerts_other = 已设置警报
 monitoring_through_off = {0} 将每小时检查一次，并按各自的节奏扫描每个位置。
 monitoring_scheduler_off = 将由 {0} 每小时运行一次。
 activity = 活动
@@ -449,7 +453,10 @@ record_yesterday = 昨天
 copy_path = 复制路径
 
 webhooks = Webhook
-webhooks_explain = {0} 会通过 https 将每条新警报连同扫描摘要发送到你在此添加的服务器，不会发往其他任何地方。除非你允许，否则不会发送位置内的文件夹路径。每个请求都带有 X-Leita-Timestamp 和 X-Leita-Signature：sha256= 加上以 Webhook 密钥对时间戳、句点和正文计算的 HMAC-SHA256。
+webhooks_explain = {0} 仅通过 https 将扫描摘要发送到这些服务器；除非你允许，否则不会发送文件夹路径。
+alerts_webhooks = 警报和 Webhook
+webhooks_sends = 每条新警报都会发送到这些服务器。
+webhooks_signing = 每个请求都已签名：带有 X-Leita-Timestamp 和 X-Leita-Signature：sha256= 加上以此 Webhook 密钥对时间戳、句点和正文计算的 HMAC-SHA256。
 webhooks_none = 尚无 Webhook。
 webhook_url = Webhook URL
 webhook_url_placeholder = https://example.com/leita
