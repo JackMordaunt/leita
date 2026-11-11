@@ -484,6 +484,8 @@ activity_renamed = Rinominato in {0}
 activity_trashed = Spostato nel Cestino
 activity_deleted = Eliminato in modo definitivo
 activity_emptied = Eliminato definitivamente dal Cestino
+record_today = Oggi
+record_yesterday = Ieri
 copy_path = Copia percorso
 
 webhooks = Webhook

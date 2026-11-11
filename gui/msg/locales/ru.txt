@@ -505,6 +505,8 @@ activity_renamed = Переименовано в {0}
 activity_trashed = Перемещено в Корзину
 activity_deleted = Удалено навсегда
 activity_emptied = Удалено из Корзины навсегда
+record_today = Сегодня
+record_yesterday = Вчера
 copy_path = Копировать путь
 
 webhooks = Веб-хуки

@@ -445,6 +445,8 @@ activity_renamed = {0} に名前を変更
 activity_trashed = ゴミ箱に移動しました
 activity_deleted = 完全に削除しました
 activity_emptied = ゴミ箱から完全に削除しました
+record_today = 今日
+record_yesterday = 昨日
 copy_path = パスをコピー
 
 webhooks = Webhook

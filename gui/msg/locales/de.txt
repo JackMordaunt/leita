@@ -465,6 +465,8 @@ activity_renamed = Umbenannt in {0}
 activity_trashed = In den Papierkorb verschoben
 activity_deleted = Endgültig gelöscht
 activity_emptied = Aus dem Papierkorb endgültig gelöscht
+record_today = Heute
+record_yesterday = Gestern
 copy_path = Pfad kopieren
 
 webhooks = Webhooks

@@ -318,9 +318,10 @@ text_width :: proc(
 
 /*
 cut_path is path, or when it is wider than room, cut short so it fits: its last
-name kept whole, since that names the folder, and the way to it cut in the middle,
-by letters rather than names, since the names above are what tell one folder from
-another of the same name. Bisects on the letters kept. It measures at size, which
+name kept whole, since that names the folder, and the folder it is in too where
+they fit, and the way to them cut in the middle, by letters rather than names,
+since the names above are what tell one folder from another of the same name.
+Bisects on the letters kept. It measures at size, which
 is the size the path is drawn in.
 */
 @(private)
@@ -343,6 +344,14 @@ cut_path :: proc(
 		return middle_cut(gtx, path, st, room)
 	}
 	way, last := path[:at], path[at:]
+	// The name and the folder it is in are what tell one path from another, so
+	// they are kept whole where they fit, and the cut falls earlier in the path.
+	if before := strings.last_index_any(way, separators); before > 0 {
+		keep := strings.concatenate({"…", path[before:]}, gtx.allocator)
+		if fits(gtx, keep, st, room) {
+			way, last = path[:before], path[before:]
+		}
+	}
 	cut :: proc(gtx: ^ui.Ctx, way, last: string, keep: int) -> string {
 		head := keep / 2
 		tail := len(way) - (keep - head)

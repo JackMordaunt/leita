@@ -1,9 +1,11 @@
 package leita_view
 
+import "core:fmt"
 import "core:time"
 
 import "jm:timefmt"
 import "jm:ui"
+import "jm:ui/ops"
 import "jm:ui/primer"
 
 import "../../human"
@@ -12,26 +14,34 @@ import "../query"
 
 /*
 Activity: Activity in the settings menu opens a dialog that lists what leita
-changed on disk at the person's request, newest first, as `leita history` does:
-when, in the local time zone, what, how much, and why it failed when it did.
-A row's Copy path puts its path on the clipboard, for a message to whoever
-asks what happened to a folder.
+changed on disk at the person's request, newest first, as `leita history` does,
+under a heading for each day, Today and Yesterday by name: when, in the local
+time zone, what, how much, and why it failed when it did. A row's Copy path puts
+its path on the clipboard, for a message to whoever asks what happened to a
+folder; it shows while the pointer is over the row or the keyboard is on it.
 
 The record is the host's to read, from the store the scans are kept in; the
 dialog asks for it only while it is open, so a deletion made with it open
 appears at once.
 */
 
-// RECORD_ROWS is how many rows the dialog shows at once; the rest scroll.
+// RECORD_ROWS is how many lines the dialog shows at once, day headings and rows
+// alike; the rest scroll.
 RECORD_ROWS :: 8
 
-// RECORD_ROW is the height of a row: the path over what came of it, with room
-// between.
-RECORD_ROW :: f32(52)
+// RECORD_ROW is the height of every line of the list, which a list needs to be
+// one height: a row, the path over what came of it, or a day's heading.
+RECORD_ROW :: f32(48)
 
-// RECORD_WHEN is the room a row's time has, in the dialog's layout; the sizes
-// beside it are shorter than this.
-RECORD_WHEN :: f32(132)
+// RECORD_TIME is the room a row's time has: HH:MM in small type.
+RECORD_TIME :: f32(40)
+
+// RECORD_ICON is the side of the icons a row carries: what was done, and that it
+// failed.
+RECORD_ICON :: f32(16)
+
+// RECORD_GAP is the space between a row's parts.
+RECORD_GAP :: f32(12)
 
 // RECORD_ROOM is the width a path has under the unavailable record's warning: an
 // XLarge dialog's 640px, less the padding of its body.
@@ -40,9 +50,26 @@ RECORD_ROOM :: f32(640 - 2 * 16)
 // RECORD_COPY is the room Copy path takes: a medium icon button.
 RECORD_COPY :: f32(32)
 
+// RECORD_CHROME is what the dialog takes of the window besides its list: 64px
+// above it, the header, the footer and the padding of the body, and the 48px
+// the dialog leaves clear below.
+RECORD_CHROME :: f32(64 + 150 + 48)
+
+// RECORD_DAY is how long a day is, for the number of a day.
+RECORD_DAY :: i64(86_400)
+
+// Record_Entry is a line of the list: a day's heading, or the action at index.
+Record_Entry :: struct {
+	header: bool,
+	index:  int, // the action, for a row
+	day:    i64, // the local day, for a heading, as record_day numbers it
+}
+
 @(private)
 Record_List :: struct {
-	r: ^query.Record_Result,
+	r:       ^query.Record_Result,
+	entries: []Record_Entry,
+	now:     i64, // the clock the headings say Today by
 }
 
 // record_dialog is Activity, over everything while it is open.
@@ -89,7 +116,12 @@ record_unavailable :: proc(gtx: ^ui.Ctx, r: ^query.Record_Result) {
 	primer.inline_message(gtx, tr(.Activity_Unavailable), .Warning)
 	muted := primer.color(.Fg_Color_Muted)
 	if r.store != "" {
-		primer.text(gtx, cut_path(gtx, safe(gtx, r.store), RECORD_ROOM), .Small, color = muted)
+		primer.text(
+			gtx,
+			cut_path(gtx, safe(gtx, r.store), RECORD_ROOM, size = .Small),
+			.Small,
+			color = muted,
+		)
 	}
 	if r.why != "" {
 		primer.text(gtx, safe(gtx, r.why), .Small, color = muted)
@@ -101,80 +133,278 @@ record_unavailable :: proc(gtx: ^ui.Ctx, r: ^query.Record_Result) {
 	}
 }
 
-// record_list is the rows, set in a list of RECORD_ROWS rows or fewer, of which
-// only those in view are laid out: the record keeps a thousand.
-@(private)
-record_list :: proc(gtx: ^ui.Ctx, m: ^Model, r: ^query.Record_Result) {
-	cs := gtx.constraints
-	rows := min(len(r.actions), RECORD_ROWS)
-	height := RECORD_ROW * f32(rows)
-	if !ui.sized(gtx, {min = {cs.min.x, height}, max = {cs.max.x, height}}) {
-		return
+// record_day is the number of the local day that unix falls in: whole days since
+// 1970-01-01 as the time zone then kept them, so that two instants share it
+// exactly when they share a date on the wall.
+record_day :: proc(unix: i64) -> i64 {
+	local := unix + i64(timefmt.local_parts(time.unix(unix, 0)).offset)
+	day := local / RECORD_DAY
+	if local % RECORD_DAY < 0 {
+		day -= 1
 	}
-	list := Record_List{r}
-	ui.list(gtx, &m.record_list, len(r.actions), record_row, &list)
+	return day
 }
 
-// record_row draws row i of the record: its time, its path cut to the room the
-// size and Copy path leave, and under the path how it went, if it did not go
-// well or was a rename.
+// record_day_text names the day numbered day, as the clock now stands: Today,
+// Yesterday, or the date, day month year, in the order of the language in use.
+record_day_text :: proc(day, now: i64, allocator := context.temp_allocator) -> string {
+	switch record_day(now) - day {
+	case 0:
+		return tr(.Record_Today)
+	case 1:
+		return tr(.Record_Yesterday)
+	}
+	y, mon, d := time.date(time.unix(day * RECORD_DAY, 0))
+	return date_text(d, mon, fmt.tprint(y), .Date_Year, allocator)
+}
+
+// record_entries lays the actions out as lines, a heading ahead of the first of
+// each day: the record is newest first, so a day's actions are together.
+record_entries :: proc(entries: ^[dynamic]Record_Entry, actions: []query.Action) {
+	clear(entries)
+	last: i64
+	for a, i in actions {
+		day := record_day(a.taken)
+		if i == 0 || day != last {
+			append(entries, Record_Entry{header = true, day = day})
+			last = day
+		}
+		append(entries, Record_Entry{index = i})
+	}
+}
+
+// record_list is the lines, set in a list of RECORD_ROWS or fewer, and of fewer
+// where the window is too short for the dialog to keep clear of its edge; only
+// those in view are laid out: the record keeps a thousand.
+@(private)
+record_list :: proc(gtx: ^ui.Ctx, m: ^Model, r: ^query.Record_Result) {
+	// The lines are worked out again when the record changes, not every frame:
+	// each takes a look up of the time zone.
+	key := [3]i64{i64(len(r.actions)), r.actions[0].taken, r.actions[len(r.actions) - 1].taken}
+	if key != m.record_key || len(m.record_entries) == 0 {
+		record_entries(&m.record_entries, r.actions)
+		m.record_key = key
+	}
+
+	fits := max(int((gtx.viewport.y - RECORD_CHROME) / RECORD_ROW), 3)
+	rows := min(len(m.record_entries), RECORD_ROWS, fits)
+	height := RECORD_ROW * f32(rows)
+	cs := gtx.constraints
+	ui.sized(gtx, {min = {cs.min.x, height}, max = {cs.max.x, height}})
+
+	now := m.record_now
+	if now == 0 {
+		now = time.to_unix_seconds(time.now())
+	}
+
+	list := Record_List{r, m.record_entries[:], now}
+	ui.list(gtx, &m.record_list, len(m.record_entries), record_row, &list)
+}
+
+// RECORD_HOVER mixes a row's id into that of its observer of the pointer.
+@(private)
+RECORD_HOVER :: u64(0x7265636f7264)
+
+// Record_Hover is whether the pointer is over a row, and whether the keyboard is
+// on its Copy path: what shows it.
+@(private)
+Record_Hover :: struct {
+	over, focus: bool,
+}
+
+// record_row draws line i of the record: a day's heading, or an action's time,
+// the icon of what was done, its path cut to the room the rest leave, and under
+// the path how it went, then whether it failed, how much it freed and Copy path.
 @(private)
 record_row :: proc(gtx: ^ui.Ctx, i: int, user: rawptr) {
-	a := (^Record_List)(user).r.actions[i]
+	l := (^Record_List)(user)
+	e := l.entries[i]
 	cs := gtx.constraints
 	width := cs.max.x - PAD if ui.is_finite(cs.max.x) else 600
-	if !ui.sized(gtx, {min = {cs.min.x, RECORD_ROW}, max = {cs.max.x, RECORD_ROW}}) {
-		return
-	}
+	ui.sized(gtx, {min = {cs.min.x, RECORD_ROW}, max = {cs.max.x, RECORD_ROW}})
 	// Clear of the list's scroll bar.
 	ui.inset(gtx, {right = PAD})
 
-	size := human.bytes(a.bytes)
-	room := width - RECORD_WHEN - text_width(gtx, size, .Small) - RECORD_COPY - 3 * 12
-	if ui.row(gtx, gap = 12, align = .Center) {
-		primer.text(gtx, record_time(a.taken), .Small, color = primer.color(.Fg_Color_Muted))
+	if e.header {
+		record_heading(gtx, record_day_text(e.day, l.now, gtx.allocator))
+		return
+	}
+
+	a := l.r.actions[e.index]
+	muted := primer.color(.Fg_Color_Muted)
+	p := ui.widget_open(gtx, 0)
+	hover := ui.widget_data(gtx, p.id, Record_Hover)
+	watch := ui.id_mix(p.id, RECORD_HOVER)
+	for ev in ui.events(gtx, watch) {
+		#partial switch ev.kind {
+		case .Enter:
+			hover.over = true
+		case .Leave:
+			hover.over = false
+		}
+	}
+
+	ops.observer_area(gtx.scene, watch, ops.Rect{0, 0, width, RECORD_ROW})
+
+	// A failure freed nothing, so its size is a dash, not a number.
+	size := human.bytes(a.bytes) if !a.failed else "—"
+	room := width - RECORD_TIME - RECORD_ICON - RECORD_ICON - SIZE_WIDTH - RECORD_COPY - 5 * RECORD_GAP
+	clicked := false
+	if ui.row(gtx, gap = RECORD_GAP, align = .Center) {
+		if ui.sized(gtx, {min = {RECORD_TIME, 0}, max = {RECORD_TIME, ui.INF}}) {
+			primer.text(gtx, record_time(a.taken), .Small, color = muted)
+		}
+		record_icon(gtx, record_kind_icon(a.kind), muted)
 		ui.flexible(gtx, 1)
 		if ui.column(gtx, gap = 2) {
-			primer.text(gtx, cut_path(gtx, safe(gtx, a.path), room))
-			if how := record_how(gtx, a); how != "" {
+			shown := safe(gtx, a.path)
+			label := cut_path(gtx, shown, room)
+			if ui.stack(gtx) {
 				primer.truncate(
 					gtx,
-					how,
+					label,
+					title = safe(gtx, a.path) if label != shown else "",
 					max_width = room,
-					size = .Small,
-					color = primer.color(.Fg_Color_Danger if a.failed else .Fg_Color_Muted),
 				)
+				if label != shown {
+					primer.tooltip(gtx, raw_tip_text(gtx, a.path), ui.last_widget(gtx))
+				}
+			}
+			if how := record_how(gtx, a); how != "" {
+				ink := primer.color(.Fg_Color_Danger if a.failed else .Fg_Color_Muted)
+				cut := text_width(gtx, how, .Small) > room
+				if ui.stack(gtx) {
+					primer.truncate(
+						gtx,
+						how,
+						title = how if cut else "",
+						max_width = room,
+						size = .Small,
+						color = ink,
+					)
+					if cut {
+						primer.tooltip(
+							gtx,
+							raw_tip_text(gtx, record_how(gtx, a, raw = true)),
+							ui.last_widget(gtx),
+						)
+					}
+				}
 			}
 		}
-		primer.text(gtx, size, .Small)
-		if primer.icon_button(
-			gtx,
-			.Copy,
-			tr(.Copy_Path),
-			.Invisible,
-			description = safe(gtx, a.path),
-			key = u64(i),
-		) {
-			ui.clipboard_write(gtx, a.path)
+		if a.failed {
+			record_icon(
+				gtx,
+				.X_Circle_Fill,
+				primer.color(.Fg_Color_Danger),
+				said = tr(.Failed),
+				description = record_how(gtx, a),
+			)
+		} else {
+			ui.spacer(gtx, RECORD_ICON)
 		}
+		size_cell(gtx, size, color = muted)
+		// Copy path is there to be found, and out of sight until it is wanted:
+		// a row of thirty of them is noise. It is laid out and Tab reaches it
+		// all the same, which is when it shows.
+		clicked, hover.focus = record_copy(gtx, a.path, !(hover.over || hover.focus))
+	}
+	ui.widget_close(gtx, &p, {size = {width, RECORD_ROW}})
+	if clicked {
+		ui.clipboard_write(gtx, a.path)
 	}
 }
 
-// record_time is when an action was taken, to the minute, in the local time zone.
+// record_copy is Copy path, drawn unless faded: whether it was pressed, and
+// whether the keyboard is on it, which is when it is drawn.
 @(private)
-record_time :: proc(taken: i64) -> string {
-	return timefmt.local(time.unix(taken, 0), "%Y-%m-%d %H:%M", context.temp_allocator)
+record_copy :: proc(gtx: ^ui.Ctx, path: string, faded: bool) -> (pressed, focus: bool) {
+	pressed = primer.icon_button(
+		gtx,
+		.Copy,
+		tr(.Copy_Path),
+		.Invisible,
+		description = safe(gtx, path),
+		faded = faded,
+	)
+	button := ui.last_widget(gtx)
+	focus = button.id != 0 && button.id == ui.focused(gtx)
+	return
+}
+
+// record_heading is the line that names a day, over the rows of that day: small
+// semibold type, at the foot of its line so that it sits by what it names.
+@(private)
+record_heading :: proc(gtx: ^ui.Ctx, day: string) {
+	if ui.column(gtx, align = .Start) {
+		ui.fill_space(gtx)
+		primer.heading(gtx, day, 3, .Small, color = primer.color(.Fg_Color_Muted))
+		ui.spacer(gtx, 6)
+	}
+}
+
+// record_icon is a small icon in ink, which says nothing to a reader unless it
+// has said: one that stands for a word is named, and described by more.
+@(private)
+record_icon :: proc(
+	gtx: ^ui.Ctx,
+	ic: primer.Icon,
+	ink: ops.Color,
+	said := "",
+	description := "",
+	loc := #caller_location,
+) {
+	p := ui.widget_open(gtx, 0, loc)
+
+	primer.icon(gtx, ic, {0, 0}, RECORD_ICON, ink)
+	if said != "" {
+		ui.semantics(
+			gtx,
+			&p,
+			{
+				role = .Image,
+				label = ui.frame_string(gtx, said),
+				description = ui.frame_string(gtx, description),
+			},
+		)
+	}
+
+	ui.widget_close(gtx, &p, {size = {RECORD_ICON, RECORD_ICON}})
+}
+
+// record_kind_icon is the icon of a kind of action, each its own.
+@(private)
+record_kind_icon :: proc(k: query.Action_Kind) -> primer.Icon {
+	switch k {
+	case .Trash:
+		return .Trash
+	case .Delete:
+		return .File_Removed
+	case .Empty_Trash:
+		return .Stack_Remove
+	case .Rename:
+		return .Pencil
+	}
+	return .None
+}
+
+// record_time is when an action was taken, to the minute, in the local time zone;
+// the day is the heading's.
+@(private)
+record_time :: proc(taken: i64, allocator := context.temp_allocator) -> string {
+	return timefmt.local(time.unix(taken, 0), "%H:%M", allocator)
 }
 
 // record_how says what an action did and how it went: why it failed, or what it
 // came to, so that a move to the Trash, which can be put back, is told from a
 // deletion, which cannot. "" only for a rename of an old record, which kept no
-// new name.
+// new name. The reason is made safe to draw, unless raw asks for it as the system
+// said it, for a tooltip that makes it safe itself.
 @(private)
-record_how :: proc(gtx: ^ui.Ctx, a: query.Action) -> string {
+record_how :: proc(gtx: ^ui.Ctx, a: query.Action, raw := false) -> string {
 	switch {
 	case a.failed && a.why != "":
-		return trf(gtx, .Activity_Failed, a.why)
+		return trf(gtx, .Activity_Failed, a.why if raw else safe(gtx, a.why))
 	case a.failed:
 		return tr(.Failed)
 	}

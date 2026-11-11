@@ -516,6 +516,8 @@ activity_renamed = Renamed to {0}
 activity_trashed = Moved to Trash
 activity_deleted = Deleted permanently
 activity_emptied = Emptied from Trash
+record_today = Today
+record_yesterday = Yesterday
 copy_path = Copy path
 # Webhooks: the person's own servers alerts are sent to. {0} of webhooks_explain is the product's name; of webhook_waiting a count; of the rest a URL, a date, or why a delivery failed.
 webhooks = Webhooks

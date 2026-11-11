@@ -487,6 +487,8 @@ activity_renamed = Renommé en {0}
 activity_trashed = Mis à la Corbeille
 activity_deleted = Supprimé définitivement
 activity_emptied = Supprimé définitivement de la Corbeille
+record_today = Aujourd’hui
+record_yesterday = Hier
 copy_path = Copier le chemin
 
 webhooks = Webhooks

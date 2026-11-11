@@ -488,6 +488,8 @@ activity_renamed = Renombrado a {0}
 activity_trashed = Movido a la Papelera
 activity_deleted = Borrado de forma permanente
 activity_emptied = Eliminado de la Papelera para siempre
+record_today = Hoy
+record_yesterday = Ayer
 copy_path = Copiar ruta
 
 webhooks = Webhooks

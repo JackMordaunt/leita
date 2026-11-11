@@ -273,6 +273,9 @@ Model :: struct {
 	about_open:       bool, // the About dialog (about.odin)
 	record_open:      bool, // the History dialog (record.odin)
 	record_list:      ui.List_State,
+	record_entries:   [dynamic]Record_Entry, // Activity's lines, worked out for record_key
+	record_key:       [3]i64,
+	record_now:       i64, // the clock Activity names Today by, in Unix seconds; 0 reads it
 	notices_open:     bool, // the licences of what leita is built on (about.odin)
 	// The language in use and its text, whether the submenu of languages is open,
 	// and the language the host was last told (language.odin).
@@ -358,6 +361,7 @@ model_destroy :: proc(m: ^Model) {
 	delete(m.boxes_next)
 	delete(m.said_open)
 	delete(m.reclaim_pick)
+	delete(m.record_entries)
 	delete(m.saved_toasts)
 	primer.toasts_destroy(&m.toasts)
 	forget_trail(m)

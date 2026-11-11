@@ -445,6 +445,8 @@ Msg :: enum u16 {
 	Activity_Trashed,
 	Activity_Deleted,
 	Activity_Emptied,
+	Record_Today,
+	Record_Yesterday,
 	Copy_Path,
 	Webhooks,
 	Webhooks_Explain,

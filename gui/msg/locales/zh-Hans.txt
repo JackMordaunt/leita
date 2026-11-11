@@ -444,6 +444,8 @@ activity_renamed = 已重命名为 {0}
 activity_trashed = 已移到回收站
 activity_deleted = 已永久删除
 activity_emptied = 已从回收站永久删除
+record_today = 今天
+record_yesterday = 昨天
 copy_path = 复制路径
 
 webhooks = Webhook

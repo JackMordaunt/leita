@@ -442,6 +442,8 @@ activity_renamed = {0}(으)로 이름 변경
 activity_trashed = 휴지통으로 이동함
 activity_deleted = 영구 삭제함
 activity_emptied = 휴지통에서 영구 삭제함
+record_today = 오늘
+record_yesterday = 어제
 copy_path = 경로 복사
 
 webhooks = 웹훅
