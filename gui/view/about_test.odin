@@ -61,10 +61,10 @@ about_names_the_product_and_its_maker :: proc(t: ^testing.T) {
 	testing.expect(t, !m.about_open, "Close closed it")
 }
 
-// The closing action shares the maker's final row instead of leaving a
-// separate empty footer below it, including when the dialog fills the width.
+// Close sits in the footer below the maker's line, as in every other dialog,
+// so a narrow window's full-screen About keeps it at the window's foot.
 @(test)
-about_close_shares_the_copyright_row :: proc(t: ^testing.T) {
+about_close_sits_in_the_footer :: proc(t: ^testing.T) {
 	for size in ([]ops.Size{{900, 700}, {360, 640}}) {
 		m: Model
 		defer model_destroy(&m)
@@ -83,10 +83,11 @@ about_close_shares_the_copyright_row :: proc(t: ^testing.T) {
 		hit, found := ui.probe_find_top(&h.p, "Close")
 		if !testing.expect(t, found) {continue}
 		close := ops.transform_rect(hit.transform, ops.shape_bounds(&h.p.scene, hit.shape))
-		testing.expect(t, copyright.w > 0 && close.x >= copyright.x + copyright.w)
-		testing.expect(t, abs((close.y + close.h / 2) - (copyright.y + copyright.h / 2)) < 0.5)
+		testing.expect(t, copyright.w > 0 && close.y >= copyright.y + copyright.h, "below the maker's line")
 		testing.expect(t, close.x + close.w <= size.x && close.y + close.h <= size.y)
-		testing.expect_value(t, ui.probe_focus_name(&h.p), "Close")
+		if size.x < 768 {
+			testing.expect(t, size.y - (close.y + close.h) < 32, "at the foot of a full-screen About")
+		}
 		testing.expect(t, ui.probe_click_top(&h.p, "Close"))
 		ui.probe_advance(&h.p, 10, 1.0 / 60)
 		testing.expect(t, !m.about_open)

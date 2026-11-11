@@ -40,10 +40,17 @@ about_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 	if !m.about_open {
 		return
 	}
+	// Close sits in the footer, as in every other dialog, so a full-screen
+	// About keeps it at the window's foot.
+	close := false
+	footer := [?]primer.Dialog_Button{{content = tr(.Close), clicked = &close}}
+	defer if close {m.about_open = false}
+
 	if primer.dialog(
 		gtx,
 		&m.about_open,
 		trf(gtx, .About, version.PRODUCT),
+		footer = footer[:],
 		width = .Medium,
 		narrow = .Fullscreen,
 	) {
@@ -72,17 +79,12 @@ about_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 			m.about_open = false
 			m.notices_open = true
 		}
-		if ui.row(gtx, gap = 16, align = .Center, justify = .Space_Between) {
-			primer.text(
-				gtx,
-				fmt.aprintf("© %d %s", version.YEAR, BUSINESS, allocator = gtx.allocator),
-				.Small,
-				color = primer.color(.Fg_Color_Muted),
-			)
-			if primer.button(gtx, tr(.Close)) {
-				m.about_open = false
-			}
-		}
+		primer.text(
+			gtx,
+			fmt.aprintf("© %d %s", version.YEAR, BUSINESS, allocator = gtx.allocator),
+			.Small,
+			color = primer.color(.Fg_Color_Muted),
+		)
 	}
 }
 
