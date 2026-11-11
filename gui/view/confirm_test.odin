@@ -125,11 +125,20 @@ rename_refuses_an_empty_or_unchanged_name_and_says_why :: proc(t: ^testing.T) {
 	p := &r.h.p
 
 	aim(&r.m, {node = 5, name = "docs", directory = true, path = "/top/web/docs", bytes = 1})
-	ui.text_set(&r.m.rename, "docs")
-	r.m.rename_open = true
+	begin_rename(&r.m)
 	ui.probe_advance(p, 10, 1.0 / 60)
 	testing.expect(t, ui.probe_tagged(p, "/top/web"), "the folder is the subtitle")
-	testing.expect(t, ui.probe_tagged(p, "That is already its name."), "the same name")
+	// Opened on the name it has, the dialog does not say so before it is touched,
+	// and the button is out of reach all the same.
+	testing.expect(t, !ui.probe_tagged(p, "That is already its name."), "quiet on open")
+	ui.probe_click_top(p, "Rename")
+	testing.expect(t, sent(p, command.Rename) == nil, "nothing is sent for the name it has")
+
+	ui.text_set(&r.m.rename, "docs2")
+	ui.probe_advance(p, 10, 1.0 / 60)
+	ui.text_set(&r.m.rename, "docs")
+	ui.probe_advance(p, 10, 1.0 / 60)
+	testing.expect(t, ui.probe_tagged(p, "That is already its name."), "the same name, once edited")
 	ui.probe_click_top(p, "Rename")
 	testing.expect(t, sent(p, command.Rename) == nil, "nothing is sent for the same name")
 	testing.expect(t, r.m.rename_open, "and the dialog stays")

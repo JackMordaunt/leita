@@ -260,7 +260,7 @@ entry_menu :: proc(gtx: ^ui.Ctx, m: ^Model, anchor: ui.Last_Widget, at := ops.Po
 begin_rename :: proc(m: ^Model) {
 	ui.text_set(&m.rename, m.target.name)
 	ui.text_select(&m.rename, 0, len(m.target.name))
-	m.rename_open, m.rename_focus = true, true
+	m.rename_open, m.rename_focus, m.rename_edited = true, true, false
 }
 
 // Item_Action is what a key on a focused item asks of it, the keyboard's
@@ -353,6 +353,7 @@ dialogs :: proc(gtx: ^ui.Ctx, m: ^Model) {
 	typed := ui.text_string(&m.rename)
 	reason := rename_reason(typed, m.target.name)
 	buttons[1].disabled = reason != .None
+	m.rename_edited ||= typed != m.target.name
 	if primer.dialog(
 		gtx,
 		&m.rename_open,
@@ -374,9 +375,10 @@ dialogs :: proc(gtx: ^ui.Ctx, m: ^Model) {
 			}
 		}
 		// The reason keeps its line, so the dialog does not move as it comes and goes.
+		// Opened on the name it has, the dialog does not tell it so before it is touched.
 		primer.text(
 			gtx,
-			rename_reason_text(reason),
+			rename_reason_text(reason) if m.rename_edited else "",
 			.Small,
 			color = primer.color(.Fg_Color_Muted),
 		)

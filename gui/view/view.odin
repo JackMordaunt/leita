@@ -176,6 +176,7 @@ Model :: struct {
 	rename_open:      bool,
 	rename:           ui.Text_State,
 	rename_focus:     bool, // the rename field takes focus when next drawn
+	rename_edited:    bool, // the name has been typed in since the dialog opened
 	notice_seen:      u32, // the notice last made a toast
 	toasts:           primer.Toasts, // the notices floating over the window
 	// The side column: its width as dragged (0 for SIDE_WIDTH), whether a drag has
