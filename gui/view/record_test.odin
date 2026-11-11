@@ -48,7 +48,7 @@ recorded :: proc(r: ^Record_Rig, record: query.Record_Result) {
 	ui.probe_advance(&r.h.p, 10, 1.0 / 60)
 }
 
-// History in the settings menu opens the record: three deletions are three rows,
+// Activity in the settings menu opens the record: three deletions are three rows,
 // the newest on top, each with how it went where it did not simply work.
 @(test)
 the_record_lists_three_deletions_newest_first :: proc(t: ^testing.T) {
@@ -57,7 +57,7 @@ the_record_lists_three_deletions_newest_first :: proc(t: ^testing.T) {
 	defer record_rig_close(&r)
 	p := &r.h.p
 
-	testing.expect(t, choose(p, &r.m, "History"), "the menu has History")
+	testing.expect(t, choose(p, &r.m, "Activity"), "the menu has Activity")
 	ui.probe_advance(p, 10, 1.0 / 60)
 	testing.expect(t, r.m.record_open, "the dialog opens")
 	recorded(
@@ -127,11 +127,11 @@ an_empty_or_missing_record_says_so :: proc(t: ^testing.T) {
 
 	r.m.record_open = true
 	recorded(&r, {kept = true})
-	testing.expect(t, ui.probe_tagged(p, tr(.History_Empty)), "the empty state")
-	testing.expect(t, !ui.probe_tagged(p, tr(.History_Unavailable)), "a store, so no complaint")
+	testing.expect(t, ui.probe_tagged(p, tr(.Activity_Empty)), "the empty state")
+	testing.expect(t, !ui.probe_tagged(p, tr(.Activity_Unavailable)), "a store, so no complaint")
 	recorded(&r, {})
-	testing.expect(t, ui.probe_tagged(p, tr(.History_Unavailable)), "no store")
-	testing.expect(t, !ui.probe_tagged(p, tr(.History_Empty)), "and no empty state")
+	testing.expect(t, ui.probe_tagged(p, tr(.Activity_Unavailable)), "no store")
+	testing.expect(t, !ui.probe_tagged(p, tr(.Activity_Empty)), "and no empty state")
 }
 
 // Each row says what was done, so a move to the Trash, which can be put back, is
@@ -185,7 +185,7 @@ the_record_has_no_blank_band_above_its_rows :: proc(t: ^testing.T) {
 			},
 		},
 	)
-	dialog, first := ui.probe_bounds(p, "History"), ui.probe_bounds(p, "/top/a")
+	dialog, first := ui.probe_bounds(p, "Activity"), ui.probe_bounds(p, "/top/a")
 	testing.expect(t, dialog.h > 0 && first.h > 0, "the dialog and its first row are drawn")
 	testing.expectf(t, first.y - dialog.y < 100, "the first row is %v under the dialog's top", first.y - dialog.y)
 	// And the dialog is no taller than its rows need.
@@ -203,7 +203,7 @@ a_missing_record_names_the_store_and_offers_to_try_again :: proc(t: ^testing.T) 
 
 	r.m.record_open = true
 	recorded(&r, {store = "/data/leita/history.db", why = "unable to open database file"})
-	testing.expect(t, ui.probe_tagged(p, tr(.History_Unavailable)))
+	testing.expect(t, ui.probe_tagged(p, tr(.Activity_Unavailable)))
 	testing.expect(t, ui.probe_tagged(p, "/data/leita/history.db"), "the file")
 	testing.expect(t, ui.probe_tagged(p, "unable to open database file"), "and why")
 	testing.expect(t, sent(p, command.Reopen_History) == nil)

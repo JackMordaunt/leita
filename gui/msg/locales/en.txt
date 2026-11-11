@@ -507,15 +507,15 @@ alerting = Alert
 monitoring_through_off = {0} would check every hour and scan each place at its own pace.
 monitoring_scheduler_off = Would run every hour by the {0}.
 
-# History, the record of what was deleted, moved to the Trash or renamed. {0} of history_failed is the reason; of history_renamed, the new name.
-history = History
-history_empty = Nothing has been deleted, moved to the Trash or renamed yet. Each such change appears here, newest first, whether it worked or not.
-history_unavailable = The record cannot be shown: the file that holds it could not be opened.
-history_failed = Failed: {0}
-history_renamed = Renamed to {0}
-history_trashed = Moved to Trash
-history_deleted = Deleted permanently
-history_emptied = Emptied from Trash
+# Activity, the record of what was deleted, moved to the Trash or renamed. {0} of activity_failed is the reason; of activity_renamed, the new name.
+activity = Activity
+activity_empty = Nothing has been deleted, moved to the Trash or renamed yet. Each such change appears here, newest first, whether it worked or not.
+activity_unavailable = The record cannot be shown: the file that holds it could not be opened.
+activity_failed = Failed: {0}
+activity_renamed = Renamed to {0}
+activity_trashed = Moved to Trash
+activity_deleted = Deleted permanently
+activity_emptied = Emptied from Trash
 copy_path = Copy path
 # Webhooks: the person's own servers alerts are sent to. {0} of webhooks_explain is the product's name; of webhook_waiting a count; of the rest a URL, a date, or why a delivery failed.
 webhooks = Webhooks

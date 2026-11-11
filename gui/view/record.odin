@@ -11,7 +11,7 @@ import "../command"
 import "../query"
 
 /*
-History: History in the settings menu opens a dialog that lists what leita
+Activity: Activity in the settings menu opens a dialog that lists what leita
 changed on disk at the person's request, newest first, as `leita history` does:
 when, in the local time zone, what, how much, and why it failed when it did.
 A row's Copy path puts its path on the clipboard, for a message to whoever
@@ -45,7 +45,7 @@ Record_List :: struct {
 	r: ^query.Record_Result,
 }
 
-// record_dialog is History, over everything while it is open.
+// record_dialog is Activity, over everything while it is open.
 @(private)
 record_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 	if !m.record_open {
@@ -57,7 +57,7 @@ record_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 	if primer.dialog(
 		gtx,
 		&m.record_open,
-		tr(.History),
+		tr(.Activity),
 		footer = buttons[:],
 		width = .XLarge,
 		align = .Top,
@@ -70,7 +70,7 @@ record_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 		case !r.kept:
 			record_unavailable(gtx, r)
 		case len(r.actions) == 0:
-			primer.text(gtx, tr(.History_Empty), color = primer.color(.Fg_Color_Muted))
+			primer.text(gtx, tr(.Activity_Empty), color = primer.color(.Fg_Color_Muted))
 		case:
 			record_list(gtx, m, r)
 		}
@@ -86,7 +86,7 @@ record_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 @(private)
 record_unavailable :: proc(gtx: ^ui.Ctx, r: ^query.Record_Result) {
 	ui.column(gtx, gap = 8, align = .Fill)
-	primer.inline_message(gtx, tr(.History_Unavailable), .Warning)
+	primer.inline_message(gtx, tr(.Activity_Unavailable), .Warning)
 	muted := primer.color(.Fg_Color_Muted)
 	if r.store != "" {
 		primer.text(gtx, cut_path(gtx, safe(gtx, r.store), RECORD_ROOM), .Small, color = muted)
@@ -174,20 +174,20 @@ record_time :: proc(taken: i64) -> string {
 record_how :: proc(gtx: ^ui.Ctx, a: query.Action) -> string {
 	switch {
 	case a.failed && a.why != "":
-		return trf(gtx, .History_Failed, a.why)
+		return trf(gtx, .Activity_Failed, a.why)
 	case a.failed:
 		return tr(.Failed)
 	}
 	switch a.kind {
 	case .Trash:
-		return tr(.History_Trashed)
+		return tr(.Activity_Trashed)
 	case .Delete:
-		return tr(.History_Deleted)
+		return tr(.Activity_Deleted)
 	case .Empty_Trash:
-		return tr(.History_Emptied)
+		return tr(.Activity_Emptied)
 	case .Rename:
 		if a.renamed_to != "" {
-			return trf(gtx, .History_Renamed, a.renamed_to)
+			return trf(gtx, .Activity_Renamed, a.renamed_to)
 		}
 	}
 	return ""

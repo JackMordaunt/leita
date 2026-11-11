@@ -281,7 +281,7 @@ RECLAIM_RECENT_DAYS :: 7
 
 /*
 Record is what leita changed on disk at the person's request, newest first: the
-audit trail the History dialog lists. It is the same record leita history
+audit trail the Activity dialog lists. It is the same record leita history
 prints.
 */
 Record :: struct {}

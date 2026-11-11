@@ -287,13 +287,13 @@ the_search_pick_leaves_the_keyboard_with_the_toolbar_and_history :: proc(t: ^tes
 	testing.expect(t, ui.probe_focus_name(p) != "f0", "Tab leaves the picked result")
 	testing.expect(t, ui.probe_click(p, "Menu"), "the toolbar opens its menu")
 	ui.probe_advance(p, 10, 1.0 / 60)
-	testing.expect(t, ui.probe_click_top(p, "History"), "History is a menu choice")
+	testing.expect(t, ui.probe_click_top(p, "Activity"), "Activity is a menu choice")
 	ui.probe_advance(p, 10, 1.0 / 60)
-	testing.expect(t, s.m.record_open, "History opens above the search")
+	testing.expect(t, s.m.record_open, "Activity opens above the search")
 	testing.expect_value(t, ui.probe_focus_name(p), "Close")
 
 	press(p, .Escape)
-	testing.expect(t, !s.m.record_open, "Escape closes History")
+	testing.expect(t, !s.m.record_open, "Escape closes Activity")
 	testing.expect_value(t, ui.probe_focus_name(p), "Menu")
 
 	testing.expect(t, ui.probe_click(p, "Grid"), "the layout control changes the results")

@@ -157,7 +157,7 @@ Reveal :: struct {
 Show_Trash :: struct {}
 
 // Reopen_History asks the host to try again the history store it could not open,
-// for History's Try again.
+// for Activity's Try again.
 Reopen_History :: struct {}
 
 // Add_Licence offers a licence to use from now on, in place of any before it:

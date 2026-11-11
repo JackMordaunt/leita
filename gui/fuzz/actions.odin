@@ -109,7 +109,7 @@ SETTINGS := [?]string {
 	"Stop",
 	"Licence",
 	"Monitoring",
-	"History",
+	"Activity",
 	"Export",
 	"Theme", // twice, where the light and dark toggles were, so a case's bytes still index
 	"Theme",

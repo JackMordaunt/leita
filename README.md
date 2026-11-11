@@ -185,7 +185,7 @@ Each item shows its charged size and why it is safe to delete. That size is not 
 
 Each deletion leita makes is recorded: the path, how big it was, when, and
 whether it failed. Scans older than the newest 30 are forgotten. This record
-is kept. Read it in the window under History in the settings menu, or with
+is kept. Read it in the window under Activity in the settings menu, or with
 `leita history`, newest first; `--since DATE` and a folder narrow it and `--json`
 writes it for a program.
 

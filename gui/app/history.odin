@@ -39,7 +39,7 @@ history_open :: proc(d: ^Desk, path: string) {
 }
 
 // history_reopen tries again the store the last open could not open; the window
-// asks when History says it cannot be shown. A store already open is left be.
+// asks when Activity says it cannot be shown. A store already open is left be.
 history_reopen :: proc(d: ^Desk, allocator := context.temp_allocator) {
 	if d.history != nil || d.history_wanted == "" {
 		return

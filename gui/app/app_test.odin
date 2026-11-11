@@ -655,7 +655,7 @@ a_rename_is_kept_in_the_audit_trail :: proc(t: ^testing.T) {
 	testing.expect(t, sqlite3.finish(&rows) == nil)
 }
 
-// History in the settings menu opens the record the store holds, newest first,
+// Activity in the settings menu opens the record the store holds, newest first,
 // with the reason a deletion failed.
 @(test)
 history_in_the_settings_menu_lists_what_the_store_recorded :: proc(t: ^testing.T) {
@@ -677,7 +677,7 @@ history_in_the_settings_menu_lists_what_the_store_recorded :: proc(t: ^testing.T
 	defer rig_close(&r)
 	testing.expect(t, settle(&r, "Done"))
 
-	testing.expect(t, choose(&r, "History"), "the menu has History")
+	testing.expect(t, choose(&r, "Activity"), "the menu has Activity")
 	ui.probe_advance(&r.p, 10, 1.0 / 60)
 	hand_on(&r)
 	testing.expect(t, settle(&r, "/gone/new"), "the newest is listed")
