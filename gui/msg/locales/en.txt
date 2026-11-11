@@ -253,7 +253,7 @@ new_name = New name
 rename_empty = Enter a name.
 rename_same = That is already its name.
 trash_title = Trash {0}?
-trash_body = {0} and everything in it will be moved to the Trash, where it can be restored.
+trash_body = {0} and everything in it will be moved to the Trash, where it can be restored. It still uses disk space until the Trash is emptied.
 
 # Reclaim
 looking = Looking
@@ -374,7 +374,7 @@ server_busy = The licence server could not answer just now; try again later.
 made_up = Nothing was changed: this disk is made up, so its files are not on disk
 # {1} why, one of the file_ messages below
 trash_failed = Could not move {0} to the Trash: {1}
-trashed = Moved {0} to the Trash
+trashed = Moved {0} to the Trash. It still uses disk space until the Trash is emptied.
 show_in_trash = Show in Trash
 rename_failed = Could not rename {0}: {1}
 # {0} the old name, {1} the new

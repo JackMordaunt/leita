@@ -215,7 +215,7 @@ new_name = 新名称
 rename_empty = 请输入名称。
 rename_same = 这已经是它的名称。
 trash_title = 将 {0} 移到回收站？
-trash_body = {0} 及其中的所有内容将被移到回收站，之后仍可恢复。
+trash_body = {0} 及其中的所有内容将被移到回收站，之后仍可恢复。在清空回收站之前，它仍会占用磁盘空间。
 
 # Reclaim
 looking = 正在查找
@@ -319,7 +319,7 @@ server_busy = 许可证服务器暂时无法响应，请稍后再试。
 # What came of a request
 made_up = 未做任何更改：此磁盘为模拟数据，其中的文件并不在磁盘上
 trash_failed = 无法将 {0} 移到回收站：{1}
-trashed = 已将 {0} 移到回收站
+trashed = 已将 {0} 移到回收站。在清空回收站之前，它仍会占用磁盘空间。
 show_in_trash = 在回收站中显示
 rename_failed = 无法重命名 {0}：{1}
 renamed = 已将 {0} 重命名为 {1}

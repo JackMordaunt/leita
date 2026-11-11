@@ -320,11 +320,18 @@ text_width :: proc(
 cut_path is path, or when it is wider than room, cut short so it fits: its last
 name kept whole, since that names the folder, and the way to it cut in the middle,
 by letters rather than names, since the names above are what tell one folder from
-another of the same name. Bisects on the letters kept.
+another of the same name. Bisects on the letters kept. It measures at size, which
+is the size the path is drawn in.
 */
 @(private)
-cut_path :: proc(gtx: ^ui.Ctx, path: string, room: f32, separators := SEPARATORS) -> string {
-	st := primer.text_style(.Medium)
+cut_path :: proc(
+	gtx: ^ui.Ctx,
+	path: string,
+	room: f32,
+	separators := SEPARATORS,
+	size := primer.Text_Size.Medium,
+) -> string {
+	st := primer.text_style(size)
 	fits :: proc(gtx: ^ui.Ctx, s: string, st: tok.Type_Style, room: f32) -> bool {
 		return design.layout_style(gtx, s, st, primer.font_for(gtx, st.weight)).width <= room
 	}

@@ -4,6 +4,7 @@ package leita_view
 import "core:strings"
 
 import "jm:ui"
+import "jm:ui/design"
 import "jm:ui/ops"
 import "jm:ui/primer"
 
@@ -405,6 +406,29 @@ dialogs :: proc(gtx: ^ui.Ctx, m: ^Model) {
 @(private)
 TRASH_TOAST :: u32(1) << 31
 
+// path_line draws path muted and small, cut to room measured at that size. Its
+// whole is what a reader hears, and what the pointer sees in a tooltip when it is
+// cut.
+@(private)
+path_line :: proc(gtx: ^ui.Ctx, path: string, room: f32) {
+	shown := safe(gtx, path)
+	label := cut_path(gtx, shown, room, size = .Small)
+	if ui.stack(gtx) {
+		p := ui.widget_open(gtx)
+		st := primer.text_style(.Small)
+		t := design.shape_style(gtx, label, st, primer.font_for(gtx, st.weight))
+		sz := ui.constrain(gtx.constraints, {t.width, t.height})
+		design.draw_text(gtx, t, {0, 0}, primer.color(.Fg_Color_Muted))
+		ops.tag(gtx.scene, p.id, label, {0, 0, sz.x, sz.y})
+		ui.semantics(gtx, &p, {role = .Text, label = shown})
+		ui.widget_close(gtx, &p, {size = sz})
+
+		if label != shown {
+			primer.tooltip(gtx, raw_tip_text(gtx, path), ui.last_widget(gtx))
+		}
+	}
+}
+
 // TRASH_ROOM is the width a path has in the Trash confirmation: a Medium dialog's
 // 320px, less the padding of its body and the size beside the path.
 @(private)
@@ -486,12 +510,7 @@ trash_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 			ui.spacer(gtx, 4)
 			if ui.row(gtx, gap = 12, align = .Center) {
 				ui.flexible(gtx, 1)
-				primer.text(
-					gtx,
-					cut_path(gtx, safe(gtx, m.target.path), TRASH_ROOM),
-					.Small,
-					color = primer.color(.Fg_Color_Muted),
-				)
+				path_line(gtx, m.target.path, TRASH_ROOM)
 				size_cell(gtx, human.bytes(m.target.bytes), color = primer.color(.Fg_Color_Muted))
 			}
 		}

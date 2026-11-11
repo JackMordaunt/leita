@@ -713,7 +713,7 @@ a_right_click_moves_an_entry_to_the_trash_and_out_of_the_totals :: proc(t: ^test
 	testing.expect(t, ui.probe_click(&r.p, "Move to Trash"), "the dialog asks first")
 	press_and_hand_on(&r)
 
-	said := fmt.tprintf("Moved %s to the Trash", name)
+	said := fmt.tprintf("Moved %s to the Trash. It still uses disk space until the Trash is emptied.", name)
 	testing.expect(t, settle(&r, said), "the notice says so")
 	testing.expect(t, settle(&r, fmt.tprintf("arc %s", name), present = false), "its arc is gone")
 	testing.expect(t, settle(&r, "270.3 kB in 1 item"), "the totals dropped")
@@ -806,7 +806,7 @@ forward_does_not_enter_a_trashed_directory :: proc(t: ^testing.T) {
 	press_and_hand_on(&r)
 	testing.expect(t, ui.probe_click(&r.p, "Move to Trash"), "the dialog asks first")
 	press_and_hand_on(&r)
-	testing.expect(t, settle(&r, "Moved photos to the Trash"), "the notice says so")
+	testing.expect(t, settle(&r, "Moved photos to the Trash. It still uses disk space until the Trash is emptied."), "the notice says so")
 
 	gone := listing(&r.h.desk, query.Listing{generation = r.m.generation, dir = photos})
 	testing.expect(t, gone.gone, "the host says photos is gone")

@@ -1,5 +1,6 @@
 package leita_view
 
+import "core:strings"
 import "core:testing"
 
 import "jm:ui"
@@ -66,12 +67,51 @@ the_trash_question_gives_the_path_and_size :: proc(t: ^testing.T) {
 	testing.expect(t, ui.probe_tagged(p, "Trash node_modules?"), "the title")
 	testing.expect(t, ui.probe_tagged(p, "/top/web/node_modules"), "the whole path")
 	testing.expect(t, ui.probe_tagged(p, "1.8 GB"), "and what it holds")
+	testing.expect(
+		t,
+		ui.probe_tagged(
+			p,
+			"node_modules and everything in it will be moved to the Trash, where it can be restored. It still uses disk space until the Trash is emptied.",
+		),
+		"the body says the space is not freed until the Trash is emptied",
+	)
 
 	testing.expect(t, ui.probe_click_top(p, "Move to Trash"), "the button says what it does")
 	trashed, sent_it := sent(p, command.Trash).?
 	testing.expect(t, sent_it, "it asks the host")
 	testing.expect_value(t, trashed.entry.node, 5)
 	testing.expect(t, !r.m.trash_open)
+}
+
+// A path too long for the question is cut at the size it is drawn in, so it
+// reaches the room it has, and a reader hears the whole of it.
+@(test)
+a_long_path_in_the_trash_question_is_cut_to_its_room_and_heard_whole :: proc(t: ^testing.T) {
+	r: Confirm_Rig
+	confirm_open(&r)
+	defer confirm_close(&r)
+
+	p := &r.h.p
+	path := "/top/projects/clients/acme/website/node_modules/.cache/babel-loader/production/stale"
+	aim(&r.m, {node = 5, name = "stale", directory = true, path = path, bytes = 1_800_000_000})
+	r.m.trash_open = true
+	ui.probe_advance(p, 10, 1.0 / 60)
+
+	cut := ""
+	for n in ui.probe_names(p) {
+		if len(n) < len(path) && strings.has_prefix(n, "/top") && strings.has_suffix(n, "stale") {
+			cut = n
+		}
+	}
+	testing.expect(t, cut != "", "the path is cut")
+	room := ui.probe_bounds(p, cut)
+	testing.expectf(t, room.w <= TRASH_ROOM, "it fits its room: %v of %v", room.w, TRASH_ROOM)
+	testing.expectf(t, room.w > TRASH_ROOM - 20, "and leaves no slack: %v of %v", room.w, TRASH_ROOM)
+	heard := false
+	for n in ui.probe_current(p).nodes {
+		heard ||= n.semantics.role == .Text && n.semantics.label == path
+	}
+	testing.expect(t, heard, "a reader hears the whole path")
 }
 
 // Rename needs a name that is not empty and not the one it has: the dialog says
