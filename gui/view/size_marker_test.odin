@@ -15,7 +15,7 @@ UNKNOWN_NOTE :: "4.2 MB of data. Deleting frees an unknown amount."
 @(private = "file")
 SHARED_NOTE :: "Deleting frees 1.0 MB."
 
-@(private = "file")
+@(private)
 marker_open :: proc(h: ^render.Headless, m: ^Model, size: ops.Size) {
 	model_init(m, "/top")
 	m.settings_read = true
@@ -35,7 +35,7 @@ marker_open :: proc(h: ^render.Headless, m: ^Model, size: ops.Size) {
 	ui.probe_advance(&h.p, 30, 1.0 / 60)
 }
 
-@(private = "file")
+@(private)
 marker_entries :: proc() -> []query.Entry {
 	@(static) entries := [?]query.Entry {
 		{node = 2, name = "movie.mkv", bytes = 4_000_000, was = -1, logical = 4_200_000, logical_known = true},
@@ -46,7 +46,7 @@ marker_entries :: proc() -> []query.Entry {
 }
 
 // marker_land delivers the listing the marker tests read.
-@(private = "file")
+@(private)
 marker_land :: proc(p: ^ui.Probe) {
 	ui.probe_deliver(
 		p,
@@ -64,22 +64,33 @@ marker_land :: proc(p: ^ui.Probe) {
 	ui.probe_advance(p, 5, 1.0 / 60)
 }
 
-// marker_of is the rect of the size marker named label, and whether one is
-// drawn.
+// marker_of is the rect of the size marker of the row named row, and whether
+// one is drawn.
 @(private = "file")
-marker_of :: proc(p: ^ui.Probe, label: string) -> (r: ops.Rect, ok: bool) {
+marker_of :: proc(p: ^ui.Probe, row: string) -> (r: ops.Rect, ok: bool) {
+	name := strings.concatenate({MARKER_TAG, row}, context.temp_allocator)
+	if !ui.probe_tagged(p, name) {
+		return {}, false
+	}
+	return ui.probe_bounds(p, name), true
+}
+
+// described_by is the description the row button named row says, "" for none.
+@(private = "file")
+described_by :: proc(p: ^ui.Probe, row: string) -> string {
 	for n in ui.probe_current(p).nodes {
-		if n.semantics.role == .Image && n.semantics.label == label {
-			return n.rect, true
+		if n.semantics.role == .Button && n.semantics.label == row {
+			return n.semantics.description
 		}
 	}
-	return {}, false
+	return ""
 }
 
 // A row says one number. A size that differs from the length, or from what
 // deleting frees, gets a marker whose tooltip carries the sentences the row
 // used to print, and a reader reaches them as its name; a size that agrees
-// gets none.
+// gets none. The sentences are the row button's description, so a keyboard or
+// screen reader user hears them without a stop of its own.
 @(test)
 a_size_that_differs_has_a_marker_whose_tooltip_says_why :: proc(t: ^testing.T) {
 	h: render.Headless
@@ -98,19 +109,20 @@ a_size_that_differs_has_a_marker_whose_tooltip_says_why :: proc(t: ^testing.T) {
 		testing.expectf(t, !strings.contains(s, "Deleting frees"), "no caveat text on the row before a hover: %q", s)
 		testing.expectf(t, !strings.contains(s, "Length"), "no caveat text on the row before a hover: %q", s)
 	}
-	_, unknown := marker_of(p, UNKNOWN_NOTE)
-	_, shared := marker_of(p, SHARED_NOTE)
+	_, unknown := marker_of(p, "movie.mkv")
+	_, shared := marker_of(p, "shared.bin")
+	_, plain := marker_of(p, "plain.txt")
 	testing.expect(t, unknown, "an unknown frees has a marker")
 	testing.expect(t, shared, "a frees that differs has a marker")
-	markers := 0
+	testing.expect(t, !plain, "a size that agrees has none") // plain.txt agrees on every size
+	testing.expect_value(t, described_by(p, "movie.mkv"), UNKNOWN_NOTE)
+	testing.expect_value(t, described_by(p, "shared.bin"), SHARED_NOTE)
+	testing.expect_value(t, described_by(p, "plain.txt"), "")
 	for n in ui.probe_current(p).nodes {
-		if n.semantics.role == .Image && strings.contains(n.semantics.label, "Deleting") {
-			markers += 1
-		}
+		testing.expect(t, n.semantics.role != .Image, "the marker is no node of its own")
 	}
-	testing.expect_value(t, markers, 2) // plain.txt agrees on every size
 
-	r, _ := marker_of(p, UNKNOWN_NOTE)
+	r, _ := marker_of(p, "movie.mkv")
 	ui.probe_move(p, r.x + r.w / 2, r.y + r.h / 2)
 	ui.probe_advance(p, 30, 1.0 / 60)
 	testing.expect(t, ui.probe_tagged(p, UNKNOWN_NOTE), "hovering the marker shows the tooltip")
@@ -120,10 +132,10 @@ a_size_that_differs_has_a_marker_whose_tooltip_says_why :: proc(t: ^testing.T) {
 	testing.expect(t, !ui.probe_tagged(p, UNKNOWN_NOTE), "leaving it hides the tooltip")
 }
 
-// The marker's glyph is 12px, but its reach is 24px: the pointer finds it
-// from a few pixels off, and Tab stops on it and shows the tooltip.
+// The marker's glyph is 12px, but its reach is 24px: the pointer finds it from
+// a few pixels off. Tab skips it: a row is one stop, not two.
 @(test)
-the_size_marker_has_a_24px_reach_and_a_keyboard_stop :: proc(t: ^testing.T) {
+the_size_marker_has_a_24px_reach_and_no_keyboard_stop :: proc(t: ^testing.T) {
 	h: render.Headless
 	m: Model
 	marker_open(&h, &m, {1100, 800})
@@ -133,8 +145,10 @@ the_size_marker_has_a_24px_reach_and_a_keyboard_stop :: proc(t: ^testing.T) {
 	}
 	p := &h.p
 	marker_land(p)
-	r, ok := marker_of(p, UNKNOWN_NOTE)
-	testing.expect(t, ok && r.w == SIZE_MARKER, "the glyph is 12px")
+	r, ok := marker_of(p, "movie.mkv")
+	testing.expect(t, ok, "the marker is drawn")
+	// The box is 24px about the 12px glyph.
+	testing.expect(t, r.w == MARKER_HIT, "the reach is 24px")
 	// 10px right of its centre is outside the glyph and inside the 24px box.
 	ui.probe_move(p, r.x + r.w / 2 + 10, r.y + r.h / 2)
 	ui.probe_advance(p, 30, 1.0 / 60)
@@ -143,24 +157,10 @@ the_size_marker_has_a_24px_reach_and_a_keyboard_stop :: proc(t: ^testing.T) {
 	ui.probe_advance(p, 5, 1.0 / 60)
 	testing.expect(t, !ui.probe_tagged(p, UNKNOWN_NOTE))
 
-	reached := false
-	for _ in 0 ..< 60 {
+	marker := strings.concatenate({MARKER_TAG, "movie.mkv"}, context.temp_allocator)
+	for _ in 0 ..< 80 {
 		ui.probe_key(p, .Tab)
 		ui.probe_advance(p, 2, 1.0 / 60)
-		said := ui.probe_semantics(p, context.temp_allocator)
-		at := strings.index(said, `"`+UNKNOWN_NOTE+`"`)
-		if at >= 0 {
-			line := said[at:]
-			if nl := strings.index(line, "\n"); nl >= 0 {
-				line = line[:nl]
-			}
-			if strings.contains(line, "focused") {
-				reached = true
-				break
-			}
-		}
+		testing.expect(t, ui.probe_focus_name(p) != marker, "Tab landed on a size marker")
 	}
-	testing.expect(t, reached, "Tab reaches the marker")
-	ui.probe_advance(p, 10, 1.0 / 60)
-	testing.expect(t, ui.probe_tagged(p, UNKNOWN_NOTE), "and its tooltip shows")
 }

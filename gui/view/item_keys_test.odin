@@ -139,6 +139,23 @@ tab_to :: proc(p: ^ui.Probe, name: string) -> bool {
 	return false
 }
 
+// tab_to_row Tabs to the list whose first row is first, which is one Tab stop,
+// then walks it with Down to the row named name.
+@(private = "file")
+tab_to_row :: proc(p: ^ui.Probe, first, name: string) -> bool {
+	if !tab_to(p, first) {
+		return false
+	}
+	for _ in 0 ..< 10 {
+		if ui.probe_focus_name(p) == name {
+			return true
+		}
+		ui.probe_key(p, .Down)
+		run_item_frames(p)
+	}
+	return false
+}
+
 // check_menu_by_key opens the menu with key and mods, checks it names item's node
 // with focus in it, and closes it, checking that focus is back on the item.
 @(private = "file")
@@ -199,11 +216,11 @@ a_contents_row_takes_the_item_keys :: proc(t: ^testing.T) {
 	defer item_rig_close(&r)
 
 	p := &r.h.p
-	testing.expect(t, tab_to(p, "notes.txt"), "Tab reaches the row")
+	testing.expect(t, tab_to_row(p, "docs", "notes.txt"), "Tab reaches the row")
 	check_menu_by_key(t, &r.m, p, .F10, {.Shift}, "notes.txt", NOTES)
 	check_menu_by_key(t, &r.m, p, .Menu, {}, "notes.txt", NOTES)
 	rename_by_key(t, &r.m, p, NOTES)
-	testing.expect(t, tab_to(p, "notes.txt"), "focus comes back to the row")
+	testing.expect_value(t, ui.probe_focus_name(p), "notes.txt") // focus comes back to the row
 	trash_by_key(t, &r.m, p, NOTES)
 }
 
@@ -230,7 +247,7 @@ a_modified_key_is_not_an_item_key :: proc(t: ^testing.T) {
 	defer item_rig_close(&r)
 
 	p := &r.h.p
-	testing.expect(t, tab_to(p, "notes.txt"))
+	testing.expect(t, tab_to_row(p, "docs", "notes.txt"))
 	ui.probe_key(p, .Delete, {.Shift})
 	ui.probe_key(p, .F10)
 	run_item_frames(p)

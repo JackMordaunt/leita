@@ -1539,7 +1539,12 @@ listing :: proc(gtx: ^ui.Ctx, m: ^Model) {
 
 	ui.flexible(gtx, 1)
 	if ui.scroll_box(gtx, offset = &m.scroll) {
-		ui.inset(gtx, {right = PAD})
+		// The rows are one Tab stop; Up, Down, Home and End walk them.
+		box := ui.inset_open(gtx, {right = PAD})
+		defer ui.close(&box)
+		ui.focus_scope_open(gtx, ui.claim_id(gtx), rove = .Vertical)
+		defer ui.focus_scope_close(gtx)
+
 		if ui.column(gtx, gap = 2, align = .Fill) {
 			if len(r.entries) == 0 {
 				primer.text(gtx, tr(.Listing_Empty), color = primer.color(.Fg_Color_Muted))
@@ -1586,12 +1591,14 @@ entry :: proc(
 	// A size limit of 0 is none: an unbounded width leaves the cells natural.
 	free := max(width - SIZE_WIDTH - 2 * GAP, 1) if ui.is_finite(width) else 0
 
+	note := marker_note(gtx, e.bytes, e.logical, e.logical_known, e.frees, e.frees_known, e.incomplete)
 	name_cell := ui.sized_open(gtx, {min = {free * 3 / 5, 0}, max = {free * 3 / 5, ui.INF}})
 	clicked, name := name_button(
 		gtx,
 		e.name,
 		e.directory ? .File_Directory_Fill : .File,
 		marked = m.menu_open && m.menu_from == .Contents && m.target.node == e.node,
+		note = note,
 	)
 	ui.close(&name_cell)
 
@@ -1633,15 +1640,7 @@ entry :: proc(
 		if ui.column(gtx, align = .End) {
 			if ui.row(gtx, gap = 4, align = .Center) {
 				primer.text(gtx, human.bytes(e.bytes), .Small)
-				size_marker(
-					gtx,
-					e.bytes,
-					e.logical,
-					e.logical_known,
-					e.frees,
-					e.frees_known,
-					e.incomplete,
-				)
+				size_marker(gtx, e.name, note, e.incomplete)
 			}
 			if m.colour == .Change {
 				// A line every row keeps, said or not, so the rows are one height.
@@ -1676,18 +1675,25 @@ largest :: proc(gtx: ^ui.Ctx, m: ^Model) {
 	}
 	ui.flexible(gtx, 1)
 	if ui.scroll_box(gtx, offset = &m.side) {
-		ui.inset(gtx, {right = PAD})
+		// The rows are one Tab stop; Up, Down, Home and End walk them.
+		box := ui.inset_open(gtx, {right = PAD})
+		defer ui.close(&box)
+		ui.focus_scope_open(gtx, ui.claim_id(gtx), rove = .Vertical)
+		defer ui.focus_scope_close(gtx)
+
 		if ui.column(gtx, gap = 10, align = .Fill) {
 			for f in r.files {
 				s := ui.scope_open(gtx, f.node)
 				defer ui.scope_close(&s)
 				if ui.column(gtx, gap = 2, align = .Fill) {
 					// The name opens the directory holding the file.
+					note := marker_note(gtx, f.bytes, f.logical, f.logical_known, f.frees, f.frees_known)
 					clicked, name := name_button(
 						gtx,
 						base_name(f.path),
 						.File,
 						marked = m.menu_open && m.menu_from == .Largest && m.target.node == f.node,
+						note = note,
 					)
 					if clicked {
 						open(m, f.parent)
@@ -1705,7 +1711,7 @@ largest :: proc(gtx: ^ui.Ctx, m: ^Model) {
 					// The path starts under the icon, where the name's button
 					// starts its contents, not at the button's edge.
 					ui.inset(gtx, {left = tok.CONTROL_SMALL_PADDING_INLINE_CONDENSED})
-					file_line(gtx, m, f, r.compared)
+					file_line(gtx, m, f, r.compared, note)
 				}
 			}
 		}
@@ -1720,14 +1726,14 @@ take its share from the frame before (ui.flexible). Sizes that would leave the
 path less than half the line go on lines of their own under it, wrapping.
 */
 @(private)
-file_line :: proc(gtx: ^ui.Ctx, m: ^Model, f: query.File, compared: bool) {
+file_line :: proc(gtx: ^ui.Ctx, m: ^Model, f: query.File, compared: bool, note: string) {
 	GAP :: 8
 	width := ui.offer(gtx).max.x
 	finite := ui.is_finite(width)
 	rec := ui.record_open(gtx, {max = {width if finite else ui.INF, ui.INF}})
 	if ui.wrap(gtx, gap = GAP, line_gap = 0, align = .Center) {
 		primer.text(gtx, human.bytes(f.bytes), .Small)
-		size_marker(gtx, f.bytes, f.logical, f.logical_known, f.frees, f.frees_known)
+		size_marker(gtx, base_name(f.path), note)
 		if m.colour == .Change {
 			if d := delta_text(f.bytes, f.was, compared, gtx.allocator); d != "" {
 				primer.text(gtx, d, .Small, color = primer.color(.Fg_Color_Muted))
@@ -1879,27 +1885,40 @@ size_note :: proc(
 // SIZE_MARKER is the marker's side: an info glyph, muted, beside a size.
 SIZE_MARKER :: f32(12)
 
+// MARKER_TAG leads the tag a marker's box answers to, ahead of its row's name.
+MARKER_TAG :: "size marker: "
+
 // MARKER_HIT is the marker's reach: a 24px box about its glyph, the size of the
 // toolbar's small icon buttons.
 MARKER_HIT :: f32(24)
 
-// size_marker is a small muted info glyph beside a charged size whose entry has
-// a size_note, which its tooltip says and a reader hears as its name, so one
-// number stays on the row and the charge is never read as what deleting frees.
-// A size with no note keeps the marker's room empty.
+// marker_note is the note a row's size marker carries: its size_note, behind
+// the incomplete flag's own sentence when the entry is incomplete. "" for a size
+// with nothing to caveat.
 @(private)
-size_marker :: proc(
+marker_note :: proc(
 	gtx: ^ui.Ctx,
 	charged, logical: u64,
 	logical_known: bool,
 	frees: u64,
 	frees_known: bool,
 	incomplete := false,
-) {
+) -> string {
 	note := size_note(gtx, charged, logical, logical_known, frees, frees_known)
 	if incomplete {
 		note = strings.trim_space(strings.concatenate({tr(.Entry_Incomplete), " ", note}, gtx.allocator))
 	}
+	return note
+}
+
+// size_marker is a small muted info glyph beside the size of row, whose entry has
+// a marker_note, which its tooltip says for the pointer. It is no Tab stop and
+// no node of its own: the row's name button hears the note as its description
+// (name_button), so one number stays on the row, the charge is never read as
+// what deleting frees, and a keyboard reader has one stop per row, not two.
+// A size with no note keeps the marker's room empty.
+@(private)
+size_marker :: proc(gtx: ^ui.Ctx, row, note: string, incomplete := false) {
 	if note == "" {
 		// Its room stays, so the sizes of a column end where one another do.
 		gap := ui.widget_open(gtx)
@@ -1912,8 +1931,7 @@ size_marker :: proc(
 	st := ui.stack_open(gtx)
 	defer ui.close(&st)
 
-	// The glyph keeps its 12px; the box around it, which the pointer and Tab
-	// reach, is MARKER_HIT, and hangs over the row's gaps rather than making it taller.
+	// The glyph keeps its 12px; the box around it, which the pointer reaches, is MARKER_HIT, and hangs over the row's gaps rather than making it taller.
 	p := ui.widget_open(gtx)
 	off := (SIZE_MARKER - MARKER_HIT) / 2
 	box := ops.Rect{off, off, MARKER_HIT, MARKER_HIT}
@@ -1926,9 +1944,8 @@ size_marker :: proc(
 	} else {
 		primer.icon(gtx, .Info, {0, 0}, SIZE_MARKER, primer.color(.Fg_Color_Muted))
 	}
-	design.paint_focus_visible_ring(gtx, c, box, design.corners_all(6), primer.focus_outline())
-	design.listen(gtx, c.st, p.id, box, design.CLICK_KINDS, .Default)
-	ui.semantics(gtx, &p, {role = .Image, label = note})
+	design.listen(gtx, c.st, p.id, box, design.CLICK_KINDS, .Default, no_tab = true)
+	ops.tag(gtx.scene, p.id, ui.frame_string(gtx, strings.concatenate({MARKER_TAG, row}, gtx.allocator)), box)
 	ui.widget_close(gtx, &p, {size = {SIZE_MARKER, SIZE_MARKER}})
 	// The tooltip watches the whole box, not the glyph the widget measures.
 	ops.transform_push(gtx.scene, ops.translate(off, off))
@@ -2002,6 +2019,7 @@ name_button :: proc(
 	ic: primer.Icon,
 	//review:ignore odin-allocator-parameter the frame's allocator is gtx.allocator, as in every proc of this file that builds a frame string
 	marked := false,
+	note := "",
 	loc := #caller_location,
 ) -> (
 	clicked: bool,
@@ -2023,6 +2041,7 @@ name_button :: proc(
 		leading = ic,
 		align = .Start,
 		block = true,
+		description = note,
 	)
 	button = ui.last_widget(gtx)
 	if marked {
