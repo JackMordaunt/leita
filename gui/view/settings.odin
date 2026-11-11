@@ -104,10 +104,21 @@ settings_menu :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result, siz
 	// The menu hangs from the gear, drawn after it in one stack, as
 	// primer.action_menu_button asks of its menu (jm/ui/primer/menus.odin).
 	ui.stack(gtx)
-	if primer.icon_button(gtx, .Gear, tr(.Settings), .Invisible, size, expanded = m.settings_open) {
+	if primer.icon_button(
+		gtx,
+		.Gear,
+		tr(.Settings),
+		.Invisible,
+		size,
+		expanded = m.settings_open,
+		no_tooltip = true,
+	) {
 		m.settings_open = !m.settings_open
 	}
 	gear := ui.last_widget(gtx)
+	// Its own tooltip, so the name a reader hears stays "Menu" and the key is said
+	// beside it as the magnifier says Ctrl+F; the open menu stands in its place.
+	primer.tooltip(gtx, "" if m.settings_open else trf(gtx, .Name_Keys, tr(.Settings), MENU_KEYS), gear)
 	if m.settings_open {
 		m.settings_dialog = .None
 	} else if m.settings_dialog != .None && ui.focused(gtx) == gear.id {
@@ -272,6 +283,9 @@ LOCATION_HINT :: "Mod+L" when ODIN_OS == .Darwin else ""
 LOCATION_TEXT :: "" when ODIN_OS == .Darwin else "Ctrl+L"
 SEARCH_KEYS :: "⌘F" when ODIN_OS == .Darwin else SEARCH_TEXT
 LOCATION_KEYS :: "⌘L" when ODIN_OS == .Darwin else LOCATION_TEXT
+
+// MENU_KEYS is the key that opens the Menu from anywhere, said in the gear's tooltip.
+MENU_KEYS :: "F10"
 
 // Settings_Dialog is the dialog a choice in the settings menu opens once the menu
 // has given focus back to the gear.

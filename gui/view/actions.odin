@@ -118,7 +118,7 @@ leave_gone :: proc(m: ^Model, up: u32) {
 // walk_history walks the history on the mouse's back and forward buttons, or Alt with
 // an arrow, wherever the pointer is: keys the frame asks for window-wide. The
 // platform's command key, Cmd on macOS and Ctrl elsewhere, with L edits the
-// location, with F searches, and with R scans the place again. None of them
+// location, with F searches, and with R scans the place again; F10 opens the Menu. None of them
 // acts while a modal dialog is open: the window behind it is not the person's
 // to change, and a field opened there would take the keyboard out of the dialog.
 @(private)
@@ -131,6 +131,7 @@ walk_history :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
 	ui.key_interest(gtx, nav, .L, {ui.SHORTCUT})
 	ui.key_interest(gtx, nav, .F, {ui.SHORTCUT})
 	ui.key_interest(gtx, nav, .R, {ui.SHORTCUT})
+	ui.key_interest(gtx, nav, .F10)
 	for e in ui.events(gtx, nav) {
 		if e.kind != .Key || dialog_open(m) {
 			continue
@@ -149,6 +150,8 @@ walk_history :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
 			open_search(m)
 		case .R:
 			rescan(gtx, prog)
+		case .F10:
+			m.settings_open = true
 		}
 	}
 }
