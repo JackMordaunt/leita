@@ -25,19 +25,25 @@ dialog asks for it only while it is open, so a deletion made with it open
 appears at once.
 */
 
-// RECORD_ROWS is how many lines the dialog shows at once, day headings and rows
-// alike; the rest scroll.
-RECORD_ROWS :: 8
+// RECORD_HEIGHT is how tall the list is at most, which is eight rows; the rest
+// scroll.
+RECORD_HEIGHT :: f32(8 * 48)
 
-// RECORD_ROW is the height of every line of the list, which a list needs to be
-// one height: a row, the path over what came of it, or a day's heading.
+// RECORD_FLOOR is the least the list is kept to in a short window: three rows.
+RECORD_FLOOR :: f32(3 * 48)
+
+// RECORD_ROW is the height of a row: the path over what came of it.
 RECORD_ROW :: f32(48)
+
+// RECORD_HEAD is the height of a day's heading, which is shorter than a row: its
+// text stands at the foot of it, by the rows it names.
+RECORD_HEAD :: f32(32)
 
 // RECORD_TIME is the room a row's time has: HH:MM in small type.
 RECORD_TIME :: f32(40)
 
-// RECORD_ICON is the side of the icons a row carries: what was done, and that it
-// failed.
+// RECORD_ICON is the side of the icons a row carries: what was done, which is a
+// failure's red cross when it failed.
 RECORD_ICON :: f32(16)
 
 // RECORD_GAP is the space between a row's parts.
@@ -173,9 +179,16 @@ record_entries :: proc(entries: ^[dynamic]Record_Entry, actions: []query.Action)
 	}
 }
 
-// record_list is the lines, set in a list of RECORD_ROWS or fewer, and of fewer
+// record_line is how tall line i of the list is: a heading, or a row.
+@(private)
+record_line :: proc(e: Record_Entry) -> f32 {
+	return RECORD_HEAD if e.header else RECORD_ROW
+}
+
+// record_list is the lines, set in a list of RECORD_HEIGHT or less, and of less
 // where the window is too short for the dialog to keep clear of its edge; only
-// those in view are laid out: the record keeps a thousand.
+// those in view are laid out: the record keeps a thousand. It is a list of lines
+// of two heights, so it is not ui.list, which measures one and assumes the rest.
 @(private)
 record_list :: proc(gtx: ^ui.Ctx, m: ^Model, r: ^query.Record_Result) {
 	// The lines are worked out again when the record changes, not every frame:
@@ -186,19 +199,62 @@ record_list :: proc(gtx: ^ui.Ctx, m: ^Model, r: ^query.Record_Result) {
 		m.record_key = key
 	}
 
-	fits := max(int((gtx.viewport.y - RECORD_CHROME) / RECORD_ROW), 3)
-	rows := min(len(m.record_entries), RECORD_ROWS, fits)
-	height := RECORD_ROW * f32(rows)
+	entries := m.record_entries[:]
+	content := f32(0)
+	for e in entries {
+		content += record_line(e)
+	}
+
+	room := max(gtx.viewport.y - RECORD_CHROME, RECORD_FLOOR)
+	view := min(content, RECORD_HEIGHT, room)
 	cs := gtx.constraints
-	ui.sized(gtx, {min = {cs.min.x, height}, max = {cs.max.x, height}})
+	width := cs.max.x if ui.is_finite(cs.max.x) else 600
 
 	now := m.record_now
 	if now == 0 {
 		now = time.to_unix_seconds(time.now())
 	}
+	list := Record_List{r, entries, now}
 
-	list := Record_List{r, m.record_entries[:], now}
-	ui.list(gtx, &m.record_list, len(m.record_entries), record_row, &list)
+	s := &m.record_list
+	size := ui.constrain(cs, {width, view})
+	if ui.sized(gtx, {min = {width, view}, max = {width, view}}) {
+		if ui.clip_box(gtx) {
+			if ui.stack(gtx) {
+				// The wheel and the scroll bar come first, so that a drag moves
+				// the lines this frame; the bar is painted after them.
+				p := ui.widget_open(gtx, 0)
+				for ev in ui.events(gtx, p.id) {
+					if ev.kind == .Scroll {
+						s.offset += ev.scroll.y * ui.SCROLL_STEP
+					}
+				}
+				s.offset = clamp(s.offset, 0, max(content - view, 0))
+				s.offset = ui.scroll_bar_handle(gtx, ui.id_mix(p.id, 1), .Vertical, size, content, s.offset)
+				ops.input_area(gtx.scene, p.id, ops.Rect{0, 0, size.x, size.y}, {.Scroll})
+				ui.widget_close(gtx, &p, {size = {0, 0}})
+
+				saved := gtx.layout.scope
+
+				top := f32(0)
+				for e, i in entries {
+					h := record_line(e)
+					if top + h > s.offset && top < s.offset + size.y {
+						ops.transform_push(gtx.scene, ops.translate(0, top - s.offset))
+						gtx.layout.scope = ui.id_mix(p.id, u64(i))
+						record_row(gtx, i, &list)
+						ops.transform_pop(gtx.scene)
+					}
+					top += h
+				}
+				gtx.layout.scope = saved
+
+				q := ui.widget_open(gtx, 0)
+				ui.scroll_bar_paint(gtx, ui.id_mix(p.id, 1), .Vertical, size, content, s.offset)
+				ui.widget_close(gtx, &q, {size = {0, 0}})
+			}
+		}
+	}
 }
 
 // RECORD_HOVER mixes a row's id into that of its observer of the pointer.
@@ -221,7 +277,8 @@ record_row :: proc(gtx: ^ui.Ctx, i: int, user: rawptr) {
 	e := l.entries[i]
 	cs := gtx.constraints
 	width := cs.max.x - PAD if ui.is_finite(cs.max.x) else 600
-	ui.sized(gtx, {min = {cs.min.x, RECORD_ROW}, max = {cs.max.x, RECORD_ROW}})
+	line := record_line(e)
+	ui.sized(gtx, {min = {cs.min.x, line}, max = {cs.max.x, line}})
 	// Clear of the list's scroll bar.
 	ui.inset(gtx, {right = PAD})
 
@@ -248,13 +305,23 @@ record_row :: proc(gtx: ^ui.Ctx, i: int, user: rawptr) {
 
 	// A failure freed nothing, so its size is a dash, not a number.
 	size := human.bytes(a.bytes) if !a.failed else "—"
-	room := width - RECORD_TIME - RECORD_ICON - RECORD_ICON - SIZE_WIDTH - RECORD_COPY - 5 * RECORD_GAP
+	room := width - RECORD_TIME - RECORD_ICON - SIZE_WIDTH - RECORD_COPY - 4 * RECORD_GAP
 	clicked := false
 	if ui.row(gtx, gap = RECORD_GAP, align = .Center) {
 		if ui.sized(gtx, {min = {RECORD_TIME, 0}, max = {RECORD_TIME, ui.INF}}) {
 			primer.text(gtx, record_time(a.taken), .Small, color = muted)
 		}
-		record_icon(gtx, record_kind_icon(a.kind), muted)
+		if a.failed {
+			record_icon(
+				gtx,
+				.X_Circle_Fill,
+				primer.color(.Fg_Color_Danger),
+				said = tr(.Failed),
+				description = record_how(gtx, a),
+			)
+		} else {
+			record_icon(gtx, record_kind_icon(a.kind), muted)
+		}
 		ui.flexible(gtx, 1)
 		if ui.column(gtx, gap = 2) {
 			shown := safe(gtx, a.path)
@@ -292,17 +359,6 @@ record_row :: proc(gtx: ^ui.Ctx, i: int, user: rawptr) {
 				}
 			}
 		}
-		if a.failed {
-			record_icon(
-				gtx,
-				.X_Circle_Fill,
-				primer.color(.Fg_Color_Danger),
-				said = tr(.Failed),
-				description = record_how(gtx, a),
-			)
-		} else {
-			ui.spacer(gtx, RECORD_ICON)
-		}
 		size_cell(gtx, size, color = muted)
 		// Copy path is there to be found, and out of sight until it is wanted:
 		// a row of thirty of them is noise. It is laid out and Tab reaches it
@@ -339,7 +395,7 @@ record_heading :: proc(gtx: ^ui.Ctx, day: string) {
 	if ui.column(gtx, align = .Start) {
 		ui.fill_space(gtx)
 		primer.heading(gtx, day, 3, .Small, color = primer.color(.Fg_Color_Muted))
-		ui.spacer(gtx, 6)
+		ui.spacer(gtx, 4)
 	}
 }
 
@@ -381,7 +437,7 @@ record_kind_icon :: proc(k: query.Action_Kind) -> primer.Icon {
 	case .Delete:
 		return .File_Removed
 	case .Empty_Trash:
-		return .Stack_Remove
+		return .Archive
 	case .Rename:
 		return .Pencil
 	}

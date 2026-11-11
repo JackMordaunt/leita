@@ -1,6 +1,7 @@
 package leita_view
 
 import "core:fmt"
+import "core:slice"
 import "core:strings"
 import "core:testing"
 import "core:time"
@@ -8,6 +9,7 @@ import "core:time"
 import "jm:timefmt"
 import "jm:ui"
 import "jm:ui/ops"
+import "jm:ui/primer"
 import "jm:ui/render"
 
 import "../command"
@@ -199,7 +201,44 @@ the_record_has_no_blank_band_above_its_rows :: proc(t: ^testing.T) {
 	// Under the title sits the day's heading, a line of its own.
 	testing.expectf(t, first.y - dialog.y < 100 + RECORD_ROW, "the first row is %v under the dialog's top", first.y - dialog.y)
 	// And the dialog is no taller than its lines need: three rows and a heading.
-	testing.expectf(t, dialog.h < 4 * RECORD_ROW + 160, "the dialog is %v tall", dialog.h)
+	testing.expectf(t, dialog.h < 3 * RECORD_ROW + RECORD_HEAD + 160, "the dialog is %v tall", dialog.h)
+}
+
+// The first heading stands at the foot of a line shorter than a row, so no blank
+// band separates it from the title's rule: its text starts within 16px of the
+// list's top, which is a heading's line above the first row.
+@(test)
+the_first_heading_stands_close_to_the_top_of_the_list :: proc(t: ^testing.T) {
+	r: Record_Rig
+	record_rig_open(&r)
+	defer record_rig_close(&r)
+
+	p := &r.h.p
+
+	now := noon_of(1_800_000_000)
+	r.m.record_now = now
+	r.m.record_open = true
+	recorded(&r, {kept = true, actions = {{taken = now, path = "/top/a", bytes = 1}}})
+	head, first := ui.probe_bounds(p, "Today"), ui.probe_bounds(p, "/top/a")
+	testing.expect(t, head.h > 0 && first.h > 0, "the heading and its row are drawn")
+	list_top := first.y - RECORD_HEAD - 8 // the row's text sits 8px into its line
+	testing.expectf(t, head.y - list_top < 16, "the heading is %v under the list's top", head.y - list_top)
+	testing.expect(t, head.y < first.y, "and over its row")
+}
+
+// Each kind of action has an icon of its own, and none of them is the red cross
+// of a failure.
+@(test)
+each_kind_has_its_own_icon_and_none_is_an_error :: proc(t: ^testing.T) {
+	seen: [dynamic]primer.Icon
+	defer delete(seen)
+
+	for k in query.Action_Kind {
+		ic := record_kind_icon(k)
+		testing.expectf(t, ic != .None && ic != .X_Circle_Fill && ic != .Stack_Remove, "%v has the icon %v", k, ic)
+		testing.expectf(t, !slice.contains(seen[:], ic), "%v repeats the icon %v", k, ic)
+		append(&seen, ic)
+	}
 }
 
 // With no store the dialog names the file and the reason, and Try again asks the
@@ -258,7 +297,7 @@ rows_drawn :: proc(p: ^ui.Probe) -> (n: int) {
 	return
 }
 
-// A long record shows RECORD_ROWS lines at once and scrolls to the rest.
+// A long record shows RECORD_HEIGHT of lines at once and scrolls to the rest.
 @(test)
 a_long_record_is_capped_and_scrolls :: proc(t: ^testing.T) {
 	r: Record_Rig
@@ -273,10 +312,10 @@ a_long_record_is_capped_and_scrolls :: proc(t: ^testing.T) {
 	recorded(&r, {kept = true, actions = forty(now)})
 	testing.expect(t, ui.probe_tagged(p, "/top/p0"), "the newest row is drawn")
 	testing.expect(t, !ui.probe_tagged(p, "/top/p39"), "the oldest is not in view")
-	// A heading and the rows under it make the lines; at most RECORD_ROWS fit.
-	testing.expectf(t, rows_drawn(p) < RECORD_ROWS, "%d rows are drawn", rows_drawn(p))
+	// A heading and the rows under it make the lines; at most RECORD_HEIGHT fits.
+	testing.expectf(t, rows_drawn(p) <= 8, "%d rows are drawn", rows_drawn(p))
 	dialog := ui.probe_bounds(p, "Activity")
-	testing.expectf(t, dialog.h < f32(RECORD_ROWS) * RECORD_ROW + 200, "the dialog is %v tall", dialog.h)
+	testing.expectf(t, dialog.h < RECORD_HEIGHT + 200, "the dialog is %v tall", dialog.h)
 
 	before := r.m.record_list.offset
 	ui.probe_scroll_at(p, {dialog.x + dialog.w / 2, dialog.y + dialog.h / 2}, 100)
@@ -284,7 +323,7 @@ a_long_record_is_capped_and_scrolls :: proc(t: ^testing.T) {
 	testing.expect(t, r.m.record_list.offset > before, "the list scrolls")
 	testing.expect(t, ui.probe_tagged(p, "/top/p39"), "the oldest is in view at the end")
 	testing.expect(t, !ui.probe_tagged(p, "/top/p0"), "and the newest is not")
-	testing.expectf(t, rows_drawn(p) < RECORD_ROWS, "%d rows are drawn", rows_drawn(p))
+	testing.expectf(t, rows_drawn(p) <= 8, "%d rows are drawn", rows_drawn(p))
 	after := ui.probe_bounds(p, "Activity")
 	testing.expectf(t, abs(after.h - dialog.h) < 2, "the dialog stays %v tall, is %v", dialog.h, after.h)
 }
@@ -428,6 +467,9 @@ a_failed_row_carries_an_icon_and_its_whole_reason :: proc(t: ^testing.T) {
 	line = line[:max(strings.index(line, "\n"), 0)]
 	testing.expectf(t, strings.contains(line, why), "it describes the whole reason: %s", line)
 	testing.expect_value(t, strings.count(said, `"Failed"`), 1)
+	// The icon is the row's left one, ahead of the path, not floating after it.
+	path := strings.index(said, "/top/bad")
+	testing.expectf(t, icon < path, "the icon (%d) comes before the path (%d):\n%s", icon, path, said)
 	testing.expect(t, ui.probe_tagged(p, "2.0 MB"), "a success shows its size")
 	testing.expect(t, !ui.probe_tagged(p, "3.0 MB"), "a failure freed nothing")
 	testing.expect(t, ui.probe_tagged(p, "—"), "and shows a dash")
