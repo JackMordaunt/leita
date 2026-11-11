@@ -364,6 +364,7 @@ dialogs :: proc(gtx: ^ui.Ctx, m: ^Model) {
 		cut_path(gtx, safe(gtx, parent_of(m.target.path, m.target.name)), RENAME_ROOM),
 		footer = buttons[:],
 		width = .Medium,
+		narrow = .Fullscreen,
 	) {
 		ui.column(gtx, gap = 8, align = .Fill)
 		field := primer.text_input(gtx, &m.rename, block = true, name = tr(.New_Name))
@@ -508,6 +509,7 @@ trash_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 		trf(gtx, .Trash_Title, safe(gtx, m.target.name)),
 		footer = buttons[:],
 		width = .Medium,
+		narrow = .Fullscreen,
 	) {
 		ui.column(gtx, gap = 4, align = .Fill)
 		primer.text(gtx, trf(gtx, .Trash_Body, safe(gtx, m.target.name)))

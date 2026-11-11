@@ -56,10 +56,14 @@ RECORD_ROOM :: f32(640 - 2 * 16)
 // RECORD_COPY is the room Copy path takes: a medium icon button.
 RECORD_COPY :: f32(32)
 
-// RECORD_CHROME is what the dialog takes of the window besides its list: 64px
-// above it, the header, the footer and the padding of the body, and the 48px
-// the dialog leaves clear below.
-RECORD_CHROME :: f32(64 + 150 + 48)
+// RECORD_BODY is what the dialog takes of the window besides its list: the
+// header, the footer and the padding of the body.
+RECORD_BODY :: f32(150)
+
+// RECORD_CHROME is that and, in a window where the dialog floats, the 64px
+// above it and the 48px it leaves clear below. In a narrow window it covers the
+// window, so the list has all the room RECORD_BODY leaves, and no cap.
+RECORD_CHROME :: f32(64 + RECORD_BODY + 48)
 
 // RECORD_DAY is how long a day is, for the number of a day.
 RECORD_DAY :: i64(86_400)
@@ -94,6 +98,7 @@ record_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 		footer = buttons[:],
 		width = .XLarge,
 		align = .Top,
+		narrow = .Fullscreen,
 	) {
 		// One child at a time, so no column: one around the list takes all the
 		// height the dialog may have, and the rows sit at its foot.
@@ -205,8 +210,9 @@ record_list :: proc(gtx: ^ui.Ctx, m: ^Model, r: ^query.Record_Result) {
 		content += record_line(e)
 	}
 
-	room := max(gtx.viewport.y - RECORD_CHROME, RECORD_FLOOR)
-	view := min(content, RECORD_HEIGHT, room)
+	full := gtx.viewport.x < primer.NARROW_WIDTH
+	room := max(gtx.viewport.y - (RECORD_BODY if full else RECORD_CHROME), RECORD_FLOOR)
+	view := min(content, room) if full else min(content, RECORD_HEIGHT, room)
 	cs := gtx.constraints
 	width := cs.max.x if ui.is_finite(cs.max.x) else 600
 

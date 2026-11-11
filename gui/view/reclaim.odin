@@ -438,6 +438,7 @@ clean_dialog :: proc(gtx: ^ui.Ctx, m: ^Model, r: ^query.Reclaim_Result) {
 		// A long list scrolls in a dialog of a set height: one sized to its
 		// content grows past the window and takes Delete and Cancel with it.
 		height = .Large if count > CLEAN_FITS else .Auto,
+		narrow = .Fullscreen,
 	) {
 		// One column, the paths close under the warning: the body lays its
 		// children one over another otherwise.

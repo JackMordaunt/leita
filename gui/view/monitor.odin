@@ -138,6 +138,7 @@ monitor_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 		footer = buttons[:],
 		width = .XLarge,
 		align = .Top,
+		narrow = .Fullscreen,
 	)
 	if !dl.visible {
 		return

@@ -110,6 +110,7 @@ export_dialog :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
 		safe(gtx, prog.target),
 		footer = buttons[:],
 		width = .Medium,
+		narrow = .Fullscreen,
 	) {
 		ui.column(gtx, gap = 16, align = .Start)
 		// In Export_Format's order: the selected segment's index is the format.

@@ -264,7 +264,7 @@ a_missing_record_names_the_store_and_offers_to_try_again :: proc(t: ^testing.T) 
 
 // noon_of is noon, local time, on the day unix falls in, so that a test names
 // days the time zone it runs in cannot shift.
-@(private = "file")
+@(private)
 noon_of :: proc(unix: i64, days_before := 0) -> i64 {
 	p := timefmt.local_parts(time.unix(unix, 0))
 	midnight := unix - i64(p.hour * 3600 + p.minute * 60 + p.second)

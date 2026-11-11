@@ -45,6 +45,7 @@ about_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 		&m.about_open,
 		trf(gtx, .About, version.PRODUCT),
 		width = .Medium,
+		narrow = .Fullscreen,
 	) {
 		ui.column(gtx, gap = 12, align = .Fill)
 		if ui.row(gtx, gap = 16, align = .Center) {
@@ -124,7 +125,7 @@ updates_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 		buttons[n] = {content = tr(.Renew_Licence), type = .Primary, trailing = .Link_External, clicked = &renew}
 		n += 1
 	}
-	if primer.dialog(gtx, &m.updates_open, tr(.Updates), footer = buttons[:n], width = .Large, align = .Top) {
+	if primer.dialog(gtx, &m.updates_open, tr(.Updates), footer = buttons[:n], width = .Large, align = .Top, narrow = .Fullscreen) {
 		ui.column(gtx, gap = 12, align = .Start)
 		update_check(gtx, m, r)
 	}
@@ -498,6 +499,7 @@ notices_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 		footer = buttons[:],
 		width = .XLarge,
 		height = .Large,
+		narrow = .Fullscreen,
 	) {
 		ui.column(gtx, gap = 24, align = .Start)
 		primer.text(gtx, trf(gtx, .Notices_Intro, version.PRODUCT))
