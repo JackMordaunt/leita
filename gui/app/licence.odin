@@ -85,6 +85,7 @@ licence_open :: proc(d: ^Desk, path: string, key: []byte, activate_url: string) 
 	if path == "" {
 		return
 	}
+	_, d.has_receipt = licence.read_receipt(path)
 	text, err := licence.read(path)
 	if err != .None {
 		return
@@ -145,9 +146,23 @@ add_licence :: proc(d: ^Desk, c: ^command.Add_Licence) {
 	if d.activating {
 		return
 	}
+	d.licence_current = false
+	if c.refresh {
+		key, ok := licence.read_receipt(d.licence_path)
+		d.has_receipt = ok
+		if !ok {
+			licence_settle(d, strings.clone(say(d, .Not_A_Key)))
+			return
+		}
+		// A deliberate refresh uses the same bounded exchange as a pasted key.
+		// Failure leaves the licence already in use and its offline rights intact.
+		activate(d, key)
+		d.manual_refresh = d.activating
+		return
+	}
 	text := command.text_of(&c.text)
 	if c.file {
-		read, err := licence.read(text)
+		read, err := licence.read_import(text)
 		if err != .None {
 			licence_settle(d, licence_problem(d, err))
 			return
@@ -185,12 +200,19 @@ verify_line :: proc(
 // otherwise a receipt left by an older activation is removed, so it cannot
 // exchange itself later and replace this line.
 @(private = "file")
-take :: proc(d: ^Desk, text: string, receipt := "") {
+take :: proc(d: ^Desk, text: string, receipt := "", manual_refresh := false) {
 	l, err := verify_line(d, text)
+	if err == .None && manual_refresh && d.licensed && l.paid_through <= d.licence.paid_through {
+		// A refresh can extend coverage; it cannot surrender an existing grant.
+		licence.destroy(&l)
+		d.licence_current = true
+		licence_settle(d, "")
+		return
+	}
 	// Without a data folder to keep it in, it holds for this session only.
 	if err == .None && d.licence_path != "" {
 		err = licence.save(d.licence_path, text)
-		if err == .None {
+		if err == .None && !manual_refresh {
 			if receipt != "" {
 				err = licence.save_receipt(d.licence_path, receipt)
 			} else {
@@ -206,6 +228,7 @@ take :: proc(d: ^Desk, text: string, receipt := "") {
 	licence.destroy(&d.licence)
 	d.licence = l
 	d.licensed = true
+	d.has_receipt = receipt != "" && d.licence_path != ""
 	delete(d.licence_renewal)
 	d.licence_renewal = ""
 	licence_settle(d, "")
@@ -313,6 +336,8 @@ take_activation :: proc(d: ^Desk, a: ^Activated) {
 	refreshing := d.refreshing
 	d.refreshing = false
 	d.activating = false
+	manual_refresh := d.manual_refresh
+	d.manual_refresh = false
 	receipt := d.receipt_pending
 	d.receipt_pending = ""
 	defer delete(receipt)
@@ -334,7 +359,7 @@ take_activation :: proc(d: ^Desk, a: ^Activated) {
 			refuse_activation(d, say(d, .Server_Busy), refreshing)
 			return
 		}
-		take(d, granted.licence, receipt)
+		take(d, granted.licence, receipt, manual_refresh)
 		if refreshing && !d.licensed && d.licence_problem != "" {
 			delete(d.licence_renewal)
 			d.licence_renewal = strings.clone(d.licence_problem)
@@ -369,13 +394,15 @@ licence_answer :: proc(d: ^Desk) -> query.Licence_Result {
 		grant = d.licence
 	}
 	r := query.Licence_Result {
-		licensed   = d.licensed,
-		activating = d.activating,
-		offered    = d.licence_offered,
-		unlocked   = licence.entitled_to_pro(grant, d.first_use, now),
-		trial_left = licence.days_left(d.first_use, now),
-		problem    = d.licence_problem,
-		renewal    = d.licence_renewal,
+		licensed        = d.licensed,
+		activating      = d.activating,
+		can_refresh     = d.has_receipt,
+		refresh_current = d.licence_current,
+		offered         = d.licence_offered,
+		unlocked        = licence.entitled_to_pro(grant, d.first_use, now),
+		trial_left      = licence.days_left(d.first_use, now),
+		problem         = d.licence_problem,
+		renewal         = d.licence_renewal,
 	}
 	if d.licensed {
 		r.licensee = d.licence.licensee

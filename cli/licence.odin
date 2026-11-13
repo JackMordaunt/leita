@@ -183,7 +183,7 @@ show_licence :: proc(c: Licence_Context, w: io.Writer) -> int {
 add_licence :: proc(c: Licence_Context, offered: string, w: io.Writer) -> int {
 	text := offered
 	if kstat.is_file(offered) {
-		read, err := licence.read(offered)
+		read, err := licence.read_import(offered)
 		if err != .None {
 			say_error("%s", licence.describe(err))
 			return EXIT_ERROR

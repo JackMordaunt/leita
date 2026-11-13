@@ -37,7 +37,7 @@ UPDATE_PRIVACY = (
     "Nothing about you or your disks is sent, and Leita never installs a release by itself."
 )
 UPDATE_UNREACHABLE = "Leita could not reach the release page. Check the connection."
-COVERED_BUILD = f"Pro covers releases through {PAID_THROUGH}. This installed build is covered."
+COVERED_BUILD = f"Updates released through {PAID_THROUGH} are included. Pro is yours to keep in this version."
 
 
 def system_name():

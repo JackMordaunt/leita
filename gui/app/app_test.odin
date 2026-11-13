@@ -2893,8 +2893,8 @@ a_licence_is_checked_kept_and_read_back :: proc(t: ^testing.T) {
 			settle(&r, "Licensed to ada@example.com"),
 			"the licence from the file is taken",
 		)
-		testing.expect(t, ui.probe_click(&r.p, "Order and terms"))
-		testing.expect(t, settle(&r, "Professional · order number ord_7 · issued 11 Oct 2026"))
+		testing.expect(t, ui.probe_click(&r.p, "Licence details"))
+		testing.expect(t, settle(&r, "Professional · licence ID ord_7 · issued 11 Oct 2026"))
 		testing.expect(t, os.exists(fmt.tprintf("%s/licence", data)), "and kept")
 		testing.expect(t, !os.exists(receipt), "and the receipt it was not fetched with is dropped")
 	}
@@ -4955,4 +4955,146 @@ update_notice :: proc(r: ^Rig, version: string) -> string {
 // renewed, with the reason it was given.
 renewal_notice :: proc(r: ^Rig, reason: string) -> string {
 	return msg.trf(r.m.strings, .Renewal_Failed, reason)
+}
+
+// A valid licence stays offline until Refresh is requested. The saved receipt
+// fetches renewed coverage; a refusal or an offline server never takes away
+// the valid line or the Pro rights it already granted.
+@(test)
+a_valid_licence_refresh_is_explicit_and_failure_keeps_its_rights :: proc(t: ^testing.T) {
+	root := fixture(t, "explicit_licence_refresh")
+	defer os.remove_all(root)
+	data := fmt.tprintf("%s-data", root)
+	defer os.remove_all(data)
+	kept := fmt.tprintf("%s/history.db", data)
+	s := signer_make(t)
+	defer delete(s.line, runtime.heap_allocator())
+	terms, _ := strings.replace_all(TERMS, "2027-10-19", "2028-10-19", context.temp_allocator)
+	payload := strings.concatenate({licence.PREFIX, base64.encode(transmute([]byte)terms, allocator = context.temp_allocator)}, context.temp_allocator)
+	sig: [ed25519.SIGNATURE_SIZE]byte
+	ed25519.sign(&s.priv, transmute([]byte)payload, sig[:])
+	renewed := strings.concatenate({payload, ".", base64.encode(sig[:], allocator = context.temp_allocator)}, context.temp_allocator)
+	shop := Shop{line = renewed}
+	srv, up := loopback.start(answer_shop, &shop, runtime.heap_allocator())
+	if !testing.expect(t, up) {return}
+	defer loopback.stop(srv)
+	url := loopback.url(srv, "/activate")
+	{
+		store_licence(t, data, s.line, "LEITA-SOLD")
+		r: Rig
+		rig_open(&r, root, kept = kept, licence_key = s.pub[:], activate_url = url)
+		defer rig_close(&r)
+		testing.expect(t, settle(&r, "Done"))
+		open_licence(t, &r)
+		testing.expect(t, settle(&r, "Refresh licence"))
+		testing.expect(t, sync.atomic_load(&shop.hits) == 0, "valid licences never refresh in the background")
+		testing.expect(t, ui.probe_click_top(&r.p, "Refresh licence"))
+		hand_on(&r)
+		testing.expect(t, settle(&r, "Updates released through 19 Oct 2028 are included. Pro is yours to keep in this version."))
+		testing.expect_value(t, sync.atomic_load(&shop.hits), 1)
+		testing.expect_value(t, strings.trim_space(licence_bytes(data)), renewed)
+		testing.expect(t, r.h.desk.licensed && licence.pro_for_this_build(r.h.desk.licence))
+	}
+	for offline in ([2]bool{false, true}) {
+		store_licence(t, data, s.line, "LEITA-UNSOLD")
+		before := licence_bytes(data)
+		r: Rig
+		rig_open(&r, root, kept = kept, licence_key = s.pub[:], activate_url = "http://127.0.0.1:9/activate" if offline else url)
+		defer rig_close(&r)
+		testing.expect(t, settle(&r, "Done"))
+		open_licence(t, &r)
+		testing.expect(t, settle(&r, "Refresh licence"))
+		testing.expect(t, ui.probe_click_top(&r.p, "Refresh licence"))
+		hand_on(&r)
+		problem := "Leita could not reach the licence server. Check the connection, or open the licence file from your receipt instead." if offline else "This licence key is not one the shop sold."
+		testing.expect(t, settle(&r, problem))
+		testing.expect_value(t, licence_bytes(data), before)
+		testing.expect(t, r.h.desk.licensed && licence.pro_for_this_build(r.h.desk.licence), "refresh failure preserves paid offline rights")
+		testing.expect(t, r.h.desk.licence_renewal == "", "an explicit refresh failure is not failed billing")
+	}
+	// The same key can later return a narrower grant (for example after a
+	// refund). Refresh never replaces rights this version already holds.
+	for returned in ([2]string{renewed, s.line}) {
+		unchanged_shop := Shop{line = returned}
+		unchanged_srv, started := loopback.start(answer_shop, &unchanged_shop, runtime.heap_allocator())
+		if !testing.expect(t, started) {return}
+		defer loopback.stop(unchanged_srv)
+		store_licence(t, data, renewed, "LEITA-SOLD")
+		before := licence_bytes(data)
+		r: Rig
+		rig_open(&r, root, kept = kept, licence_key = s.pub[:], activate_url = loopback.url(unchanged_srv, "/activate"))
+		defer rig_close(&r)
+		testing.expect(t, settle(&r, "Done"))
+		open_licence(t, &r)
+		testing.expect(t, settle(&r, "Refresh licence"))
+		testing.expect(t, ui.probe_click_top(&r.p, "Refresh licence"))
+		hand_on(&r)
+		testing.expect(t, settle(&r, "No additional update coverage is available. Your existing licence is unchanged."))
+		testing.expect_value(t, licence_bytes(data), before)
+		testing.expect(t, r.h.desk.licensed && licence.pro_for_this_build(r.h.desk.licence))
+	}
+}
+
+// The actual Lightning download is a human receipt. Opening it selects and
+// verifies its single signed line offline; no unsigned header or key is kept.
+@(test)
+a_downloaded_licence_bundle_opens_offline_and_failure_preserves_rights :: proc(t: ^testing.T) {
+	root := fixture(t, "licence_bundle")
+	defer os.remove_all(root)
+	s := signer_make(t)
+	defer delete(s.line, runtime.heap_allocator())
+	file := fmt.tprintf("%s/receipt.txt", root)
+	bundle := fmt.tprintf("Leita Pro\nOrder reference: order_1\nPaid through: 2027-10-19\n\nReceipt key:\nDO-NOT-ADOPT\n\nSigned licence:\n%s\n", s.line)
+	r: Rig
+	rig_open(&r, root, licence_key = s.pub[:], activate_url = "http://127.0.0.1:9/activate")
+	defer rig_close(&r)
+	testing.expect(t, settle(&r, "Done"))
+	open_licence(t, &r)
+	for text in ([]string{s.line, bundle}) {
+		if r.h.desk.licensed && !r.m.licence_replace {
+			testing.expect(t, ui.probe_click_top(&r.p, "Replace the licence"))
+			ui.probe_advance(&r.p, 4, 1.0 / 60)
+		}
+		testing.expect(t, os.write_entire_file(file, text) == nil)
+		testing.expect(t, ui.probe_click_top(&r.p, "Open licence file"))
+		ui.probe_frame(&r.p)
+		testing.expect(t, ui.probe_pick(&r.p, file))
+		ui.probe_frame(&r.p)
+		hand_on(&r)
+		await_import(t, &r)
+		testing.expect(t, settle(&r, "Licensed to ada@example.com"))
+		pump(&r, 20)
+		testing.expect(t, r.h.desk.licensed && licence.pro_for_this_build(r.h.desk.licence))
+		_, receipt := licence.read_receipt(r.h.desk.licence_path)
+		testing.expect(t, !receipt)
+	}
+	before, _ := licence.read(r.h.desk.licence_path)
+	for text in ([]string{fmt.tprintf("%s\n%s\n", bundle, s.line), "Leita Pro\nSigned licence:\nleita.broken\n"}) {
+		testing.expect(t, os.write_entire_file(file, text) == nil)
+		if !r.m.licence_replace {
+			testing.expect(t, ui.probe_click_top(&r.p, "Replace the licence"))
+			ui.probe_advance(&r.p, 4, 1.0 / 60)
+		}
+		testing.expect(t, ui.probe_click_top(&r.p, "Open licence file"))
+		ui.probe_frame(&r.p)
+		testing.expect(t, ui.probe_pick(&r.p, file))
+		ui.probe_frame(&r.p)
+		hand_on(&r)
+		await_import(t, &r)
+		testing.expect(t, settle(&r, "The licence is not a Leita licence; paste the whole line, from leita. to its end."))
+		after, _ := licence.read(r.h.desk.licence_path)
+		testing.expect_value(t, after, before)
+		testing.expect(t, r.h.desk.licensed && licence.pro_for_this_build(r.h.desk.licence))
+	}
+}
+
+// Wait for this offer's answer, even when it leaves already-visible text unchanged.
+@(private = "file")
+await_import :: proc(t: ^testing.T, r: ^Rig) {
+	deadline := time.tick_now()._nsec + i64(5 * time.Second)
+	for r.m.licence_waiting != nil && time.tick_now()._nsec < deadline {
+		if ui.inbox_pending(&r.h.inbox) {take_answers(r)}
+		time.sleep(time.Millisecond)
+	}
+	testing.expect(t, r.m.licence_waiting == nil, "the import answered")
 }

@@ -350,29 +350,31 @@ Record_Result :: struct {
 Licence :: struct {}
 
 Licence_Result :: struct {
-	licensed:   bool, // a licence is in use; the rest says whose
-	licensee:   string,
-	tier:       string, // as the window shows it
-	order:      string,
-	issued:     string, // YYYY-MM-DD
-	activating: bool, // a licence key is out being exchanged for its licence
-	unlocked:   bool, // Pro works: this build's paid-through grant, or the evaluation
-	trial_left: int, // whole days of the trial left, 0 once it is over
+	licensed:        bool, // a licence is in use; the rest says whose
+	licensee:        string,
+	tier:            string, // as the window shows it
+	order:           string,
+	issued:          string, // YYYY-MM-DD
+	activating:      bool, // a licence key is out being exchanged for its licence
+	can_refresh:     bool, // a receipt key is kept; an explicit refresh can exchange it
+	refresh_current: bool, // the last refresh added no coverage; existing rights stay
+	unlocked:        bool, // Pro works: this build's paid-through grant, or the evaluation
+	trial_left:      int, // whole days of the trial left, 0 once it is over
 	// The last licence offered (command.Add_Licence): offered moves on with each,
 	// and problem says why it was not taken, "" when it was.
-	offered:    u32,
-	problem:    string,
+	offered:         u32,
+	problem:         string,
 	// renewal is why an automatic refresh of a stored line failed. "" when none
 	// was tried or the new line verified. A failed refresh leaves this copy free.
-	renewal:    string,
+	renewal:         string,
 	// paid_through is the canonical instant the paid year covers, "" when this
 	// is not an annual line. release_at is this build's compiled instant, ""
 	// when it has none. build_covered is whether that instant is within
 	// paid_through. A line that does not cover this build still stays the
 	// licence in use; Pro is not turned off by naming the date.
-	paid_through:  string,
-	release_at:    string,
-	build_covered: bool,
+	paid_through:    string,
+	release_at:      string,
+	build_covered:   bool,
 }
 
 // Update is where a check for a newer Leita stands, which Updates and the

@@ -572,9 +572,9 @@ the_updates_dialog_leads_each_state_to_its_next_step :: proc(t: ^testing.T) {
 		"the date is said as the window says dates, in the status slot",
 	)
 	testing.expect(t, ui.probe_tagged(&h.p, "Download the update"), "Download stays, as a plain button")
-	testing.expect(t, ui.probe_click_top(&h.p, "Renew licence"))
+	testing.expect(t, ui.probe_click_top(&h.p, "Get updates"))
 	ui.probe_advance(&h.p, 2, 1.0 / 60)
-	testing.expect_value(t, ui.probe_opened_url(&h.p), BUY_URL)
+	testing.expect_value(t, ui.probe_opened_url(&h.p), UPDATES_URL)
 
 	ui.probe_deliver(
 		&h.p,
@@ -583,7 +583,7 @@ the_updates_dialog_leads_each_state_to_its_next_step :: proc(t: ^testing.T) {
 	)
 	ui.probe_advance(&h.p, 4, 1.0 / 60)
 	testing.expect(t, ui.probe_tagged(&h.p, "Installed by your package manager. Update it there."))
-	testing.expect(t, !ui.probe_tagged(&h.p, "Renew licence"))
+	testing.expect(t, !ui.probe_tagged(&h.p, "Get updates"))
 
 	ui.probe_deliver(&h.p, query.Update{}, query.Update_Result{state = .Applied, page = PAGE})
 	ui.probe_advance(&h.p, 4, 1.0 / 60)

@@ -216,6 +216,9 @@ Desk :: struct {
 	licence_renewal:     string,
 	renew_key:           string,
 	receipt_pending:     string,
+	has_receipt:         bool,
+	manual_refresh:      bool,
+	licence_current:     bool,
 	refreshing:          bool,
 	// Exchanging a key for its licence: the client, started on the first key,
 	// where it sends to, the port its answer comes back through, and whether one

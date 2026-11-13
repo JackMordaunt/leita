@@ -124,7 +124,7 @@ the_licence_dialog_names_paid_through_and_this_build :: proc(t: ^testing.T) {
 		t,
 		ui.probe_tagged(
 			&h.p,
-			"Pro covers releases through 19 Oct 2027. This installed build is covered.",
+			"Updates released through 19 Oct 2027 are included. Pro is yours to keep in this version.",
 		),
 	)
 	testing.expect(t, !ui.probe_tagged(&h.p, "Your Pro trial has ended"))
@@ -149,7 +149,7 @@ the_licence_dialog_names_paid_through_and_this_build :: proc(t: ^testing.T) {
 		t,
 		ui.probe_tagged(
 			&h.p,
-			"Pro covers releases through 19 Oct 2027. This installed build (1 Jan 2028) is after that date. Pro stays on the builds the date covers.",
+			"Updates released through 19 Oct 2027 are included. This version (1 Jan 2028) was released after your update coverage. Your covered versions keep Pro.",
 		),
 	)
 	testing.expect(
@@ -173,7 +173,7 @@ the_licence_dialog_names_paid_through_and_this_build :: proc(t: ^testing.T) {
 		t,
 		ui.probe_tagged(
 			&h.p,
-			"Pro covers releases through 19 Oct 2027. This build has no release date, so that date does not cover it.",
+			"Updates released through 19 Oct 2027 are included. This build has no release date, so that date does not cover it.",
 		),
 	)
 }
@@ -534,9 +534,9 @@ a_licence_that_stopped_covering_the_build_offers_renewal :: proc(t: ^testing.T) 
 	defer model_destroy(&m)
 	defer render.headless_destroy(&h)
 
-	testing.expect(t, ui.probe_click_top(&h.p, "Renew licence"))
+	testing.expect(t, ui.probe_click_top(&h.p, "Get updates"))
 	ui.probe_advance(&h.p, 2, 1.0 / 60)
-	testing.expect_value(t, ui.probe_opened_url(&h.p), BUY_URL)
+	testing.expect_value(t, ui.probe_opened_url(&h.p), UPDATES_URL)
 	testing.expect(t, ui.probe_tagged(&h.p, msg.trf(current(), .Licence_Details, "Pro", "ord_7", "19 Oct 2026")))
 }
 

@@ -825,6 +825,60 @@ read :: proc(path: string) -> (string, Error) {
 	return string(data), .None
 }
 
+// IMPORT_MAX bounds a licence download, including its human-readable receipt.
+IMPORT_MAX :: 64 * 1024
+
+// read_import accepts a raw licence file or a receipt containing exactly one
+// standalone licence line. Headers and receipt keys confer no rights and are
+// never kept. The caller must still verify the returned line before saving it.
+// Stored licences, pasted text and activation responses do not use this reader.
+// The returned line points into a buffer made in allocator.
+//review:ignore history-coupled-file read_import is new and its tests are in import_test.odin, beside this file; licence_test.odin covers the readers that did not change
+read_import :: proc(path: string, allocator := context.temp_allocator) -> (string, Error) {
+	f, err := os.open(path)
+	if err != nil {
+		return "", .Unreadable
+	}
+	defer os.close(f)
+
+	buf := make([]byte, IMPORT_MAX + 1, allocator)
+	used := 0
+	for used < len(buf) {
+		n, rerr := os.read(f, buf[used:])
+		used += n
+		if rerr != nil && rerr != .EOF {
+			return "", .Unreadable
+		}
+		if n == 0 || rerr == .EOF {
+			break
+		}
+	}
+
+	if used > IMPORT_MAX {
+		return "", .Malformed
+	}
+	text := strings.trim_space(string(buf[:used]))
+	if strings.index_any(text, "\r\n") < 0 {
+		return text, .None
+	}
+	candidate := ""
+	rest := text
+	for raw in strings.split_lines_iterator(&rest) {
+		line := strings.trim_space(raw)
+		if !strings.has_prefix(line, "leita") {
+			continue
+		}
+		if candidate != "" {
+			return "", .Malformed
+		}
+		candidate = line
+	}
+	if candidate == "" {
+		return "", .Malformed
+	}
+	return candidate, .None
+}
+
 // save keeps text, a licence already checked, at path as the one in use,
 // making its folder if need be, and replacing any licence kept before.
 // The bytes already at path stay there when the replacement cannot be

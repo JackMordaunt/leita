@@ -25,6 +25,7 @@ A stored line that no longer verifies is exchanged once more.
 // BUY_URL is where Buy a licence goes, unless LEITA_BUY_URL names another, as
 // for the shop's sandbox.
 BUY_URL :: "https://mordaunt.dev/leita/buy"
+UPDATES_URL :: BUY_URL + "/#updates"
 
 // licence_item is the settings menu's Licence, named for the licence leita runs
 // under. Returns true on the frame it is chosen.
@@ -45,6 +46,7 @@ licence_show :: proc(m: ^Model, why: Maybe(msg.Msg) = nil) {
 	m.licence_why = why
 	m.licence_waiting = nil
 	m.licence_answered = false
+	m.licence_refreshing = false
 }
 
 /*
@@ -76,7 +78,7 @@ licence_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 		if waiting, ok := m.licence_waiting.?; ok && r.offered != waiting {
 			m.licence_waiting = nil
 			m.licence_answered = true
-			if r.problem == "" {
+			if r.problem == "" && !m.licence_refreshing {
 				ui.text_set(&m.licence_text, "")
 			}
 		}
@@ -104,7 +106,7 @@ licence_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 	} else if !r.build_covered && r.paid_through != "" && r.release_at != "" {
 		buttons[0] = {
 			content  = tr(.Renew_Licence),
-			type     = .Primary if !replacing else .Default,
+			type     = .Primary if !replacing && !r.can_refresh else .Default,
 			trailing = .Link_External,
 			leading  = true,
 			clicked  = &buy,
@@ -112,10 +114,16 @@ licence_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 		nbuttons = 1
 	}
 	if replacing {
-		buttons[nbuttons] = {content = tr(.Cancel), clicked = &back}
+		buttons[nbuttons] = {
+			content = tr(.Cancel),
+			clicked = &back,
+		}
 		nbuttons += 1
 	}
-	buttons[nbuttons] = {content = tr(.Close), clicked = &close}
+	buttons[nbuttons] = {
+		content = tr(.Close),
+		clicked = &close,
+	}
 	nbuttons += 1
 	// Escape in replace mode goes back to the licence; it does not close.
 	shown := true
@@ -136,7 +144,7 @@ licence_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 	) {
 		ui.column(gtx, gap = gap_in(gtx, 12), align = .Fill)
 		if why, ok := m.licence_why.?; ok && !r.unlocked {
-				// An offer to unlock, not a fault: the neutral tone with a lock.
+			// An offer to unlock, not a fault: the neutral tone with a lock.
 			primer.inline_message(gtx, locked_text(gtx, why), .None, leading = .Lock)
 		}
 		if r.renewal != "" && !r.licensed {
@@ -144,7 +152,7 @@ licence_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 		}
 		if r.licensed {
 			primer.heading(gtx, licensed_to(gtx, r), level = 2, variant = .Small)
-				if line := build_rights(gtx, r, gtx.allocator); line != "" {
+			if line := build_rights(gtx, r, gtx.allocator); line != "" {
 				// A date that leaves this build out is a warning, not small print.
 				if !r.build_covered && r.release_at != "" {
 					primer.inline_message(gtx, line, .Warning, .Small)
@@ -152,23 +160,47 @@ licence_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 					primer.text(gtx, line, .Small, color = primer.color(.Fg_Color_Muted))
 				}
 			}
+			primer.text(
+				gtx,
+				tr(.Licence_Year_Summary),
+				.Small,
+				color = primer.color(.Fg_Color_Muted),
+			)
 		}
 		problem := r.problem if m.licence_answered else ""
+		if m.licence_answered && r.refresh_current {
+			primer.inline_message(gtx, tr(.Licence_Refresh_Current))
+		}
 		// A licensed copy keeps its key field behind a button; a free one shows it.
-		if r.licensed && !m.licence_replace && problem == "" {
-			if ui.row(gtx) {
+		if r.licensed && !m.licence_replace {
+			if ui.wrap(gtx, gap = 8) {
 				if primer.button(gtx, tr(.Replace_Licence), leading = .Key) {
 					m.licence_replace = true
 					m.licence_focus = true
 				}
+				licence_refresh_button(gtx, m, r)
+			}
+			if problem != "" {
+				primer.inline_message(gtx, problem, .Critical)
 			}
 		} else {
 			if ui.column(gtx, gap = 4, align = .Fill) {
 				// The label carries the privacy note: what happens to the key.
 				if ui.row(gtx, gap = 4, align = .Center) {
-					primer.text(gtx, tr(.Replace_Licence) if r.licensed else tr(.Add_A_Licence), weight = .Semibold)
-					primer.icon_button(gtx, .Info, tr(.Licence_Key_About), .Invisible, .Small,
-						description = trf(gtx, .Licence_Privacy, version.PRODUCT), tooltip_direction = .E)
+					primer.text(
+						gtx,
+						tr(.Replace_Licence) if r.licensed else tr(.Add_A_Licence),
+						weight = .Semibold,
+					)
+					primer.icon_button(
+						gtx,
+						.Info,
+						tr(.Licence_Key_About),
+						.Invisible,
+						.Small,
+						description = trf(gtx, .Licence_Privacy, version.PRODUCT),
+						tooltip_direction = .E,
+					)
 				}
 				if primer.form_control(
 					gtx,
@@ -201,39 +233,59 @@ licence_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 			}
 			if ui.wrap(gtx, gap = 8) {
 				// The label and width hold while a key is added: the spinner takes the icon's place.
-				if primer.button(gtx, tr(.Add_Licence),
+				if primer.button(
+					gtx,
+					tr(.Add_Licence),
 					.Primary if pasted != "" else .Default,
 					leading = .Plus,
 					name = tr(.Adding) if r.activating else "",
-					loading = r.activating, state = .Live if pasted != "" && !r.activating else .Disabled) {
+					loading = r.activating,
+					state = .Live if pasted != "" && !r.activating else .Disabled,
+				) {
 					add = true
 				}
 				if primer.button(gtx, tr(.Open_Licence_File), .Invisible, leading = .File) {
 					ui.pick_file(gtx, LICENCE_PICK)
 				}
+				if !r.licensed {
+					licence_refresh_button(gtx, m, r)
+				}
 				// A short window has no line for what Pro adds: the icon beside the
 				// buttons says it, with the free boundary and the paid year.
 				if compact(gtx) && !r.licensed {
-					primer.icon_button(gtx, .Info, tr(.Licence_Pro_About), .Invisible, .XSmall,
-						description = pro_about(gtx), tooltip_direction = .N)
+					primer.icon_button(
+						gtx,
+						.Info,
+						tr(.Licence_Pro_About),
+						.Invisible,
+						.XSmall,
+						description = pro_about(gtx),
+						tooltip_direction = .N,
+					)
 				}
 			}
 		}
 		if !r.licensed && !compact(gtx) {
 			muted := primer.color(.Fg_Color_Muted)
-				// One line says what Pro adds; the free boundary and the paid year sit behind the icon.
+			// One line says what Pro adds; the free boundary and the paid year sit behind the icon.
 			if ui.row(gtx, gap = 4, align = .Center) {
 				// The line wraps in the room the icon leaves, so that a longer language
 				// keeps the icon in the dialog.
 				if ui.sized(gtx, {max = {gtx.constraints.max.x - 28, 0}}) {
 					primer.text(gtx, tr(.Licence_Pro_Adds), .Small, color = muted)
 				}
-				primer.icon_button(gtx, .Info, tr(.Licence_Pro_About), .Invisible, .XSmall,
+				primer.icon_button(
+					gtx,
+					.Info,
+					tr(.Licence_Pro_About),
+					.Invisible,
+					.XSmall,
 					description = strings.concatenate(
 						{tr(.Licence_Free_Summary), " ", tr(.Licence_Year_Summary)},
 						gtx.allocator,
 					),
-					tooltip_direction = .E)
+					tooltip_direction = .E,
+				)
 			}
 		}
 
@@ -260,7 +312,8 @@ licence_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 		}
 	}
 	if buy {
-		ui.open_url(gtx, m.buy_url if m.buy_url != "" else BUY_URL)
+		url := UPDATES_URL if r.licensed else BUY_URL
+		ui.open_url(gtx, m.buy_url if m.buy_url != "" else url)
 	}
 	if close {
 		m.licence_open = false
@@ -272,6 +325,29 @@ licence_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 	}
 	if add && pasted != "" && !r.activating && len(pasted) <= command.MAX_PATH {
 		send_licence(gtx, m, r, pasted, file = false)
+	}
+}
+
+// An explicit refresh exchanges only the saved receipt key, without replacing
+// the licence already in use unless the returned line verifies and is kept.
+@(private)
+licence_refresh_button :: proc(gtx: ^ui.Ctx, m: ^Model, r: ^query.Licence_Result) {
+	if !r.can_refresh {
+		return
+	}
+	if primer.button(
+		gtx,
+		tr(.Refresh_Licence),
+		.Primary if r.licensed && !r.build_covered else .Default,
+		leading = .Sync,
+		loading = r.activating,
+		state = .Disabled if r.activating else .Live,
+		description = trf(gtx, .Licence_Privacy, version.PRODUCT),
+	) {
+		m.licence_waiting = r.offered
+		m.licence_answered = false
+		m.licence_refreshing = true
+		ui.command(gtx, command.Command(command.Add_Licence{refresh = true}))
 	}
 }
 
@@ -355,6 +431,7 @@ trial_left :: proc(gtx: ^ui.Ctx, r: ^query.Licence_Result) -> string {
 @(private)
 send_licence :: proc(gtx: ^ui.Ctx, m: ^Model, r: ^query.Licence_Result, text: string, file: bool) {
 	m.licence_waiting = r.offered
+	m.licence_refreshing = false
 	ui.command(
 		gtx,
 		command.Command(command.Add_Licence{text = command.text_make(text), file = file}),

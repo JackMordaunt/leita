@@ -194,7 +194,7 @@ $ printf '%s\n' 'wait 3' 'click "Menu"' 'click "Licence"' 'click "Licence to add
   focus: button "Close"
   changed since the last step: +4 -8 (use look for everything)
     + heading L2 "Licensed to ada@example.com"
-    + text "Pro covers releases through 1 Jan 2027. This installed build is covered."
+    + text "Updates released through 1 Jan 2027 are included. Pro is yours to keep in this version."
 ...
 $ cat /tmp/s1/network.log
 POST /activate -> 200

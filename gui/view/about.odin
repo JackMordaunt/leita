@@ -182,7 +182,7 @@ updates_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 		ui.open_url(gtx, r.page)
 	}
 	if renew {
-		ui.open_url(gtx, m.buy_url if m.buy_url != "" else BUY_URL)
+		ui.open_url(gtx, m.buy_url if m.buy_url != "" else UPDATES_URL)
 	}
 }
 

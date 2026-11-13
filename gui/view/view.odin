@@ -257,6 +257,7 @@ Model :: struct {
 	licence_text:     ui.Text_State,
 	licence_waiting:  Maybe(u32),
 	licence_answered: bool,
+	licence_refreshing: bool, // a saved-key refresh preserves any draft in the key field
 	licence_why:      Maybe(msg.Msg), // why a paid feature opened it, nil for none
 	trial_seen:       bool, // the trial notice was dismissed
 	renewal_seen:     bool, // the renewal notice was dismissed, until leita next starts

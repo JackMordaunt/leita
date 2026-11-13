@@ -192,21 +192,24 @@ writes it for a program.
 ## Private by design
 
 - **No telemetry.** leita sends nothing about you or your disks, and nothing
-  anywhere unless you tell it where. It reaches the network in four cases.
+  anywhere unless you tell it where. It reaches the network only in these cases.
   Adding a licence key in the window, or with `leita licence activate KEY`,
   sends one POST to `https://mordaunt.dev/leita/activate`; the body holds the
   key and nothing else. When a licence kept on this machine no longer verifies, and the key
   from the receipt was kept beside it, leita sends that key once more, to the
-  same address. If that request cannot reach the server, or the server has no
-  line, this copy stays free and says so, and the licence already kept stays.
+  same address. Choosing **Refresh licence** also sends the saved key once to
+  that address, to fetch renewed update coverage. A failed refresh leaves an
+  existing valid licence and its Pro rights unchanged; the app reports the
+  failure. If a stored line no longer verifies, it stays on disk when recovery fails.
   Manual checks in Settings → Updates and `leita update --check`, plus automatic checks
   if you enable them, read the latest release on GitHub,
   `releases/latest/download`: a GET for
   `sha256sums.txt`, its signature, `version.txt`, `released.txt` and, if you
   ask for the update, the new program. A signature that does not verify is
   not installed. These requests carry the User-Agent `leita/<version>` and
-  nothing from your machine. `leita licence add` keeps a licence you already have and
-  sends nothing. Last, each webhook you add receives the alerts you chose it
+  nothing from your machine. **Open licence file** and `leita licence add`
+  verify and keep a licence you already have, without a network request.
+  Last, each webhook you add receives the alerts you chose it
   for, and a test when you ask, at the address you gave and nowhere else. The
   source is published, so you can check.
 - **No account.** Linux builds carry SDL3 and their C++ runtime. libcurl
@@ -446,10 +449,11 @@ differ in who may use them:
 | Professional | $99 | One commercial operator, including work on client machines |
 | Organisation | $499 | One organisation, internal use at all its locations |
 
-A paid year includes the versions released during it. Cancelling renewal keeps
-Pro in those versions after the year ends. A later version runs as Free until
-another year is paid. A licence you already have keeps the rights it was sold
-with, and it does not expire.
+A paid year includes the versions released during it. Pro is yours to keep in
+those versions after the year ends. For a subscription, cancelling renewal
+stops the next charge; it does not remove Pro from covered versions. A later
+version runs as Free until another year is paid. A licence you already have
+keeps the rights it was sold with, and it does not expire.
 
 Without the window, `leita licence activate KEY` exchanges the shop key from
 your receipt for a licence and keeps the verified line and receipt key beside
@@ -461,6 +465,9 @@ for example `https://mordaunt.dev/leita/sandbox/activate`.
 
 `leita licence add FILE` keeps a licence file you already have from your
 receipt (or the line in it beginning `leita.`), without a network request.
+The file can be a raw signed line or a downloaded receipt containing exactly
+one signed line. The app verifies that line locally and ignores the receipt's
+headers and key. An invalid or ambiguous file leaves the existing licence alone.
 `leita licence` shows whose it is, its tier and the paid-through date. A line
 keeps Pro for a release made at or before that date, and a later release runs
 Free. With no licence, it says how long the Pro evaluation has left.
@@ -468,8 +475,16 @@ Free. With no licence, it says how long the Pro evaluation has left.
 kept here. For a single run, as in a container, set `LEITA_LICENCE` to that
 line instead.
 
-To add a licence, choose **Licence** in the settings menu and paste the licence
-key from your receipt. The terms are in [LICENSE.md](LICENSE.md).
+To add a licence, choose **Licence** in the settings menu, paste the licence
+key from your receipt, and choose **Add licence**. Or choose **Open licence
+file** to import the download offline.
+
+If you activated with a receipt key, choose **Refresh licence** after renewing
+to fetch the new update coverage without retyping the key. Refresh never
+replaces an existing valid licence with less update coverage. An offline file
+import does not keep the receipt key: import an updated download after renewal,
+or activate with the key to enable **Refresh licence**.
+The terms are in [LICENSE.md](LICENSE.md).
 
 ## Build from source
 

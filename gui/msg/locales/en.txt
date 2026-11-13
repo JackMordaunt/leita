@@ -75,9 +75,9 @@ update_bundle = This copy is inside the app bundle. Download the new app. It was
 update_journal = This is the recorder. Update the copy you run, then turn recording on again. It was not replaced.
 update_link = This copy is a link. Install the release yourself. It was not replaced.
 update_dev = This is a development build. Download a release to update it. It was not replaced.
-licence_coverage = Pro covers releases through {0}.
-licence_build_covered = This installed build is covered.
-licence_build_later = This installed build ({0}) is after that date. Pro stays on the builds the date covers.
+licence_coverage = Updates released through {0} are included.
+licence_build_covered = Pro is yours to keep in this version.
+licence_build_later = This version ({0}) was released after your update coverage. Your covered versions keep Pro.
 licence_build_unstamped = This build has no release date, so that date does not cover it.
 
 # How the scan is going
@@ -347,19 +347,21 @@ adding = Adding…
 add_licence = Add licence
 licensed_to = Licensed to {0}
 # {0} the tier, {1} the order, {2} the date issued
-licence_details = {0} · order number {1} · issued {2}
+licence_details = {0} · licence ID {1} · issued {2}
 licence_terms = Scanning, charts, search, safe cleanup, its log, and a CSV or JSON of the current scan are free for everyone, including an organisation. Pro, which compares scans and growth, runs scheduled scans and writes PDF or HTML reports, works for 30 days without a licence, then needs one. A paid year covers updates released in that year; Pro stays in those versions after renewal is cancelled.
 trial_left.one = Pro trial: {0} day left.
 trial_left = Pro trial: {0} days left.
 buy_licence = Buy a licence
-renew_licence = Renew licence
+renew_licence = Get updates
+refresh_licence = Refresh licence
+licence_refresh_current = No additional update coverage is available. Your existing licence is unchanged.
 replace_licence = Replace the licence
 add_a_licence = Add a licence
 licence_caption = The licence key from your receipt, or a licence starting with “leita.”
 licence_key_about = About your licence key
 licence_to_add = Licence to add
 # {0} the product's name
-licence_privacy = {0} sends the key to mordaunt.dev to fetch your licence, and again only when a stored licence no longer verifies. It sends nothing else unless you tell it where, by adding a webhook under Monitoring.
+licence_privacy = {0} sends the key to mordaunt.dev to fetch your licence, when a stored licence no longer verifies, or when you choose Refresh licence. It sends nothing else unless you tell it where, by adding a webhook under Monitoring.
 renewal_failed = Your licence could not be renewed, so Pro is off until it renews. {0}
 open_licence_file = Open licence file
 trial_ended_title = Your Pro trial has ended
@@ -579,7 +581,7 @@ licence_pro_adds = Pro adds scan comparison, scheduled scans and PDF & HTML repo
 licence_free_summary = Scanning, cleanup and CSV/JSON of the current scan are free for everyone.
 licence_year_summary = A paid year covers new releases. Keep Pro on covered versions after cancelling renewal.
 licence_pro_about = About Pro and the free version
-licence_more = Order and terms
+licence_more = Licence details
 
 badge_free = Free
 badge_pro = Pro

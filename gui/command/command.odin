@@ -173,8 +173,9 @@ Reopen_History :: struct {}
 // the host exchanges for its licence, or when file is set the path of a file
 // holding one. The host checks it and says how it went in query.Licence.
 Add_Licence :: struct {
-	text: Text,
-	file: bool,
+	text:    Text,
+	file:    bool,
+	refresh: bool, // explicitly exchange the receipt key already kept here
 }
 
 // Language is the language the window is in, an i18n.Locale's value, which

@@ -14,8 +14,8 @@ To add a message, add its member here and its line to locales/en.txt; msg_test
 fails until every other locale translates it. Licence_Terms, Trial_Ended_Body,
 Free_Personal, Free_Personal_Trial and Reports_Locked state the free boundary
 LICENSE.md states, and a translation keeps that boundary.
-Licence_Privacy says the key is sent to fetch the licence, and again only when
-a stored licence no longer verifies; a translation keeps both.
+Licence_Privacy says the key is sent to fetch the licence, when a stored licence
+no longer verifies, or when the person chooses Refresh; a translation keeps these.
 Listing_Length, Deleting_Frees and Deleting_Unknown are whole sentences, each
 ending in its full stop: the size note's tooltip joins those that apply with a
 space.
@@ -320,6 +320,8 @@ Msg :: enum u16 {
 	Trial_Left,
 	Buy_Licence,
 	Renew_Licence,
+	Refresh_Licence,
+	Licence_Refresh_Current,
 	Get_Pro,
 	Renewal_Failed,
 	Replace_Licence,

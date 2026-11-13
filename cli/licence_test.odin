@@ -598,3 +598,30 @@ activation_results_use_the_callers_allocator :: proc(t: ^testing.T) {
 	testing.expect_value(t, line, "kept licence")
 	testing.expect_value(t, problem, "activation refused (HTTP 400): refused [redacted]")
 }
+
+@(test)
+a_downloaded_receipt_imports_offline_without_adopting_its_key :: proc(t: ^testing.T) {
+	s := signer()
+	dir, kept := data_folder(t)
+	defer os.remove_all(dir)
+	c := Licence_Context{kept = kept, key = s.pub[:]}
+	line := mint(&s, TERMS)
+	file := fmt.tprintf("%s/leita-licence.txt", dir)
+	bundle := fmt.tprintf("Leita Pro\nOrder reference: order_1\nPaid through: 2027-10-19\n\nReceipt key:\nDO-NOT-ADOPT\n\nSigned licence:\n%s\n", line)
+	testing.expect(t, os.write_entire_file(file, bundle) == nil)
+	code, said := licence_says(c, "add", file)
+	testing.expect(t, code == EXIT_OK, said)
+	path := licence.path_beside(kept, context.temp_allocator)
+	stored, err := licence.read(path)
+	testing.expect_value(t, err, licence.Error.None)
+	testing.expect_value(t, strings.trim_space(stored), line)
+	_, receipt := licence.read_receipt(path)
+	testing.expect(t, !receipt, "a receipt's unsigned key is never adopted")
+	for invalid in ([]string{fmt.tprintf("%s\n%s\n", bundle, line), "Leita Pro\nSigned licence:\nleita.broken\n"}) {
+		testing.expect(t, os.write_entire_file(file, invalid) == nil)
+		code, _ = licence_says(c, "add", file)
+		testing.expect_value(t, code, EXIT_ERROR)
+		after, _ := licence.read(path)
+		testing.expect(t, after == stored, "invalid imports leave the previous licence alone")
+	}
+}
