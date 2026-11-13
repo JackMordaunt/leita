@@ -27,6 +27,7 @@ forward = 前进
 scan_choose = 选择要扫描的文件夹
 
 # About
+database = 数据库
 version = 版本 {0}
 tagline = 即时磁盘搜索，附带报告。
 explainer = 边扫描边查看任意驱动器被什么占满，追踪自上次扫描以来的变化，安全释放空间，并导出报告供他人查阅。

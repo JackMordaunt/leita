@@ -91,6 +91,7 @@ Query :: union {
 	query.Rings,
 	query.Reclaim,
 	query.History,
+	query.Database,
 	query.Record,
 	query.Licence,
 	query.Settings,
@@ -539,6 +540,8 @@ on_need :: proc(user: rawptr, need: ui.Need, added: bool) {
 		q, _ = ui.need_as(need, query.Rings)
 	case ui.need_is(need, query.History):
 		q, _ = ui.need_as(need, query.History)
+	case ui.need_is(need, query.Database):
+		q = query.Database{}
 	case ui.need_is(need, query.Record):
 		q = query.Record{}
 	case ui.need_is(need, query.Licence):
@@ -783,6 +786,10 @@ desk_step :: proc(d: ^Desk, v: Desk_In) {
 			reveal(d, c)
 		case command.Show_Trash:
 			errand_keep(d.errands, files.show_trash())
+		case command.Locate_Database:
+			if path := database_path(d); path != "" {
+				errand_keep(d.errands, files.locate(path))
+			}
 		case command.Reopen_History:
 			history_reopen(d)
 			answer_all(d)
@@ -1120,6 +1127,8 @@ answer :: proc(d: ^Desk, key: ui.Need_Key, q: Query) {
 		put(d, key, rings(d, q))
 	case query.History:
 		put(d, key, history_answer(d, q))
+	case query.Database:
+		put(d, key, query.Database_Result{path = database_path(d)})
 	case query.Record:
 		put(d, key, record_answer(d))
 	case query.Licence:

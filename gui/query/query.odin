@@ -207,6 +207,12 @@ MIN_SWEEP :: 1.0 / 720
 // a million arcs.
 MAX_ARCS :: 6000
 
+Database :: struct {}
+
+Database_Result :: struct {
+	path: string, // the open history database, empty for memory or unavailable
+}
+
 /*
 History is the earlier scans of the place scanned that it can be compared with,
 and which it is compared with. Each finished scan is kept, and compared with the

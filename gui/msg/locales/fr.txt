@@ -28,6 +28,7 @@ forward = Suivant
 scan_choose = Choisir un dossier à analyser
 
 # About
+database = Base de données
 version = Version {0}
 tagline = Recherche instantanée sur disque, avec rapports.
 explainer = Voyez ce qui remplit un disque pendant l’analyse, suivez ce qui a changé depuis la dernière analyse, libérez de l’espace sans risque et transmettez des rapports.

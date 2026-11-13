@@ -28,6 +28,7 @@ forward = Avançar
 scan_choose = Escolher uma pasta para analisar
 
 # About
+database = Banco de dados
 version = Versão {0}
 tagline = Busca instantânea no disco, com relatórios.
 explainer = Veja o que ocupa qualquer unidade durante a análise, acompanhe o que mudou desde a última análise, libere espaço com segurança e compartilhe relatórios.

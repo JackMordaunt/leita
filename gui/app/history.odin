@@ -1,8 +1,11 @@
 package leita_app
 
 import "core:fmt"
+import "core:path/filepath"
 import "core:strings"
 import "core:sync"
+
+import "jm:sqlite3"
 
 import "../../history"
 import "../../scan"
@@ -229,4 +232,17 @@ record_answer :: proc(d: ^Desk) -> query.Record_Result {
 		}
 	}
 	return {kept = true, actions = actions}
+}
+
+// database_path is SQLite's actual main filename, empty for memory or a failed open.
+// A read-only store's relative path is made absolute in allocator.
+database_path :: proc(d: ^Desk, allocator := context.temp_allocator) -> string {
+	if d.history == nil {
+		return ""
+	}
+	path := string(sqlite3.sqlite3_db_filename(d.history.db.handle, "main"))
+	if path == "" && d.history.read_only && d.history_path != "" {
+		path, _ = filepath.abs(d.history_path, allocator)
+	}
+	return path
 }

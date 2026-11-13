@@ -25,6 +25,7 @@ forward = 앞으로
 scan_choose = 스캔할 폴더 선택
 
 # About
+database = 데이터베이스
 version = 버전 {0}
 tagline = 즉각적인 디스크 검색과 보고서.
 explainer = 스캔하는 동안 드라이브를 무엇이 채우는지 확인하고, 지난 스캔 이후 바뀐 내용을 추적하고, 안전하게 공간을 확보하고, 보고서를 공유할 수 있습니다.

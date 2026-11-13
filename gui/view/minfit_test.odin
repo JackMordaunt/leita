@@ -83,7 +83,9 @@ fit_alerts := [?]query.Raised_Alert {
 // Each dialog in its most content-heavy static state.
 @(private = "file")
 fit_states := [?]Fit_State {
-	{"About", proc(m: ^Model) {m.about_open = true}, nil},
+	{"About", proc(m: ^Model) {m.about_open = true}, proc(r: ^Narrow_Rig) {
+			ui.probe_deliver(&r.h.p, query.Database{}, query.Database_Result{path = "/home/ann/.local/share/leita/history.db"})
+		}},
 	{"Updates idle", proc(m: ^Model) {m.updates_open = true}, nil},
 	// A release the licence does not cover, an installer that owns the copy, and
 	// a setting that could not be saved: every line Updates can stack.

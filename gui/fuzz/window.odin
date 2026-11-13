@@ -236,6 +236,7 @@ pass_allowed :: proc(user: rawptr, c: ui.Command) {
 	     command.Dismiss_Update:
 		w.data.on_command(w.data.user, c)
 	case command.Reveal,
+	     command.Locate_Database,
 	     command.Show_Trash,
 	     command.Reopen_History,
 	     command.Monitoring,

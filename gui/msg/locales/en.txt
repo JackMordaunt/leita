@@ -33,6 +33,7 @@ forward = Forward
 scan_choose = Choose a folder to scan
 
 # About
+database = Database
 version = Version {0}
 tagline = Instant disk search, with reports.
 explainer = See what fills any drive as it scans, track what changed since the last scan, free space safely, and hand on reports.

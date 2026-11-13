@@ -25,6 +25,7 @@ forward = Avanti
 scan_choose = Scegli una cartella da scansionare
 
 # About
+database = Database
 version = Versione {0}
 tagline = Ricerca istantanea sul disco, con report.
 explainer = Scopri cosa riempie qualsiasi unità durante la scansione, segui cosa è cambiato dall'ultima scansione, libera spazio in sicurezza e condividi report.

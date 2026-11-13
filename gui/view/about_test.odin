@@ -623,3 +623,101 @@ reflow_joins_wrapped_lines_and_keeps_paragraphs_and_indents :: proc(t: ^testing.
 	got := reflow("one two\nthree\n\nnext\n  - item\n  - item2\n", context.temp_allocator)
 	testing.expect_value(t, got, "one two three\n\nnext\n- item\n- item2")
 }
+
+@(test)
+about_shows_the_database_and_requests_its_folder :: proc(t: ^testing.T) {
+	m := Model{about_open = true}
+	defer model_destroy(&m)
+
+	fonts := []ops.Font_Ref{{0, ui.default_font(), 400}, {1, ui.default_font(), 500}, {2, ui.default_font(), 600}, {3, ui.default_font(), 400}}
+	h: render.Headless
+	render.headless_init(&h, about_frame, &m, {900, 700}, fonts)
+	defer render.headless_destroy(&h)
+
+	path := "/custom/place/history.db"
+	ui.probe_deliver(&h.p, query.Database{}, query.Database_Result{path = path})
+	ui.probe_advance(&h.p, 10, 1.0 / 60)
+	testing.expect(t, ui.probe_tagged(&h.p, "Database"))
+	testing.expect(t, ui.probe_click_top(&h.p, path))
+	found := false
+	for c in ui.probe_commands(&h.p) {
+		if v, ok := ui.command_as(c, command.Command); ok {
+			_, found = v.(command.Locate_Database)
+			if found {
+				break
+			}
+		}
+	}
+	testing.expect(t, found)
+}
+
+@(test)
+about_cuts_a_long_database_path_and_shows_its_tooltip :: proc(t: ^testing.T) {
+	m := Model{about_open = true}
+	defer model_destroy(&m)
+
+	fonts := []ops.Font_Ref{{0, ui.default_font(), 400}, {1, ui.default_font(), 500}, {2, ui.default_font(), 600}, {3, ui.default_font(), 400}}
+	h: render.Headless
+	render.headless_init(&h, about_frame, &m, {360, 640}, fonts)
+	defer render.headless_destroy(&h)
+
+	path := "/a/very/long/directory/with/many/components/for/a/custom/location/of/the/leita/history.db"
+	ui.probe_deliver(&h.p, query.Database{}, query.Database_Result{path = path})
+	ui.probe_advance(&h.p, 10, 1.0 / 60)
+	label := ""
+	for name in ui.probe_names(&h.p) {
+		if strings.contains(name, "…") && strings.contains(name, "history.db") {
+			label = name
+			break
+		}
+	}
+	if testing.expect(t, label != "", "the path is shortened") {
+		bounds := ui.probe_bounds(&h.p, label)
+		testing.expect(t, bounds.x >= 0 && bounds.x + bounds.w <= 360, "the link fits")
+		ui.probe_move(&h.p, bounds.x + bounds.w / 2, bounds.y + bounds.h / 2)
+		ui.probe_advance(&h.p, 30, 1.0 / 60)
+		found := false
+		for node in ui.probe_current(&h.p).nodes {
+			if node.semantics.role == .Tooltip && node.semantics.label == path {
+				found = true
+			}
+		}
+		testing.expect(t, found, "the tooltip shows the whole path")
+	}
+}
+
+@(test)
+about_with_database_fits_without_scrolling :: proc(t: ^testing.T) {
+	for size in ([]ops.Size{{480, 360}, {360, 640}, {900, 700}, {1000, 700}}) {
+		m := Model{about_open = true}
+		defer model_destroy(&m)
+
+		faces := fonts()
+		defer delete(faces)
+
+		h: render.Headless
+		render.headless_init(&h, about_frame, &m, size, faces)
+		defer render.headless_destroy(&h)
+
+		path := "/db/history.db"
+		ui.probe_deliver(&h.p, query.Database{}, query.Database_Result{path = path})
+		ui.probe_deliver(&h.p, query.Licence{}, query.Licence_Result{unlocked = true, trial_left = 30})
+		ui.probe_advance(&h.p, 20, 1.0 / 60)
+		hit, found := ui.probe_find_top(&h.p, path)
+		if testing.expectf(t, found, "database link drawn at %v", size) {
+			box := ops.transform_rect(hit.transform, ops.shape_bounds(&h.p.scene, hit.shape))
+			under, visible := ui.hit_test(ui.probe_current(&h.p), {box.x + box.w / 2, box.y + box.h / 2}, .Press)
+			testing.expectf(t, visible && under.area == hit.area, "database link visible at %v: %v", size, box)
+		}
+		copyright := fmt.tprintf("© %d %s", version.YEAR, BUSINESS)
+		before := ui.probe_bounds(&h.p, copyright)
+		footer, found_close := ui.probe_find_top(&h.p, "Close")
+		if testing.expect(t, found_close) {
+			close := ops.transform_rect(footer.transform, ops.shape_bounds(&h.p.scene, footer.shape))
+			testing.expectf(t, before.w > 0 && before.y + before.h <= close.y, "copyright above footer at %v: %v %v", size, before, close)
+		}
+		ui.probe_scroll_at(&h.p, {size.x / 2, size.y / 2}, 300)
+		ui.probe_advance(&h.p, 15, 1.0 / 60)
+		testing.expectf(t, before == ui.probe_bounds(&h.p, copyright), "About scrolls at %v", size)
+	}
+}

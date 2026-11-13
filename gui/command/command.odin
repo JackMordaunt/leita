@@ -44,6 +44,7 @@ Command :: union {
 	Reveal,
 	Show_Trash,
 	Reopen_History,
+	Locate_Database,
 	Add_Licence,
 	Language,
 	Theme,
@@ -156,6 +157,8 @@ Reveal :: struct {
 // Show_Trash opens the Trash in the system's file manager, where what a notice
 // said was moved there can be put back.
 Show_Trash :: struct {}
+
+Locate_Database :: struct {}
 
 // Reopen_History asks the host to try again the history store it could not open,
 // for Activity's Try again.

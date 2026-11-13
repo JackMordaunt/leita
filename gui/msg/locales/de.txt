@@ -27,6 +27,7 @@ forward = Vorwärts
 scan_choose = Ordner zum Scannen auswählen
 
 # About
+database = Datenbank
 version = Version {0}
 tagline = Blitzschnelle Datenträgersuche, mit Berichten.
 explainer = Sehen Sie schon während des Scans, was ein Laufwerk füllt, verfolgen Sie Änderungen seit dem letzten Scan, geben Sie sicher Speicher frei und reichen Sie Berichte weiter.

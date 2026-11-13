@@ -6,6 +6,7 @@ import "core:fmt"
 import "core:strings"
 
 import "jm:ui"
+import "jm:ui/design"
 import "jm:ui/primer"
 import tok "jm:ui/primer/tokens"
 
@@ -34,7 +35,7 @@ HOME_URL :: "https://mordaunt.dev/leita"
 ABOUT_MARK_SIZE :: 72
 
 // ABOUT_MARK_COMPACT is the mark's size in a short window.
-ABOUT_MARK_COMPACT :: 40
+ABOUT_MARK_COMPACT :: 32
 
 
 // about_dialog is About, over everything while it is open.
@@ -60,7 +61,7 @@ about_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 		// A short window drops the mark to a small one and puts the two links in a
 		// row, so that the dialog fits it without scrolling.
 		short := compact(gtx)
-		ui.column(gtx, gap = gap_in(gtx, 12), align = .Fill)
+		ui.column(gtx, gap = 0 if short else 8, align = .Fill)
 		if ui.row(gtx, gap = 16, align = .Center) {
 			about_mark(gtx, ABOUT_MARK_COMPACT if short else ABOUT_MARK_SIZE)
 			if ui.column(gtx, gap = 2) {
@@ -77,6 +78,25 @@ about_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 		primer.text(gtx, tr(.Explainer))
 		if line := licence_line(gtx); line != "" {
 			primer.text(gtx, line, .Small, color = primer.color(.Fg_Color_Muted))
+		}
+		db, _ := ui.need(gtx, query.Database{}, query.Database_Result)
+		if db != nil && db.path != "" {
+			name := tr(.Database)
+			style := primer.text_style(.Small)
+			name_width := design.layout_style(gtx, name, style, primer.font_for(gtx, style.weight)).width
+			shown := safe(gtx, db.path)
+			label := cut_path(gtx, shown, max(gtx.constraints.max.x - name_width - 8, 0))
+			if ui.row(gtx, gap = 8, align = .Center) {
+				primer.text(gtx, name, .Small, color = primer.color(.Fg_Color_Muted))
+				if ui.stack(gtx) {
+					if primer.link(gtx, label) {
+						ui.command(gtx, command.Command(command.Locate_Database{}))
+					}
+					if label != shown {
+						primer.tooltip(gtx, raw_tip_text(gtx, db.path), ui.last_widget(gtx))
+					}
+				}
+			}
 		}
 		rights := fmt.aprintf("© %d %s", version.YEAR, BUSINESS, allocator = gtx.allocator)
 		if ui.wrap(gtx, gap = 16, line_gap = 4, align = .Center) {

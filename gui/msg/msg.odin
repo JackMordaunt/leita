@@ -52,6 +52,7 @@ Msg :: enum u16 {
 	Forward,
 	Scan_Choose,
 	Version,
+	Database,
 	Tagline,
 	Explainer,
 	Free_Personal,

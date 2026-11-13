@@ -50,3 +50,23 @@ the_record_carries_each_actions_kind_and_a_missing_stores_reason :: proc(t: ^tes
 	testing.expect_value(t, got.store, "/x/history.db")
 	testing.expect_value(t, got.why, "unable to open")
 }
+
+@(test)
+database_path_follows_the_open_history_store :: proc(t: ^testing.T) {
+	dir, err := os.make_directory_temp("", "leita-database-*", context.temp_allocator)
+	if !testing.expect(t, err == nil) {
+		return
+	}
+	defer os.remove_all(dir)
+
+	path := fmt.tprintf("%s/custom.db", dir)
+	d: Desk
+	defer history_close(&d)
+
+	testing.expect_value(t, database_path(&d), "")
+	history_open(&d, path)
+	testing.expect_value(t, database_path(&d), path)
+	history_close(&d)
+	history_open(&d, ":memory:")
+	testing.expect_value(t, database_path(&d), "")
+}
