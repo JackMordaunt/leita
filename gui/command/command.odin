@@ -47,6 +47,7 @@ Command :: union {
 	Add_Licence,
 	Language,
 	Theme,
+	Title_Bar,
 	Monitoring,
 	Watch,
 	Unwatch,
@@ -181,6 +182,12 @@ Language :: struct {
 // Theme is the theme the person chose, remembered for the next run.
 // choice is query.Theme_Choice's value: 1 light, 2 dark, 3 auto. 0 is not kept.
 Theme :: struct {
+	choice: u8,
+}
+
+// Title_Bar is the caption the person chose, remembered for the next run.
+// choice is query.Title_Bar_Choice's value: 1 custom, 2 system. 0 is not kept.
+Title_Bar :: struct {
 	choice: u8,
 }
 

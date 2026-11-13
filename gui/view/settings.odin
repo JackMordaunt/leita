@@ -33,6 +33,9 @@ recall_settings :: proc(gtx: ^ui.Ctx, m: ^Model) {
 			set_language(m, locale)
 		}
 	}
+	if !m.title_bar_forced && r.title_bar != .Unset {
+		m.title_bar = r.title_bar
+	}
 	// A light or dark choice wins over one pinned for a capture or a story.
 	// Auto does not, so that pin is not undone by an absent setting.
 	switch r.theme {
@@ -57,6 +60,36 @@ tell_window :: proc(gtx: ^ui.Ctx, m: ^Model) {
 	m.told = true
 	m.told_dark = m.dark
 	ui.set_window_theme(gtx, m.dark, primer.color(.Bg_Color_Default))
+}
+
+// title_bar_mode is the shell's caption for choice: Leita's own bar is Unified on
+// macOS, where the traffic lights stay native, and Drawn elsewhere.
+title_bar_mode :: proc(choice: query.Title_Bar_Choice) -> ui.Title_Bar_Mode {
+	if choice == .System {
+		return .System
+	}
+	return .Unified when ODIN_OS == .Darwin else .Drawn
+}
+
+// tell_title_bar asks the shell to switch the caption when the choice differs
+// from the one it was last asked for. Nothing is asked before a choice: the
+// window opened in the one run was given.
+@(private)
+tell_title_bar :: proc(gtx: ^ui.Ctx, m: ^Model) {
+	if m.title_bar == .Unset || m.title_bar == m.title_bar_told {
+		return
+	}
+	m.title_bar_told = m.title_bar
+	ui.set_title_bar(gtx, title_bar_mode(m.title_bar))
+}
+
+// set_title_bar puts choice in use now and asks the host to keep it. The
+// person's choice replaces a flag's for the rest of the session.
+@(private)
+set_title_bar :: proc(gtx: ^ui.Ctx, m: ^Model, choice: query.Title_Bar_Choice) {
+	m.title_bar = choice
+	m.title_bar_forced = false
+	ui.command(gtx, command.Command(command.Title_Bar{choice = u8(choice)}))
 }
 
 // apply_theme resolves the choice into the appearance this frame draws.
@@ -204,6 +237,7 @@ settings_menu :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result, siz
 	}
 	language_item(&menu, m)
 	theme_item(gtx, &menu, m)
+	title_bar_item(gtx, &menu, m)
 	if updates_item(gtx, &menu, m) {
 		m.settings_dialog = .Updates
 	}
@@ -244,6 +278,27 @@ theme_item :: proc(gtx: ^ui.Ctx, menu: ^primer.Action_Menu, m: ^Model) {
 		leading = .Moon if m.dark else .Sun,
 	) {
 		set_theme(gtx, m, choices[picked])
+	}
+}
+
+// TITLE_BAR_CHOICES are the title bar row's segments, in order.
+TITLE_BAR_CHOICES :: [2]query.Title_Bar_Choice{.Custom, .System}
+
+// title_bar_item is the settings menu's Title bar: Custom is Leita's own bar,
+// System the platform's. A segment switches the window's caption at once.
+@(private)
+title_bar_item :: proc(gtx: ^ui.Ctx, menu: ^primer.Action_Menu, m: ^Model) {
+	segments := [2]primer.Segment{{label = tr(.Title_Bar_Custom)}, {label = tr(.Title_Bar_System)}}
+	choices := TITLE_BAR_CHOICES
+	picked := 0
+	for c, i in choices {
+		if c == m.title_bar {
+			picked = i
+		}
+	}
+
+	if primer.action_menu_item_segmented(menu, tr(.Title_Bar), segments[:], &picked, leading = .Browser) {
+		set_title_bar(gtx, m, choices[picked])
 	}
 }
 

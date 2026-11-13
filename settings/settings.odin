@@ -30,6 +30,7 @@ BUSY_WAIT :: 2 * time.Second
 // The keys the window keeps.
 LANGUAGE :: "language" // a BCP 47 tag, as i18n.locale_tag gives it
 THEME    :: "theme" // "light", "dark", or "auto"; absent follows the OS
+TITLE_BAR :: "title_bar" // "custom" or "system"; absent is the platform's default (query.DEFAULT_TITLE_BAR)
 // UPDATES is "on" when the person opted in to automatic release checks.
 // Absent is off, including a store written before the key existed, so an
 // upgrade does not start checking.

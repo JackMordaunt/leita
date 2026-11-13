@@ -430,9 +430,23 @@ Theme_Choice :: enum u8 {
 	Auto,
 }
 
+// Title_Bar_Choice is who draws the window's caption. Custom is Leita's own bar
+// with the caption buttons in it; System is the platform's. Unset has not been
+// answered yet. The values are command.Title_Bar's choice.
+Title_Bar_Choice :: enum u8 {
+	Unset,
+	Custom,
+	System,
+}
+
+// DEFAULT_TITLE_BAR is what a setting never written means: custom on Windows
+// and macOS, the system's on Linux and elsewhere.
+DEFAULT_TITLE_BAR :: Title_Bar_Choice.Custom when ODIN_OS == .Windows || ODIN_OS == .Darwin else Title_Bar_Choice.System
+
 Settings_Result :: struct {
 	language: string, // a BCP 47 tag, as i18n.locale_tag gives it; "" when none was chosen
 	theme:    Theme_Choice,
+	title_bar: Title_Bar_Choice, // never Unset in an answer: absent is DEFAULT_TITLE_BAR
 	// automatic_checks is the opted-in release check for this session. False
 	// when the person has not chosen it, including a store from before the
 	// setting existed, and when this session could not write the choice.

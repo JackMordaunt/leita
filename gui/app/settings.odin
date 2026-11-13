@@ -5,6 +5,7 @@ import "core:strings"
 
 import "jm:i18n"
 import "jm:sqlite3"
+import "jm:ui"
 
 import "../../settings"
 import "../../history"
@@ -60,11 +61,15 @@ settings_close :: proc(d: ^Desk) {
 #assert(u8(query.Theme_Choice.Light) == 1)
 #assert(u8(query.Theme_Choice.Dark) == 2)
 #assert(u8(query.Theme_Choice.Auto) == 3)
+//review:ignore commented-out-code these #assert lines are compile-time checks that the caption choice stays 1 and 2, not commented-out code
+#assert(u8(query.Title_Bar_Choice.Custom) == 1)
+#assert(u8(query.Title_Bar_Choice.System) == 2)
 
 settings_answer :: proc(d: ^Desk, allocator := context.temp_allocator) -> query.Settings_Result {
 	r: query.Settings_Result
 	// Absent, unreadable, and anything that is not light or dark follow the OS.
 	r.theme = .Auto
+	r.title_bar = query.DEFAULT_TITLE_BAR
 	// The unsaved flag is reported even when nothing is kept, so Updates can
 	// say that checks are off for this session.
 	if d.update_save_failed {
@@ -84,6 +89,14 @@ settings_answer :: proc(d: ^Desk, allocator := context.temp_allocator) -> query.
 			r.theme = .Dark
 		case "auto":
 			r.theme = .Auto
+		}
+	}
+	if bar, ok := settings.get(d.settings, settings.TITLE_BAR, allocator); ok {
+		switch bar {
+		case "custom":
+			r.title_bar = .Custom
+		case "system":
+			r.title_bar = .System
 		}
 	}
 	// A choice this session could not write stays off, whatever the store says.
@@ -120,6 +133,35 @@ remember_theme :: proc(d: ^Desk, c: command.Theme) {
 		return
 	}
 	keep_setting(d, settings.THEME, value)
+}
+
+// remember_title_bar keeps the caption the person picked. Unset is not a choice.
+remember_title_bar :: proc(d: ^Desk, c: command.Title_Bar) {
+	if d.settings == nil {
+		return
+	}
+	value: string
+	switch query.Title_Bar_Choice(c.choice) {
+	case .Custom:
+		value = "custom"
+	case .System:
+		value = "system"
+	case .Unset:
+		return
+	}
+
+	keep_setting(d, settings.TITLE_BAR, value)
+}
+
+// title_bar_mode is the shell's caption for choice. Leita's own bar is Unified
+// on macOS, where the traffic lights stay native, and Drawn elsewhere. The
+// window host asks for this; it does not import view, which the child reloads.
+//review:ignore already-named view cannot import app, whose tests import view, so the host's mapping cannot call view.title_bar_mode
+title_bar_mode :: proc(choice: query.Title_Bar_Choice) -> ui.Title_Bar_Mode {
+	if choice == .System {
+		return .System
+	}
+	return .Unified when ODIN_OS == .Darwin else .Drawn
 }
 
 // remember_updates keeps the opt-in. Off is written, so a later run stays

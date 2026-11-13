@@ -795,6 +795,8 @@ desk_step :: proc(d: ^Desk, v: Desk_In) {
 			answer_all(d)
 		case command.Theme:
 			remember_theme(d, c)
+		case command.Title_Bar:
+			remember_title_bar(d, c)
 		case command.Monitoring:
 			set_monitoring(d, c)
 			answer_all(d)

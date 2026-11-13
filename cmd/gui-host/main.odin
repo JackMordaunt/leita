@@ -46,6 +46,10 @@ main :: proc() {
 	kept := history.default_path()
 	defer delete(kept)
 	app.init(h, path, shell.wake, kept)
+	// The stored caption, so the first frame is right; the child asks for a
+	// change as the person makes one (view.tell_title_bar). It does not import view,
+	// which the child reloads.
+	title_bar := app.title_bar_mode(app.settings_answer(&h.desk).title_bar)
 	shell.run_host(
 		{
 			title = version.PRODUCT + " " + version.VERSION,
@@ -56,7 +60,7 @@ main :: proc() {
 			watch = os.args[1],
 			clear = {255, 255, 255, 255},
 			data = app.data_host(h),
-			title_bar = .Unified when ODIN_OS == .Darwin else .Drawn,
+			title_bar = title_bar,
 			icon_light = brand.png(false),
 			icon_dark = brand.png(true),
 		},

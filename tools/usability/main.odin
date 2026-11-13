@@ -306,7 +306,7 @@ guard_command :: proc(user: rawptr, c: ui.Command) {
 			if p := command.text_of(&x.text); x.file && !inside(&s.f, p) {refuse(s, "reading", p); return}
 		case command.Stop, command.Locate, command.Open, command.Trash, command.Rename, command.Clean,
 		     command.Empty_Trash, command.Baseline, command.Reveal, command.Show_Trash, command.Reopen_History,
-		     command.Language, command.Theme, command.Monitoring, command.Unwatch, command.Recording,
+		     command.Language, command.Theme, command.Title_Bar, command.Monitoring, command.Unwatch, command.Recording,
 		     command.Check_Update, command.Apply_Update, command.Automatic_Checks, command.Dismiss_Update,
 		     command.Add_Webhook, command.Remove_Webhook, command.Test_Webhook:
 		}

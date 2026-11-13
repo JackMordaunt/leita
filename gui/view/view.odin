@@ -285,6 +285,11 @@ Model :: struct {
 	// What the person chose in an earlier run has been put in use, whether the
 	// settings menu is open, and the dialog chosen from it (settings.odin).
 	settings_read:    bool,
+	// The caption in use (settings.odin): Unset until chosen or answered, whether
+	// a command-line flag fixed it for the session, and the one the shell was last asked for.
+	title_bar:        query.Title_Bar_Choice,
+	title_bar_forced: bool,
+	title_bar_told:   query.Title_Bar_Choice,
 	settings_open:    bool,
 	settings_dialog:  Settings_Dialog,
 	// What automatic checks were set to until the host answers (about.odin).
@@ -384,6 +389,7 @@ view :: proc(gtx: ^ui.Ctx, user: rawptr) {
 	// This frame's appearance. A choice made while the frame draws changes
 	// m.dark after this, and is told next frame with the page that frame paints.
 	tell_window(gtx, m)
+	tell_title_bar(gtx, m)
 	// primer's scheme is thread-local and m.scheme is the Model's: cleared on return,
 	// so no thread reads a Model that has since gone (a test's, on the stack).
 	defer primer.use(nil)

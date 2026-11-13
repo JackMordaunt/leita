@@ -391,3 +391,41 @@ each_theme_segment_sets_the_theme_and_keeps_the_menu_open :: proc(t: ^testing.T)
 	testing.expect(t, c.m.settings_open)
 	testing.expect_value(t, ui.probe_focus_name(p), "Theme")
 }
+
+// The title bar is a row of two segments: a segment sends the choice, keeps
+// the menu open, and ends a flag's hold on the session.
+@(test)
+the_title_bar_row_keeps_the_choice :: proc(t: ^testing.T) {
+	c: Settings_Case
+	c.m.title_bar = .Custom
+	c.m.title_bar_forced = true
+	defer model_destroy(&c.m)
+
+	h: render.Headless
+	settings_headless(&h, &c)
+	defer render.headless_destroy(&h)
+
+	p := &h.p
+	reopen(p, &c.m)
+	for name in ([]string{"Custom", "System"}) {
+		testing.expectf(t, ui.probe_tagged(p, name), "the title bar row has %s", name)
+	}
+	testing.expect(t, ui.probe_click_top(p, "System"))
+	testing.expect_value(t, c.m.title_bar, query.Title_Bar_Choice.System)
+	testing.expect(t, !c.m.title_bar_forced, "the person's choice replaces the flag")
+	testing.expect_value(t, sent(p, command.Title_Bar), Maybe(command.Title_Bar)(command.Title_Bar{choice = u8(query.Title_Bar_Choice.System)}))
+	ui.probe_advance(p, 10, 1.0 / 60)
+	testing.expect(t, c.m.settings_open, "a segment leaves the menu open")
+
+	testing.expect(t, ui.probe_click_top(p, "Custom"))
+	testing.expect_value(t, c.m.title_bar, query.Title_Bar_Choice.Custom)
+}
+
+// System is the platform's caption; custom is Unified on macOS and Drawn elsewhere.
+@(test)
+the_title_bar_choice_names_the_shells_mode :: proc(t: ^testing.T) {
+	testing.expect_value(t, title_bar_mode(.System), ui.Title_Bar_Mode.System)
+	custom := ui.Title_Bar_Mode.Unified if ODIN_OS == .Darwin else ui.Title_Bar_Mode.Drawn
+	testing.expect_value(t, title_bar_mode(.Custom), custom)
+	testing.expect_value(t, title_bar_mode(.Unset), custom)
+}

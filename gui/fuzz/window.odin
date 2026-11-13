@@ -232,6 +232,7 @@ pass_allowed :: proc(user: rawptr, c: ui.Command) {
 	     command.Add_Licence,
 	     command.Language,
 	     command.Theme,
+	     command.Title_Bar,
 	     command.Dismiss_Update:
 		w.data.on_command(w.data.user, c)
 	case command.Reveal,
