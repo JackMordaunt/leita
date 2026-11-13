@@ -153,34 +153,19 @@ ease :: proc(gtx: ^ui.Ctx, m: ^Model, r: ^query.Rings_Result) -> []query.Arc {
 	return out
 }
 
-// SWITCHES_WIDTH is about what the two switches take with their English labels.
-SWITCHES_WIDTH :: f32(540)
-
-// SWITCH_LABELS are the switches' segments' labels.
-@(private)
-SWITCH_LABELS := [?]msg.Msg {
-	.Mode_Sunburst,
-	.Mode_Treemap,
-	.Mode_Icicle,
-	.Mode_Reclaim,
-	.Colour_Folder,
-	.Colour_Type,
-	.Colour_Change,
-}
-
-// switches_width is about what the two switches take with their labels in the
-// language in use: SWITCHES_WIDTH, scaled by how much longer or shorter its
-// labels are than English's.
+// switches_width measures the labelled controls using Primer's segment padding,
+// icon width, borders and semibold label widths, plus the gap between them.
 @(private)
 switches_width :: proc(gtx: ^ui.Ctx) -> f32 {
+	keys := [?]msg.Msg{.Mode_Sunburst, .Mode_Treemap, .Mode_Icicle, .Mode_Reclaim, .Colour_Folder, .Colour_Type, .Colour_Change}
 	st := primer.text_style(.Small)
+	st.weight = tok.BASE_TEXT_WEIGHT_SEMIBOLD
 	font := primer.font_for(gtx, st.weight)
-	here, there: f32
-	for key in SWITCH_LABELS {
-		here += design.layout_style(gtx, tr(key), st, font).width
-		there += design.layout_style(gtx, msg.tr(&english, key), st, font).width
+	width := f32(12 + 5)
+	for key in keys {
+		width += design.layout_style(gtx, tr(key), st, font).width + primer.BUTTON_ICON + 4 + 24 + 2
 	}
-	return SWITCHES_WIDTH * here / there if there > 0 else SWITCHES_WIDTH
+	return width
 }
 
 // rings_panel is the mode switch over the directory shown, drawn in the mode
@@ -204,8 +189,7 @@ rings_panel :: proc(gtx: ^ui.Ctx, m: ^Model) {
 		reclaim_panel(gtx, m)
 		return
 	}
-	// Its own line, below the switches, so it wraps rather than squeezing them, and
-	// as tall in either colouring, so switching moves nothing.
+	// The interactive data keys wrap below the switches when needed.
 	legend_row(gtx, m)
 	answer := need_held(
 		gtx,

@@ -298,3 +298,37 @@ trial_notice_waits_for_the_saved_dismissal :: proc(t: ^testing.T) {
 	testing.expect(t, r.m.settings_read && r.m.trial_seen)
 	testing.expect(t, !ui.probe_tagged(p, "Your Pro trial has ended"))
 }
+
+// Both controls fit on one line at the minimum width and remain actionable.
+@(test)
+chart_controls_fit_and_remain_reachable :: proc(t: ^testing.T) {
+	for width in ([]f32{480, 700, 1100}) {
+		r: Rig
+		rig_open(&r, {width, 700})
+		progress(&r, {generation = 1, state = .Done, target = "/top", nodes = 3})
+		p := &r.h.p
+		a := ui.probe_bounds(p, "Sunburst")
+		b := ui.probe_bounds(p, "Type")
+		testing.expectf(t, a.w > 0 && b.w > 0 && a.y == b.y && b.x + b.w <= width, "controls at width %v: %v %v", width, a, b)
+		testing.expect(t, ui.probe_click(p, "Type"))
+		ui.probe_frame(p)
+		testing.expect_value(t, r.m.colour, Colouring.Type)
+		rig_close(&r)
+	}
+}
+
+// The folder control explains its colours on hover without taking a legend row.
+@(test)
+folder_colour_explanation_is_a_tooltip :: proc(t: ^testing.T) {
+	r: Rig
+	rig_open(&r)
+	defer rig_close(&r)
+	p := &r.h.p
+	progress(&r, {generation = 1, state = .Done, target = "/top", nodes = 3})
+	explanation := tr(.Coloured_By_Folder)
+	testing.expect(t, !ui.probe_tagged(p, explanation))
+	b := ui.probe_bounds(p, "Folder")
+	ui.probe_move(p, b.x + b.w / 2, b.y + b.h / 2)
+	ui.probe_advance(p, 40, 1.0 / 60)
+	testing.expect(t, ui.probe_tagged(p, explanation))
+}

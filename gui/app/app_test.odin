@@ -1533,7 +1533,7 @@ every_window_size_lays_out_without_a_clash :: proc(t: ^testing.T) {
 }
 
 @(test)
-switching_colouring_moves_nothing :: proc(t: ^testing.T) {
+folder_colouring_leaves_room_for_the_chart :: proc(t: ^testing.T) {
 	root := fixture(t, "steady")
 	defer os.remove_all(root)
 	r: Rig
@@ -1542,13 +1542,12 @@ switching_colouring_moves_nothing :: proc(t: ^testing.T) {
 	testing.expect(t, settle(&r, "Done"))
 	testing.expect(t, settle(&r, "arc photos"))
 
-	// The legend's row is as tall either way, so the chart under it stays put,
-	// at a width where the chips take one line and where they wrap.
-	for width in ([]f32{1100, 700}) {
+	// Folder colouring has no data key; type colouring shows its interactive chips.
+	for width in ([]f32{1100, 700, 480}) {
 		r.p.size = {width, 700}
 		r.m.colour = .Folder
 		ui.probe_advance(&r.p, 30, 1.0 / 60)
-		testing.expect(t, ui.probe_tagged(&r.p, "Coloured by top-level folder"))
+		testing.expect(t, !ui.probe_tagged(&r.p, "Coloured by top-level folder"))
 		before := ui.probe_bounds(&r.p, "Sunburst chart")
 		r.m.colour = .Type
 		ui.probe_advance(&r.p, 30, 1.0 / 60)
@@ -1556,8 +1555,8 @@ switching_colouring_moves_nothing :: proc(t: ^testing.T) {
 		after := ui.probe_bounds(&r.p, "Sunburst chart")
 		testing.expectf(
 			t,
-			before == after,
-			"at %v wide the chart moved from %v to %v",
+			before.y < after.y,
+			"at %v wide folder chart %v must be above type chart %v",
 			width,
 			before,
 			after,

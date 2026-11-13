@@ -73,7 +73,7 @@ colour_switch :: proc(gtx: ^ui.Ctx, m: ^Model, compact := false) {
 	// In Colouring's order, as the modes are. Change is paid for: while it is
 	// locked its segment wears the lock Export's PDF and HTML wear.
 	colourings := [?]primer.Segment {
-		{label = tr(.Colour_Folder), icon = .File_Directory},
+		{label = tr(.Colour_Folder), icon = .File_Directory, tooltip = tr(.Coloured_By_Folder)},
 		{label = tr(.Colour_Type), icon = .File},
 		{label = tr(.Colour_Change), icon = .Diff if unlocked(gtx, m) else .Lock},
 	}

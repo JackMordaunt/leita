@@ -227,15 +227,16 @@ lines_of :: proc(widths: []f32, width: f32) -> int {
 }
 
 /*
-legend_row is the line under the switches that says what the colours mean: by
-type, a chip for each kind; by folder, that the colours follow the folders, and each of them its top-level folder's, wherever the chart is drilled to. Its
-height is what the chips take at this width, in either colouring, so switching
-colouring never moves the chart below it.
+legend_row shows the interactive type chips or the change scale. Folder
+colouring needs no key; its explanation is on the folder control's tooltip.
 */
 @(private)
 legend_row :: proc(gtx: ^ui.Ctx, m: ^Model) {
 	// The chips say again each frame which is under the pointer.
 	m.kind_hover = nil
+	if m.colour == .Folder {
+		return
+	}
 	lines := legend_line_count(gtx, gtx.constraints.max.x)
 	line := primer.text_style(.Small).line_height
 	height := f32(lines) * line + f32(lines - 1) * LEGEND_LINE_GAP
@@ -244,7 +245,7 @@ legend_row :: proc(gtx: ^ui.Ctx, m: ^Model) {
 	case .Type:
 		legend(gtx, m)
 	case .Folder:
-		primer.text(gtx, tr(.Coloured_By_Folder), .Small, color = primer.color(.Fg_Color_Muted))
+
 	case .Change:
 		change_legend(gtx, m)
 	}
