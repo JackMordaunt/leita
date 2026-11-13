@@ -668,6 +668,12 @@ test_replacing_a_directory_with_a_symlink_is_not_followed :: proc(t: ^testing.T)
 		flags := scan.node_flags(got)
 		testing.expect(t, .Directory in flags, "sub is not a directory")
 		testing.expect(t, .Unread in flags, "sub was not left unread")
+		for i in u32(0) ..< scan.slots(&tree) {
+			if scan.node(&tree, i) == got {
+				reason := scan.unread_reason(&tree, i)
+				testing.expect(t, reason == .Missing || reason == .Other, "the refused replacement retained its reason")
+			}
+		}
 	}
 }
 
@@ -993,4 +999,13 @@ test_replacement_state_stays_on_its_walk :: proc(t: ^testing.T) {
 	}
 	check_task(t, task_a, "a")
 	check_task(t, task_b, "b")
+}
+
+@(test)
+unread_errno_categories :: proc(t: ^testing.T) {
+	testing.expect_value(t, unread_errno(.EACCES), scan.Unread_Reason.Permission)
+	testing.expect_value(t, unread_errno(.ENOENT), scan.Unread_Reason.Missing)
+	testing.expect_value(t, unread_errno(.ENAMETOOLONG), scan.Unread_Reason.Too_Long)
+	testing.expect_value(t, unread_errno(.EIO), scan.Unread_Reason.IO)
+	testing.expect_value(t, unread_errno(.EBUSY), scan.Unread_Reason.Other)
 }

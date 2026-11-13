@@ -34,7 +34,7 @@ read_dir :: proc(d: Dir, w: ^Worker) -> (nodes, bytes: u64, ok: bool) {
 	path: Path
 	fd, open_errno := open_listed(d, w, &path)
 	if open_errno != .NONE {
-		mark_unread(w, d.index, denied_errno(open_errno))
+		mark_unread(w, d.index, unread_errno(open_errno))
 		return 0, 0, false
 	}
 	defer linux.close(fd)
@@ -89,7 +89,7 @@ read_dir :: proc(d: Dir, w: ^Worker) -> (nodes, bytes: u64, ok: bool) {
 	for {
 		n, errno := linux.getdents(fd, buf[:])
 		if errno != .NONE {
-			mark_unread(w, d.index, denied_errno(errno))
+			mark_unread(w, d.index, unread_errno(errno))
 			return 0, 0, false
 		}
 		if n == 0 {
@@ -144,7 +144,8 @@ read_dir :: proc(d: Dir, w: ^Worker) -> (nodes, bytes: u64, ok: bool) {
 	// Entries statx could not answer are left out, and the slots claimed for them
 	// stay unused at the end of the run (as copy_dir leaves a file gone).
 	kept: u32
-	short, denied: bool
+	short: bool
+	reason := scan.Unread_Reason.Unknown
 	for l in s.listed {
 		name := string(s.names[l.at:][:l.len])
 		e := Entry {
@@ -179,7 +180,10 @@ read_dir :: proc(d: Dir, w: ^Worker) -> (nodes, bytes: u64, ok: bool) {
 			continue
 		case .Unknown:
 			short = true
-			denied ||= denied_errno(errno)
+			if reason == .Unknown {
+				reason = unread_errno(errno)
+			}
+			w.denied ||= denied_errno(errno)
 			continue
 		case .Directory:
 			e.directory = true
@@ -276,7 +280,7 @@ read_dir :: proc(d: Dir, w: ^Worker) -> (nodes, bytes: u64, ok: bool) {
 		bytes += charged
 	}
 	if short {
-		mark_unread(w, d.index, denied)
+		mark_unread(w, d.index, reason)
 	}
 	// After the children are queued and before any of them is opened.
 	if w.after_list != nil {
@@ -872,5 +876,21 @@ open_pieces :: proc(a: ^Anchor, dir: linux.Fd, path: string, buf: ^Path) -> (lin
 			return fd, .NONE
 		}
 		at, owned, rest = fd, true, after
+	}
+}
+
+@(private)
+unread_errno :: proc(e: linux.Errno) -> scan.Unread_Reason {
+	#partial switch e {
+	case .EACCES, .EPERM:
+		return .Permission
+	case .ENOENT, .ENOTDIR:
+		return .Missing
+	case .ENAMETOOLONG:
+		return .Too_Long
+	case .EIO:
+		return .IO
+	case:
+		return .Other
 	}
 }

@@ -389,10 +389,10 @@ either, a directory the user cannot open counts as empty, and a baseline kept fr
 that scan passes it off as empty to every update after, with the permission or not.
 */
 @(private)
-mark_unread :: proc(w: ^Worker, index: u32, denied: bool) {
-	scan.node_mark(scan.node(w.writer.tree, index), {.Unread})
+mark_unread :: proc(w: ^Worker, index: u32, reason: scan.Unread_Reason) {
+	scan.mark_unread(w.writer.tree, index, reason)
 	w.unread += 1
-	w.denied ||= denied
+	w.denied ||= reason == .Permission
 }
 
 @(private)

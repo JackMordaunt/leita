@@ -7,6 +7,7 @@ import win "core:sys/windows"
 import "core:unicode/utf16"
 
 import "../kstat"
+import "../scan"
 
 foreign import ntdll "system:ntdll.lib"
 
@@ -52,7 +53,7 @@ list_dir :: proc(d: Dir, w: ^Worker) -> (nodes, bytes: u64, ok: bool) {
 	s := &w.scratch
 	base, extended_ok := extended(d.path, s)
 	if !extended_ok {
-		mark_unread(w, d.index, false)
+		mark_unread(w, d.index, .Other)
 		return 0, 0, false
 	}
 	wide, wide_ok := widen(base, &s.wide)
@@ -64,13 +65,13 @@ list_dir :: proc(d: Dir, w: ^Worker) -> (nodes, bytes: u64, ok: bool) {
 	// queue holds a junction or a symlink only when the caller asked for those to be
 	// followed. A path past UNICODE_PATH_MAX cannot be one CreateFileW, so it is
 	// opened a piece at a time; anything shorter stays that one call.
-	dir, denied, oom := open_for_list(base, wide, &s.wide)
+	dir, reason, oom := open_for_list(base, wide, &s.wide)
 	if oom {
 		w.err = .Out_Of_Memory
 		return 0, 0, false
 	}
 	if dir == win.INVALID_HANDLE_VALUE {
-		mark_unread(w, d.index, denied)
+		mark_unread(w, d.index, reason)
 		return 0, 0, false
 	}
 	defer win.CloseHandle(dir)
@@ -84,7 +85,7 @@ list_dir :: proc(d: Dir, w: ^Worker) -> (nodes, bytes: u64, ok: bool) {
 	if d.identified {
 		id := transmute([2]u64)own.FileId
 		if !known || own.VolumeSerialNumber != d.listed[0] || id != {d.listed[1], d.listed[2]} {
-			mark_unread(w, d.index, false)
+			mark_unread(w, d.index, .Changed if known else .Other)
 			return 0, 0, false
 		}
 	}
@@ -130,7 +131,7 @@ list_dir :: proc(d: Dir, w: ^Worker) -> (nodes, bytes: u64, ok: bool) {
 				class = Restart_Class[.Full]
 				continue
 			}
-			mark_unread(w, d.index, err == win.ERROR_ACCESS_DENIED)
+			mark_unread(w, d.index, unread_windows_error(err))
 			return nodes, bytes, false
 		}
 		class = Next_Class[s.volumes[vol].listing]
@@ -480,15 +481,18 @@ open_for_list :: proc(
 	buf: ^[dynamic]u16,
 ) -> (
 	dir: win.HANDLE,
-	denied, oom: bool,
+	reason: scan.Unread_Reason,
+	oom: bool,
 ) {
 	if wide_units(buf[:]) <= UNICODE_PATH_MAX {
 		dir = create_directory(wide)
-		denied = dir == win.INVALID_HANDLE_VALUE && win.GetLastError() == win.ERROR_ACCESS_DENIED
-		return dir, denied, false
+		if dir == win.INVALID_HANDLE_VALUE {
+			reason = unread_windows_error(win.GetLastError())
+		}
+		return dir, reason, false
 	}
 	dir, oom = open_pieces(path, buf)
-	return dir, false, oom
+	return dir, .Other, oom
 }
 
 // create_directory opens path the way list_dir always opened a directory.
@@ -1056,4 +1060,25 @@ OBJ_CASE_INSENSITIVE :: 0x00000040
 foreign ntdll {
 	NtQueryInformationByName     :: proc(ObjectAttributes: ^win.OBJECT_ATTRIBUTES, IoStatusBlock: ^win.IO_STATUS_BLOCK, FileInformation: rawptr, Length: u32, FileInformationClass: win.FILE_INFORMATION_CLASS) -> win.NTSTATUS ---
 	NtQueryVolumeInformationFile :: proc(FileHandle: win.HANDLE, IoStatusBlock: ^win.IO_STATUS_BLOCK, FsInformation: rawptr, Length: u32, FsInformationClass: Fs_Information_Class) -> win.NTSTATUS ---
+}
+
+@(private = "file")
+//review:ignore restates-a-fact walk cannot import gui, and core:sys/windows does not declare ERROR_DIRECTORY
+ERROR_DIRECTORY :: 267
+ERROR_FILENAME_EXCED_RANGE :: 206
+ERROR_IO_DEVICE :: 1117
+
+@(private = "file")
+unread_windows_error :: proc(e: win.DWORD) -> scan.Unread_Reason {
+ switch e {
+ case win.ERROR_ACCESS_DENIED:
+		return .Permission
+ case win.ERROR_FILE_NOT_FOUND, win.ERROR_PATH_NOT_FOUND, ERROR_DIRECTORY:
+		return .Missing
+ case ERROR_FILENAME_EXCED_RANGE:
+		return .Too_Long
+ case ERROR_IO_DEVICE:
+		return .IO
+ case: return .Other
+ }
 }

@@ -27,7 +27,7 @@ read_dir :: proc(d: Dir, w: ^Worker) -> (nodes, bytes: u64, ok: bool) {
 	path: Path
 	fd, open_errno := open_listed(d, w, &path)
 	if open_errno != .NONE {
-		mark_unread(w, d.index, denied_errno(open_errno))
+		mark_unread(w, d.index, unread_errno(open_errno))
 		return 0, 0, false
 	}
 	defer {posix.close(fd)}
@@ -73,7 +73,7 @@ read_dir :: proc(d: Dir, w: ^Worker) -> (nodes, bytes: u64, ok: bool) {
 			// Reopened as the first open was, so the retry keeps its refusal of links.
 			fd, open_errno = open_listed(d, w, &path)
 			if open_errno != .NONE {
-				mark_unread(w, d.index, denied_errno(open_errno))
+				mark_unread(w, d.index, unread_errno(open_errno))
 				return nodes, bytes, false
 			}
 			request.forkattr = 0
@@ -82,7 +82,7 @@ read_dir :: proc(d: Dir, w: ^Worker) -> (nodes, bytes: u64, ok: bool) {
 		}
 		first = false
 		if count < 0 {
-			mark_unread(w, d.index, denied_errno(posix.errno()))
+			mark_unread(w, d.index, unread_errno(posix.errno()))
 			return nodes, bytes, false
 		}
 		if count == 0 {
@@ -92,12 +92,12 @@ read_dir :: proc(d: Dir, w: ^Worker) -> (nodes, bytes: u64, ok: bool) {
 		for _ in 0 ..< count {
 			e, length, parsed := parse_entry(buf[at:])
 			if !parsed {
-				mark_unread(w, d.index, false)
+				mark_unread(w, d.index, .Other)
 				return nodes, bytes, false
 			}
 			at += length
 			if e.darwin.failed {
-				mark_unread(w, d.index, false)
+				mark_unread(w, d.index, unread_errno(e.darwin.failure))
 			}
 			index, descend, charged, recorded := record(w, d.index, e)
 			if !recorded {
@@ -304,7 +304,8 @@ parse_entry :: proc(buf: []u8) -> (e: Entry, length: int, ok: bool) {
 	// An entry the kernel could not describe still names itself; it is recorded
 	// with what was returned, as the Linux reader records one statx refused.
 	if returned.commonattr & ATTR_CMN_ERROR != 0 {
-		e.darwin.failed = (take_u32(&r) or_return) != 0
+		e.darwin.failure = posix.Errno(take_u32(&r) or_return)
+		e.darwin.failed = e.darwin.failure != .NONE
 	}
 	if returned.commonattr & ATTR_CMN_NAME == 0 {
 		return {}, 0, false
@@ -525,6 +526,7 @@ Darwin_Measurement :: struct {
 	account:                          scan.Account,
 	data_allocated, device, clone:    u64,
 	data_known, device_known, failed: bool,
+	failure: posix.Errno,
 }
 
 @(private)

@@ -119,6 +119,7 @@ Tree :: struct {
 	// Added by a walk once it has finished.
 	unread:          u64,
 	denied:          b32,
+	failures:        map[u32]Unread_Reason, // guarded by mutex; sparse and scan-local
 	allocator:       mem.Allocator,
 	// A walk that folded totals as directories finished. Nil for every other reader,
 	// and for a walk that was told not to. Freed with the tree.
@@ -218,6 +219,7 @@ tree_init :: proc(t: ^Tree, writers := 1, allocator := context.allocator) -> Err
 tree_destroy :: proc(t: ^Tree) {
 	folded_destroy(t.folded, t.allocator)
 	delete(t.linked)
+	delete(t.failures)
 	for name in t.snapshot_names {
 		delete(name, t.allocator)
 	}
@@ -515,6 +517,35 @@ gaps :: proc(t: ^Tree) -> (g: Gaps) {
 		}
 	}
 	return g
+}
+
+// A reason recorded for an incomplete directory. Unknown also covers older baselines.
+Unread_Reason :: enum u8 {
+	Unknown,
+	Permission,
+	Missing,
+	Too_Long,
+	IO,
+	Changed,
+	Other,
+}
+
+// Publish the reason before the flag, so a watcher cannot see a partial record.
+mark_unread :: proc(t: ^Tree, index: u32, reason: Unread_Reason) {
+	sync.guard(&t.mutex)
+	if t.failures == nil {
+		//review:ignore odin-allocator-parameter the failure map belongs to the tree and is made with its allocator
+		t.failures = make(map[u32]Unread_Reason, t.allocator)
+	}
+	if _, present := t.failures[index]; !present {
+		t.failures[index] = reason
+	}
+	node_mark(node(t, index), {.Unread})
+}
+
+unread_reason :: proc(t: ^Tree, index: u32) -> Unread_Reason {
+	sync.guard(&t.mutex)
+	return t.failures[index]
 }
 
 // Count `count` more directories the reader could not read whole, `denied` if

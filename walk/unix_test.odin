@@ -379,6 +379,11 @@ test_a_directory_that_cannot_be_opened_is_counted :: proc(t: ^testing.T) {
 		.Unread in flags && .Directory in flags,
 		"the locked directory is not flagged",
 	)
+	for i in u32(0) ..< scan.slots(&tree) {
+		if scan.name_of(&tree, i) == "locked" {
+			testing.expect_value(t, scan.unread_reason(&tree, i), scan.Unread_Reason.Permission)
+		}
+	}
 	_, charged := flags_of(&tree, "big.bin")
 	testing.expect(t, !charged, "a file behind a locked directory was recorded")
 	testing.expectf(

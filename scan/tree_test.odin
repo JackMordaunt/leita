@@ -289,3 +289,21 @@ test_progress_accumulates :: proc(t: ^testing.T) {
 	testing.expect_value(t, tree.nodes_done, u64(7))
 	testing.expect_value(t, tree.bytes_done, u64(700))
 }
+
+@(test)
+unread_reasons_are_per_tree_and_per_folder :: proc(t: ^testing.T) {
+	tree: Tree
+	testing.expect_value(t, tree_init(&tree), Error.None)
+	defer tree_destroy(&tree)
+
+	testing.expect_value(t, reserve(&tree, 3), Error.None)
+	mark_unread(&tree, 0, .Permission)
+	mark_unread(&tree, 1, .IO)
+	mark_unread(&tree, 0, .Other)
+	testing.expect_value(t, unread_reason(&tree, 0), Unread_Reason.Permission)
+	testing.expect_value(t, unread_reason(&tree, 1), Unread_Reason.IO)
+	testing.expect_value(t, unread_reason(&tree, 2), Unread_Reason.Unknown)
+	tree_destroy(&tree)
+	testing.expect_value(t, tree_init(&tree), Error.None)
+	testing.expect_value(t, unread_reason(&tree, 0), Unread_Reason.Unknown)
+}

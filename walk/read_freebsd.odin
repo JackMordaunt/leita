@@ -15,7 +15,7 @@ read_dir :: proc(d: Dir, w: ^Worker) -> (nodes, bytes: u64, ok: bool) {
 	buf: Path
 	fd, errno := open_listed(d, w, &buf)
 	if errno != .NONE {
-		mark_unread(w, d.index, denied_errno(errno))
+		mark_unread(w, d.index, unread_errno(errno))
 		return 0, 0, false
 	}
 	// The opened mount, rather than st_dev, also distinguishes nullfs aliases.
@@ -24,7 +24,7 @@ read_dir :: proc(d: Dir, w: ^Worker) -> (nodes, bytes: u64, ok: bool) {
 	mount, mount_ok := scan.mount_id_freebsd(fd)
 	if !mount_ok {
 		posix.close(fd)
-		mark_unread(w, d.index, false)
+		mark_unread(w, d.index, .Other)
 		return 0, 0, false
 	}
 	if mount != w.held.mount {
@@ -36,14 +36,14 @@ read_dir :: proc(d: Dir, w: ^Worker) -> (nodes, bytes: u64, ok: bool) {
 	if posix.fstat(fd, &st) != .OK {
 		errno = posix.errno()
 		posix.close(fd)
-		mark_unread(w, d.index, denied_errno(errno))
+		mark_unread(w, d.index, unread_errno(errno))
 		return 0, 0, false
 	}
 	// Refuse a directory replaced after its parent listed it, including a mount
 	// installed at that path between listing and opening it.
 	if d.identified && (u64(st.st_dev) != d.listed[0] || u64(st.st_ino) != d.listed[1]) {
 		posix.close(fd)
-		mark_unread(w, d.index, false)
+		mark_unread(w, d.index, .Changed)
 		return 0, 0, false
 	}
 	below := d.ancestors
@@ -69,7 +69,7 @@ read_dir :: proc(d: Dir, w: ^Worker) -> (nodes, bytes: u64, ok: bool) {
 	if dir == nil {
 		errno = posix.errno()
 		posix.close(fd)
-		mark_unread(w, d.index, denied_errno(errno))
+		mark_unread(w, d.index, unread_errno(errno))
 		return 0, 0, false
 	}
 	defer posix.closedir(dir)
@@ -79,7 +79,7 @@ read_dir :: proc(d: Dir, w: ^Worker) -> (nodes, bytes: u64, ok: bool) {
 		if listed == nil {
 			errno = posix.errno()
 			if errno != .NONE {
-				mark_unread(w, d.index, denied_errno(errno))
+				mark_unread(w, d.index, unread_errno(errno))
 				return nodes, bytes, false
 			}
 			break
@@ -93,7 +93,7 @@ read_dir :: proc(d: Dir, w: ^Worker) -> (nodes, bytes: u64, ok: bool) {
 		if posix.fstatat(fd, cname, &child_stat, {.SYMLINK_NOFOLLOW}) != .OK {
 			errno = posix.errno()
 			if errno != .ENOENT && errno != .ENOTDIR {
-				mark_unread(w, d.index, denied_errno(errno))
+				mark_unread(w, d.index, unread_errno(errno))
 			}
 			continue
 		}
