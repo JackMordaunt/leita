@@ -531,3 +531,17 @@ chart_info_tooltips_keep_the_raw_name_in_a_bounded_preview :: proc(t: ^testing.T
 		testing.expect_value(t, raw_tip_text(&gtx, long), strings.concatenate({long[:256], "…"}, context.temp_allocator))
 	}
 }
+
+// The treemap ends the window's margin above the status bar, as far from the bar
+// as the window's edges are from everything else.
+@(test)
+the_treemap_keeps_the_margin_above_the_status_bar :: proc(t: ^testing.T) {
+	r: Chart_Rig
+	chart_open(&r, .Treemap)
+	defer chart_close(&r)
+	p := &r.h.p
+	chart := ui.probe_bounds(p, "Treemap chart")
+	testing.expect(t, chart.h > 0, "the treemap is drawn")
+	gap := (p.size.y - TOOL) - (chart.y + chart.h)
+	testing.expectf(t, abs(gap - PAD) < 0.5, "the treemap ends %v above the status bar, not %v", gap, PAD)
+}

@@ -451,7 +451,9 @@ view :: proc(gtx: ^ui.Ctx, user: rawptr) {
 		windows.paint_caption_buttons(gtx, ui.id_mix(0, CAPTION_KEY), {b.x, b.y}, b.h, m.dark)
 	}
 	status(gtx, m, prog)
-	ui.inset(gtx, {left = PAD, top = top, bottom = TOOL})
+	// The content keeps the window's margin above the status bar too, so
+	// nothing at its foot (the chart, the side column, Clean up) sits on the bar.
+	ui.inset(gtx, {left = PAD, top = top, bottom = TOOL + PAD})
 	ui.column(gtx, gap = 12, align = .Fill)
 	if ui.inset(gtx, {right = PAD}) {
 		if ui.column(gtx, gap = 12, align = .Fill) {

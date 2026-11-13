@@ -460,3 +460,16 @@ a_group_is_said_plainly_under_its_name_and_the_tab_says_what_it_is_for :: proc(t
 	}
 	testing.expect(t, heard, "hovering the tab says Free up space")
 }
+
+// Clean up, at the foot of Reclaim, keeps the window's margin above the status bar.
+@(test)
+clean_up_keeps_the_margin_above_the_status_bar :: proc(t: ^testing.T) {
+	r: Reclaim_Rig
+	reclaim_open(&r)
+	defer reclaim_close(&r)
+	p := &r.h.p
+	clean := ui.probe_bounds(p, "Clean up")
+	testing.expect(t, clean.h > 0, "Clean up is drawn")
+	gap := (p.size.y - TOOL) - (clean.y + clean.h)
+	testing.expectf(t, abs(gap - PAD) < 0.5, "Clean up ends %v above the status bar, not %v", gap, PAD)
+}
