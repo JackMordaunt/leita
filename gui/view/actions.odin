@@ -160,7 +160,7 @@ walk_history :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
 @(private)
 dialog_open :: proc(m: ^Model) -> bool {
 	return(
-		m.about_open || m.updates_open ||
+		m.status_open || m.about_open || m.updates_open ||
 		m.notices_open ||
 		m.licence_open ||
 		m.record_open ||
@@ -558,7 +558,28 @@ notice :: proc(gtx: ^ui.Ctx, m: ^Model, n: query.Notice) {
 			m.saved_toasts[toast] = n.id | TRASH_TOAST
 		}
 	}
+	// Keep the floating notices above the fixed status bar.
+	height := gtx.viewport.y
+	gtx.viewport.y = max(0, height - TOOL)
 	ev := primer.toaster(gtx, &m.toasts, .Bottom_Start)
+	gtx.viewport.y = height
+	if ev.dismissed != 0 && ev.dismissed == m.renewal_toast {
+		m.renewal_seen = true
+	}
+	if ev.dismissed != 0 && ev.dismissed == m.trial_toast {
+		m.trial_seen = true
+		ui.command(gtx, command.Command(command.Dismiss_Trial{}))
+	}
+	if ev.action != 0 && ev.action == m.trial_toast {
+		// Primer dismisses action toasts by default. Opening Licence keeps this
+		// persistent notice in place, with its original enter animation finished.
+		for &toast in m.toasts.items {
+			if toast.id == ev.action {
+				toast.leaving = false
+			}
+		}
+		licence_show(m)
+	}
 	if notice, ok := m.saved_toasts[ev.action]; ok && ev.action != 0 {
 		if notice & TRASH_TOAST != 0 {
 			ui.command(gtx, command.Command(command.Show_Trash{}))

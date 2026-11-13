@@ -86,6 +86,7 @@ TICK :: 100 * time.Millisecond
 // Query is every need the host answers.
 Query :: union {
 	query.Progress,
+	query.Unread_Folders,
 	query.Listing,
 	query.Largest,
 	query.Rings,
@@ -530,6 +531,8 @@ on_need :: proc(user: rawptr, need: ui.Need, added: bool) {
 	switch {
 	case ui.need_is(need, query.Progress):
 		q = query.Progress{}
+	case ui.need_is(need, query.Unread_Folders):
+		q, _ = ui.need_as(need, query.Unread_Folders)
 	case ui.need_is(need, query.Listing):
 		q, _ = ui.need_as(need, query.Listing)
 	case ui.need_is(need, query.Largest):
@@ -830,6 +833,9 @@ desk_step :: proc(d: ^Desk, v: Desk_In) {
 		case command.Automatic_Checks:
 			remember_updates(d, c.on)
 			answer_all(d)
+		case command.Dismiss_Trial:
+			remember_trial_dismissal(d)
+			answer_all(d)
 		case command.Dismiss_Update:
 			remember_dismiss(d, command.text_of(&c.version))
 			answer_all(d)
@@ -1117,6 +1123,8 @@ answer :: proc(d: ^Desk, key: ui.Need_Key, q: Query) {
 	switch q in q {
 	case query.Progress:
 		put(d, key, progress(d))
+	case query.Unread_Folders:
+		put(d, key, unread_folders(d, q))
 	case query.Listing:
 		put(d, key, listing(d, q))
 	case query.Largest:
@@ -1215,6 +1223,35 @@ progress :: proc(d: ^Desk) -> query.Progress_Result {
 	r.purgeable = ret.purgeable
 	r.scan_order = scan.is_scan_order(&s.tree)
 	r.logical_sizes = scan.is_logical(&s.tree)
+	return r
+}
+
+// Only requested while the warnings dialog is open. Published flags make names safe
+// to read while the scanner is still adding nodes. The lists and paths are made in allocator.
+unread_folders :: proc(d: ^Desk, q: query.Unread_Folders, allocator := context.temp_allocator) -> query.Unread_Folders_Result {
+	r := query.Unread_Folders_Result{generation = q.generation}
+	s := d.scan
+	if s == nil || !s.grown || q.generation != d.generation {
+		return r
+	}
+	paths := make([dynamic]string, allocator)
+	reasons := make([dynamic]query.Unread_Reason, allocator)
+	nodes := make([dynamic]u32, allocator)
+	for i in u32(0) ..< scan.slots(&s.tree) {
+		n := scan.node(&s.tree, i)
+		if n == nil {
+			continue
+		}
+		flags := scan.node_flags(n)
+		if .Used in flags && .Directory in flags && .Unread in flags {
+			append(&paths, shown_path(s, scan.path(&s.tree, i, allocator), allocator))
+			append(&reasons, query.Unread_Reason(scan.unread_reason(&s.tree, i)))
+			append(&nodes, i)
+		}
+	}
+	r.paths = paths[:]
+	r.reasons = reasons[:]
+	r.nodes = nodes[:]
 	return r
 }
 

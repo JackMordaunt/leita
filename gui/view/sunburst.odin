@@ -321,16 +321,20 @@ info :: proc(gtx: ^ui.Ctx, m: ^Model, drawn, laid: ^query.Rings_Result, u: Hit, 
 	case .Hub, .Nothing:
 		name = base_name(here)
 		up := u == .Hub && len(drawn.crumbs) > 1
-		detail = fmt.aprintf(
-			"%s%s%s",
-			human.bytes(drawn.bytes),
-			change_note(gtx, drawn.bytes, drawn.was, drawn.compared) if m.colour == .Change else "",
-			strings.concatenate({" · ", tr(.Click_To_Go_Up)}, gtx.allocator) if up else "",
-			allocator = gtx.allocator,
-		)
-		if drawn.incomplete {
-			detail = strings.concatenate({detail, " · ", tr(.Incomplete)}, gtx.allocator)
+		parts := make([dynamic]string, gtx.allocator)
+		if m.colour == .Change {
+			note := strings.trim_prefix(change_note(gtx, drawn.bytes, drawn.was, drawn.compared), " · ")
+			if note != "" {
+				append(&parts, note)
+			}
 		}
+		if up {
+			append(&parts, tr(.Click_To_Go_Up))
+		}
+		if drawn.incomplete {
+			append(&parts, tr(.Incomplete))
+		}
+		detail = strings.join(parts[:], " · ", gtx.allocator)
 		// The bar says where the centre is; the line stays, empty, so the block
 		// keeps its height.
 		path = ""

@@ -296,3 +296,37 @@ the_mac_bar_reserves_native_buttons_and_keeps_controls_clickable :: proc(t: ^tes
 		testing.expect_value(t, r.m.dir, u32(7))
 	}
 }
+
+@(test)
+licence_badge_shows_state_and_opens_licence :: proc(t: ^testing.T) {
+	for caption in ([2]bool{false, true}) {
+		for c in ([]struct{result: query.Licence_Result, label: string} {
+			{{}, "Free"},
+			{{unlocked = true, trial_left = 12}, "Pro trial"},
+			{{unlocked = true, licensed = true}, "Pro"},
+		}) {
+			r: Title_Rig
+			title_open(&r)
+			p := &r.h.p
+			ui.probe_deliver(p, query.Licence{}, c.result)
+			if caption {
+				title_show(p, {height = 30, buttons = {854, 0, 146, 30}, drawn = true, active = true})
+			} else {
+				ui.probe_frame(p)
+			}
+			testing.expectf(t, ui.probe_tagged(p, c.label), "badge %s with caption %v", c.label, caption)
+			// The platform hit-tests drags ahead of the client: one over
+			// the badge would take its click and move the window.
+			badge := ui.probe_bounds(p, c.label)
+			for d in p.prev.drags {
+				testing.expectf(t, !rect_meets(d, badge), "a drag %v covers the %s badge %v", d, c.label, badge)
+			}
+			if caption {
+				testing.expectf(t, len(p.prev.drags) > 0, "the bar drags with %s", c.label)
+			}
+			testing.expectf(t, ui.probe_click(p, c.label), "click %s with caption %v", c.label, caption)
+			testing.expect(t, r.m.licence_open, "badge opens licence")
+			title_close(&r)
+		}
+	}
+}

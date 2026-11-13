@@ -147,6 +147,9 @@ the_size_marker_has_a_24px_reach_and_no_keyboard_stop :: proc(t: ^testing.T) {
 	marker_land(p)
 	r, ok := marker_of(p, "movie.mkv")
 	testing.expect(t, ok, "the marker is drawn")
+	size := ui.probe_bounds(p, "4.0 MB")
+	testing.expect(t, size.w > 0, "the adjacent size is drawn")
+	testing.expectf(t, r.x >= size.x + size.w + 4, "marker hover box %v overlaps size %v", r, size)
 	// The box is 24px about the 12px glyph.
 	testing.expect(t, r.w == MARKER_HIT, "the reach is 24px")
 	// 10px right of its centre is outside the glyph and inside the 24px box.
@@ -163,4 +166,41 @@ the_size_marker_has_a_24px_reach_and_no_keyboard_stop :: proc(t: ^testing.T) {
 		ui.probe_advance(p, 2, 1.0 / 60)
 		testing.expect(t, ui.probe_focus_name(p) != marker, "Tab landed on a size marker")
 	}
+}
+
+@(test)
+the_contents_warning_opens_issues_without_opening_the_folder :: proc(t: ^testing.T) {
+	h: render.Headless
+	m: Model
+	marker_open(&h, &m, {1100, 800})
+	defer {
+		render.headless_destroy(&h)
+		model_destroy(&m)
+	}
+	p := &h.p
+	ui.probe_deliver(p, query.Progress{}, query.Progress_Result{generation = 1, state = .Done, target = "/top", unread = 1})
+	ui.probe_deliver(p, query.Listing{generation = 1, dir = query.ROOT}, query.Listing_Result{
+		generation = 1,
+		dir = query.ROOT,
+		crumbs = []query.Crumb{{query.ROOT, "/top"}},
+		entries = []query.Entry{{node = 2, name = "locked", directory = true, incomplete = true}},
+	})
+	ui.probe_advance(p, 5, 1.0 / 60)
+	dir := m.dir
+	testing.expect(t, ui.probe_click(p, MARKER_TAG + "locked"))
+	ui.probe_advance(p, 5, 1.0 / 60)
+	testing.expect(t, m.status_open)
+	testing.expect_value(t, m.dir, dir)
+	ui.probe_deliver(p, query.Unread_Folders{generation = 1}, query.Unread_Folders_Result{
+		generation = 1,
+		paths = []string{"/top/locked"},
+		reasons = []query.Unread_Reason{.Permission},
+	})
+	ui.probe_advance(p, 5, 1.0 / 60)
+	testing.expect(t, ui.probe_tagged(p, "Issues"))
+	testing.expect(t, ui.probe_tagged(p, "locked"))
+	testing.expect(t, ui.probe_tagged(p, "Permission denied"))
+	ui.probe_key(p, .Escape)
+	ui.probe_advance(p, 5, 1.0 / 60)
+	testing.expect(t, !m.status_open)
 }

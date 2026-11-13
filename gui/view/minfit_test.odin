@@ -80,6 +80,19 @@ fit_alerts := [?]query.Raised_Alert {
 	{raised = 1700003000, text = "At this rate the disk under /srv/data is full in about 3 days."},
 }
 
+@(private = "file")
+fit_unread := [?]string {
+	"/top/Library/Containers/com.example.helper/Data/Library/Caches/com.example.WebContent/NetworkCache",
+	"/top/Photos/Import",
+	"/top/gone",
+	"/top/Projects/archive/deep",
+	"/top/moved",
+	"/top/odd",
+}
+
+@(private = "file")
+fit_reasons := [?]query.Unread_Reason{.Permission, .IO, .Missing, .Too_Long, .Changed, .Unknown}
+
 // Each dialog in its most content-heavy static state.
 @(private = "file")
 fit_states := [?]Fit_State {
@@ -128,6 +141,13 @@ fit_states := [?]Fit_State {
 		}},
 	{"Webhooks locked", proc(m: ^Model) {m.monitor_open = true; m.hooks_open = true; m.hooks_tab = .Webhooks}, proc(r: ^Narrow_Rig) {
 			monitor_says(r, {on = false, scheduler = "systemd", webhooks = fit_hooks[:2]}, unlocked = false)
+		}},
+	// Issues with every cause, a long path, and a stopped scan read slowly: the
+	// flash, the count and the list.
+	{"Issues", proc(m: ^Model) {}, proc(r: ^Narrow_Rig) {
+			ui.probe_deliver(&r.h.p, query.Progress{}, query.Progress_Result{generation = 1, state = .Stopped, target = "/top", unread = 6, slow = true})
+			ui.probe_deliver(&r.h.p, query.Unread_Folders{generation = 1}, query.Unread_Folders_Result{generation = 1, paths = fit_unread[:], reasons = fit_reasons[:], nodes = {1, 2, 3, 4, 5, 6}})
+			r.m.status_open = true
 		}},
 	{"Export", proc(m: ^Model) {m.export_open = true}, nil},
 	{"Export locked", proc(m: ^Model) {m.export_open = true}, proc(r: ^Narrow_Rig) {

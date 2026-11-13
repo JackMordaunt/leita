@@ -78,6 +78,9 @@ settings_answer :: proc(d: ^Desk, allocator := context.temp_allocator) -> query.
 	if d.settings == nil {
 		return r
 	}
+	if value, ok := settings.get(d.settings, settings.TRIAL_DISMISSED, allocator); ok {
+		r.trial_dismissed = value == "yes"
+	}
 	if tag, ok := settings.get(d.settings, settings.LANGUAGE, allocator); ok {
 		r.language = tag
 	}
@@ -182,6 +185,13 @@ remember_updates :: proc(d: ^Desk, on: bool) {
 		return
 	}
 	d.update_save_failed = false
+}
+
+// remember_trial_dismissal keeps the explicit dismissal between runs.
+remember_trial_dismissal :: proc(d: ^Desk) {
+	if d.settings != nil {
+		keep_setting(d, settings.TRIAL_DISMISSED, "yes")
+	}
 }
 
 // remember_dismiss hides the notice for version until a different one is

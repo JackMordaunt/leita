@@ -57,10 +57,14 @@ Command :: union {
 	Apply_Update,
 	Automatic_Checks,
 	Dismiss_Update,
+	Dismiss_Trial,
 	Add_Webhook,
 	Remove_Webhook,
 	Test_Webhook,
 }
+
+// Dismiss_Trial remembers dismissal of the trial-ended notice.
+Dismiss_Trial :: struct {}
 
 // Scan reads what is at path, calling off any scan still running.
 Scan :: struct {

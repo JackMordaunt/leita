@@ -175,9 +175,10 @@ nodes_exist :: proc(w: ^Window, allocator := context.temp_allocator) -> string {
 }
 
 /*
-totals_agree reads the line under Contents, "320.8 GB in 17 items", and checks
-it against the tree: the folder's total and how many entries it holds. It is
-only read once the scan is over and while Contents is drawn.
+totals_agree reads each row under Contents, a name and then its size, and
+checks the size against the tree's total for that child. The folder's own
+total is in the status, not under Contents. It is only read once the scan is
+over and while Contents is drawn.
 */
 @(private)
 totals_agree :: proc(w: ^Window, allocator := context.temp_allocator) -> string {
@@ -190,19 +191,11 @@ totals_agree :: proc(w: ^Window, allocator := context.temp_allocator) -> string 
 	t := &sc.tree
 	roll := &sc.roll
 	dir := t.root if m.dir == query.ROOT else m.dir
-	count := 0
+	want := make(map[string]string, allocator)
 	it := survey.children(roll, dir)
-	for _ in survey.next_child(&it) {
-		count += 1
+	for child in survey.next_child(&it) {
+		want[scan.name_of(t, child)] = human.bytes(app.held(sc, child))
 	}
-
-	want := msg.trf(
-		m.strings,
-		.Listing_Summary,
-		count,
-		human.bytes(survey.total(roll, dir)),
-		allocator = allocator,
-	)
 
 	heading := msg.tr(m.strings, .Contents)
 	nodes := ui.probe_current(&w.p).nodes
@@ -210,15 +203,23 @@ totals_agree :: proc(w: ^Window, allocator := context.temp_allocator) -> string 
 		if n.semantics.role != .Heading || n.semantics.label != heading {
 			continue
 		}
+		row := ""
 		for later in nodes[i + 1:] {
-			if later.semantics.role != .Text {
-				continue
-			}
-			said := later.semantics.label
-			if !strings.contains(said, " ") || strings.has_prefix(said, want) {
+			#partial switch later.semantics.role {
+			case .Heading:
 				return ""
+			case .Button:
+				row = later.semantics.label
+			case .Text:
+				size, listed := want[row]
+				if !listed {
+					continue
+				}
+				if later.semantics.label != size {
+					return fmt.tprintf("totals: %q in Contents of %d says %q, the tree %q", row, dir, later.semantics.label, size)
+				}
+				row = ""
 			}
-			return fmt.tprintf("totals: Contents of %d says %q, the tree %q", dir, said, want)
 		}
 	}
 	return ""

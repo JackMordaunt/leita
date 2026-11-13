@@ -361,66 +361,48 @@ send_licence :: proc(gtx: ^ui.Ctx, m: ^Model, r: ^query.Licence_Result, text: st
 	)
 }
 
-/*
-renewal_banner says that a stored licence no longer verified and the receipt
-key could not be exchanged. It can be dismissed, until leita next
-starts. The licence dialog says the same for as long as this copy stays free.
-*/
+// licence_notices restores an evicted sticky notice unless the user dismissed it.
+// Trial dismissal is kept between runs; renewal dismissal lasts this session.
 @(private)
-renewal_banner :: proc(gtx: ^ui.Ctx, m: ^Model, pg: ^Banner_Pager = nil) {
+licence_notices :: proc(gtx: ^ui.Ctx, m: ^Model) {
 	r, _ := ui.need(gtx, query.Licence{}, query.Licence_Result)
-	if r == nil || r.renewal == "" || r.licensed || m.renewal_seen {
+	if r == nil {
 		return
 	}
-	args := pager_args(gtx, pg)
-	// The title is for a reader. Drawn, it is the same word as the menu item,
-	// and a probe cannot tell them apart.
-	if primer.banner(
-		gtx,
-		tr(.Licence),
-		trf(gtx, .Renewal_Failed, r.renewal),
-		.Warning,
-		dismissible = true,
-		hide_title = true,
-		trailing = args.draw,
-		trailing_user = args.user,
-		trailing_width = args.width,
-	) == .Dismiss {
-		m.renewal_seen = true
+	renewal := r.renewal != "" && !r.licensed
+	trial := !r.unlocked
+	for &item in m.toasts.items {
+		if item.id == m.renewal_toast && !renewal {
+			primer.toast_dismiss(&m.toasts, item.id)
+		}
+		if item.id == m.trial_toast && !trial {
+			primer.toast_dismiss(&m.toasts, item.id)
+		}
 	}
-}
-
-/*
-trial_banner says, once the trial is over and leita runs under no licence, who
-may keep using it, in the same words as the licence dialog. Dismissed, it stays
-away until leita next starts.
-*/
-@(private)
-trial_banner :: proc(gtx: ^ui.Ctx, m: ^Model, pg: ^Banner_Pager = nil) {
-	r, _ := ui.need(gtx, query.Licence{}, query.Licence_Result)
-	if r == nil || r.unlocked || m.trial_seen {
-		return
+	renewal_live, trial_live := false, false
+	for item in m.toasts.items {
+		renewal_live ||= item.id == m.renewal_toast && !item.leaving
+		trial_live ||= item.id == m.trial_toast && !item.leaving
 	}
-	args := pager_args(gtx, pg)
-	switch primer.banner(
-		gtx,
-		tr(.Trial_Ended_Title),
-		tr(.Trial_Ended_Body),
-		.Upsell,
-		primary = tr(.Buy_Licence),
-		secondary = tr(.Add_Licence),
-		dismissible = true,
-		trailing = args.draw,
-		trailing_user = args.user,
-		trailing_width = args.width,
-	) {
-	case .Primary:
-		ui.open_url(gtx, m.buy_url if m.buy_url != "" else BUY_URL)
-	case .Secondary:
-		licence_show(m)
-	case .Dismiss:
-		m.trial_seen = true
-	case .None:
+	if renewal && !m.renewal_seen && !renewal_live {
+		m.renewal_toast = primer.toast_push(
+			&m.toasts,
+			trf(gtx, .Renewal_Failed, r.renewal),
+			.Warning,
+			opts = {timeout = primer.TOAST_STICKY},
+		)
+	}
+	if trial && m.settings_read && !m.trial_seen && !trial_live {
+		m.trial_toast = primer.toast_push(
+			&m.toasts,
+			tr(.Trial_Ended_Title),
+			.Warning,
+			opts = {
+				detail = tr(.Trial_Ended_Body),
+				action = tr(.Add_Licence),
+				timeout = primer.TOAST_STICKY,
+			},
+		)
 	}
 }
 

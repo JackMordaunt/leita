@@ -114,6 +114,7 @@ Model :: struct {
 	// long to send, which the status says.
 	editing:          bool,
 	path_long:        bool,
+	status_open:      bool,
 	edit_focus:       bool,
 	location_offset:  f32,
 	location_follow:  bool,
@@ -257,9 +258,11 @@ Model :: struct {
 	licence_waiting:  Maybe(u32),
 	licence_answered: bool,
 	licence_why:      Maybe(msg.Msg), // why a paid feature opened it, nil for none
-	trial_seen:       bool, // the trial banner was dismissed, until leita next starts
-	renewal_seen:     bool, // the renewal banner was dismissed, until leita next starts
-	// The banner slot (banners): the page of banners it shows, and whether the
+	trial_seen:       bool, // the trial notice was dismissed
+	renewal_seen:     bool, // the renewal notice was dismissed, until leita next starts
+	trial_toast:      int,
+	renewal_toast:    int,
+	// The floating banners: the page shown, and whether the
 	// storage warning on it was dismissed, until leita next starts.
 	banner_at:        int,
 	storage_seen:     bool,
@@ -446,14 +449,21 @@ view :: proc(gtx: ^ui.Ctx, user: rawptr) {
 		b := caption_buttons(gtx)
 		windows.paint_caption_buttons(gtx, ui.id_mix(0, CAPTION_KEY), {b.x, b.y}, b.h, m.dark)
 	}
-	ui.inset(gtx, {left = PAD, top = top, bottom = PAD})
+	status(gtx, m, prog)
+	ui.inset(gtx, {left = PAD, top = top, bottom = TOOL})
 	ui.column(gtx, gap = 12, align = .Fill)
 	if ui.inset(gtx, {right = PAD}) {
 		if ui.column(gtx, gap = 12, align = .Fill) {
 			toolbar(gtx, m, prog)
-			status(gtx, m, prog)
 		}
 	}
+	if prog == nil || !chart_lost(prog) || prog.problem == "" {
+		banners(gtx, m, prog)
+	}
+	licence_notices(gtx, m)
+	notice(gtx, m, prog.notice if prog != nil else {})
+	licence_dialog(gtx, m)
+	status_dialog(gtx, m, prog)
 	if prog == nil || prog.generation == 0 {
 		return
 	}
@@ -475,7 +485,6 @@ view :: proc(gtx: ^ui.Ctx, user: rawptr) {
 	dialogs(gtx, m)
 	reclaim_dialogs(gtx, m)
 	export_dialog(gtx, m, prog)
-	licence_dialog(gtx, m)
 	about_dialog(gtx, m)
 	updates_dialog(gtx, m)
 	record_dialog(gtx, m)
@@ -691,6 +700,12 @@ BAR_NAME :: tok.Type_Style {
 	line_height = 20,
 }
 
+BADGE_TEXT :: tok.Type_Style {
+	weight = tok.BASE_TEXT_WEIGHT_MEDIUM,
+	size = 11,
+	line_height = 16,
+}
+
 // CAPTION_KEY names the drawn caption buttons' tags.
 @(private)
 CAPTION_KEY :: u64(0x63617074)
@@ -790,7 +805,9 @@ caption_bar :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
 	w := gtx.viewport.x
 	h := bar_height(gtx)
 	name := design.layout_style(gtx, version.PRODUCT, BAR_NAME, primer.font_for(gtx, BAR_NAME.weight))
-	l := bar_layout(w, h, caption_buttons(gtx), name.width)
+	badge := licence_badge_label(gtx)
+	badge_width := licence_badge_width(gtx, badge)
+	l := bar_layout(w, h, caption_buttons(gtx), name.width + (BAR_GAP + badge_width if badge_width > 0 else 0))
 	nav_end := l.nav_x + 2 * TOOL + TOOL_GAP
 	top := (h - TOOL) / 2
 	tools_end := l.gear_x + TOOL
@@ -803,12 +820,20 @@ caption_bar :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
 			ops.fill(gtx.scene, rule, primer.color(.Border_Color_Default))
 		}
 	}
-	offer_drag(gtx, {0, 0, l.nav_x, h})
+	name_at := ops.Point{l.lead + BAR_MARK + BAR_GAP, (h - name.height) / 2}
+	// The licence badge is a button: its column is left out of the drag,
+	// which the platform hit-tests ahead of the client.
+	badge_x := name_at.x + name.width + BAR_GAP
+	if badge_width > 0 {
+		offer_drag(gtx, {0, 0, badge_x, h})
+		offer_drag(gtx, {badge_x + badge_width, 0, l.nav_x - badge_x - badge_width, h})
+	} else {
+		offer_drag(gtx, {0, 0, l.nav_x, h})
+	}
 	offer_drag(gtx, {nav_end, 0, l.free - nav_end, h})
 	offer_drag(gtx, {tools_end, 0, w - tools_end, h})
 
 	mark.draw(gtx, {l.lead, (h - BAR_MARK) / 2}, BAR_MARK, primer.color(.Fg_Color_Default), mark.SEA)
-	name_at := ops.Point{l.lead + BAR_MARK + BAR_GAP, (h - name.height) / 2}
 	design.draw_paragraph(gtx, name, name_at, primer.color(.Fg_Color_Default))
 	ops.tag(gtx.scene, ui.id_mix(0, CAPTION_KEY + 1), version.PRODUCT, {name_at.x, name_at.y, name.width, name.height})
 
@@ -824,6 +849,9 @@ caption_bar :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
 	}
 
 	ui.stack(gtx)
+	if ui.inset(gtx, {left = badge_x, top = (h - 24) / 2}) {
+		licence_badge(gtx, m, badge)
+	}
 	// Disabled, not inactive: an inactive invisible button is filled, and a
 	// step that goes nowhere should read as the glyph alone.
 	open := !dialog_open(m)
@@ -886,16 +914,93 @@ bar_tool :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result, t: Bar_T
 @(private)
 toolbar :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
 	if in_caption(gtx) {
-		location_bar(gtx, m, prog)
+		if prog == nil || prog.generation == 0 {
+			if ui.row(gtx, gap = BAR_GAP, align = .Center) {
+				ui.flexible(gtx, 1)
+				location_bar(gtx, m, prog)
+				if primer.button(gtx, tr(.Scan), .Primary, .Small) {
+					scan_typed(gtx, m)
+				}
+			}
+		} else {
+			location_bar(gtx, m, prog)
+		}
 		return
 	}
 	if ui.row(gtx, gap = BAR_GAP, align = .Center) {
 		logo(gtx)
 		title(gtx, version.PRODUCT)
+		licence_badge(gtx, m, licence_badge_label(gtx))
 		ui.spacer(gtx, BAR_GAP)
-		ui.flexible(gtx, 1)
-		location_bar(gtx, m, prog)
+		badge := licence_badge_label(gtx)
+		name := design.layout_style(gtx, version.PRODUCT, TITLE, primer.font_for(gtx, TITLE.weight))
+		action_width := TOOL
+		if prog == nil || prog.generation == 0 {
+			action_width = text_width(gtx, tr(.Scan), .Small) + 24
+		}
+		room := max(0, gtx.viewport.x - 2 * PAD - LOGO - name.width - licence_badge_width(gtx, badge) - 6 * BAR_GAP - TOOL - action_width)
+		if ui.sized(gtx, {min = {room, 0}, max = {room, ui.INF}}) {
+			location_bar(gtx, m, prog)
+		}
+		if prog == nil || prog.generation == 0 {
+			if primer.button(gtx, tr(.Scan), .Primary, .Small) {
+				scan_typed(gtx, m)
+			}
+		} else {
+			scan_control(gtx, m, prog)
+		}
 		settings_menu(gtx, m, prog)
+	}
+}
+
+// licence_badge_label follows the host's grant, including an active trial.
+@(private)
+licence_badge_label :: proc(gtx: ^ui.Ctx) -> string {
+	r, _ := ui.need(gtx, query.Licence{}, query.Licence_Result)
+	if r == nil {
+		return ""
+	}
+	if !r.unlocked {
+		return tr(.Badge_Free)
+	}
+	if !r.licensed && r.trial_left > 0 {
+		return tr(.Badge_Trial)
+	}
+	return tr(.Badge_Pro)
+}
+
+@(private)
+licence_badge_width :: proc(gtx: ^ui.Ctx, label: string) -> f32 {
+	if label == "" {
+		return 0
+	}
+	para := design.layout_style(gtx, label, BADGE_TEXT, primer.font_for(gtx, BADGE_TEXT.weight))
+	return para.width + 12
+}
+
+@(private)
+licence_badge :: proc(gtx: ^ui.Ctx, m: ^Model, label: string, loc := #caller_location) {
+	if label == "" {
+		return
+	}
+	p := ui.widget_open(gtx, loc = loc)
+	para := design.layout_style(gtx, label, BADGE_TEXT, primer.font_for(gtx, BADGE_TEXT.weight))
+	box := ops.Rect{0, 0, para.width + 12, 24}
+	state := design.Interaction.Live if !dialog_open(m) else .Disabled
+	c := design.control(gtx, p.id, box, state)
+	ops.fill(gtx.scene, ops.Round_Rect{{0, 2, box.w, 20}, 6}, primer.color(.Bg_Color_Muted))
+	if c.hovered || c.pressed {
+		ops.fill(gtx.scene, ops.Round_Rect{box, 6}, primer.color(.Button_Invisible_Bg_Color_Active if c.pressed else .Button_Invisible_Bg_Color_Hover))
+	}
+	colour := primer.color(.Fg_Color_Muted) if label == tr(.Badge_Free) else (ops.Color{70, 185, 197, 255} if m.dark else mark.SEA)
+	design.draw_paragraph(gtx, para, {6, (24 - para.height) / 2}, colour)
+	design.paint_focus_visible_ring(gtx, c, box, design.corners_all(6), primer.focus_outline())
+	design.listen(gtx, c.st, p.id, box, design.CLICK_KINDS, .Pointer)
+	ops.tag(gtx.scene, p.id, label)
+	ui.semantics(gtx, &p, {role = .Button, label = label})
+	ui.widget_close(gtx, &p, {size = {box.w, box.h}})
+	if c.clicked {
+		licence_show(m)
 	}
 }
 
@@ -1030,58 +1135,29 @@ refocus_magnifier :: proc(gtx: ^ui.Ctx, m: ^Model, id: ops.Area_Id = 0) {
 
 // --- how the scan is going -----------------------------------------------------
 
-/*
-status is as tall as a control and a line of text, always, so the chart under it
-keeps its place: a slot (status_slot) holds, on the first, how the scan is
-going and what it has found, and on the second the one message that matters
-most, if any. Messages do not stack: the second line shows the first of them
-and says how many more there are, which its tooltip lists. The banner a failed
-scan that read nothing shows stands in the chart's place (view); the banners that
-apply, the trial's, a release's and the rest, share the one slot under it (banners).
-*/
+// status is a fixed-height bar across the bottom of the window.
 @(private)
 status :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
-	if prog == nil || prog.generation == 0 {
-		slot := status_slot(gtx)
-		if m.path_long {
-			path_long_line(gtx)
-		} else {
-			idle_line(gtx, m)
+	layer := ui.overlay_open(gtx, cs = ui.exact(gtx.viewport), root = true)
+	defer ui.close(&layer)
+	if ui.inset(gtx, {top = gtx.viewport.y - TOOL}) {
+		if ui.sized(gtx, {min = {gtx.viewport.x, TOOL}, max = {gtx.viewport.x, TOOL}}) {
+			ops.fill(gtx.scene, ops.Rect{0, 0, gtx.viewport.x, TOOL}, primer.color(.Bg_Color_Default))
+			ops.fill(gtx.scene, ops.Rect{0, 0, gtx.viewport.x, 1}, primer.color(.Border_Color_Muted))
+			if ui.inset(gtx, {left = PAD, right = PAD}) {
+				if prog == nil || prog.generation == 0 {
+					if m.path_long { path_long_line(gtx) } else {
+						if ui.stack(gtx) {
+							primer.truncate(gtx, tr(.Status_Empty), max_width = gtx.viewport.x - 2 * PAD, inline = true, color = primer.color(.Fg_Color_Muted))
+							primer.tooltip(gtx, tr(.Status_Empty), ui.last_widget(gtx))
+						}
+					}
+				} else {
+					state_line(gtx, m, prog)
+				}
+			}
 		}
-		ui.close(&slot)
-		banners(gtx, m, prog)
-		return
 	}
-	slot := status_slot(gtx)
-	if ui.column(gtx, align = .Fill) {
-		state_line(gtx, m, prog)
-		message_line(gtx, m, prog)
-	}
-	ui.close(&slot)
-	notice(gtx, m, prog.notice)
-	if !chart_lost(prog) || prog.problem == "" {
-		banners(gtx, m, prog)
-	}
-}
-
-// status_slot is the status' fixed room: its first line holds a control as tall
-// as TOOL, and its second a line of text, so the chart under it keeps its place
-// whether it is idle, scanning or done.
-@(private)
-status_slot :: proc(gtx: ^ui.Ctx) -> ui.Inset {
-	h := TOOL + primer.text_style(.Medium).line_height
-	return ui.sized_open(gtx, {min = {0, h}})
-}
-
-// idle_line is the status before any scan: the one Primary button of the view,
-// which scans the place the bar names, or asks for one, and the invitation.
-@(private)
-idle_line :: proc(gtx: ^ui.Ctx, m: ^Model) {
-	ui.row(gtx, gap = 8, align = .Center)
-	if primer.button(gtx, tr(.Scan), .Primary, .Small) {
-		scan_typed(gtx, m)
-	}
-	primer.text(gtx, tr(.Status_Empty), color = primer.color(.Fg_Color_Muted))
 }
 
 // scan_typed scans the path the bar holds, as Enter in it does; with none, it
@@ -1103,14 +1179,11 @@ scan_typed :: proc(gtx: ^ui.Ctx, m: ^Model) {
 	}
 }
 
-// Banner_Kind is a banner the slot below the status can show, in the order of
-// their severity: the storage warning, a licence that did not renew, the end of
-// the trial, a release.
+// Banner_Kind is a floating banner, in the order of
+// their severity: the storage warning, then a release.
 @(private)
 Banner_Kind :: enum u8 {
 	Storage,
-	Renewal,
-	Trial,
 	Update,
 }
 
@@ -1122,13 +1195,6 @@ banner_kinds :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) -> [
 	if prog != nil && prog.storage_problem != "" && !m.storage_seen {
 		append(&out, Banner_Kind.Storage)
 	}
-	lic, _ := ui.need(gtx, query.Licence{}, query.Licence_Result)
-	if lic != nil && lic.renewal != "" && !lic.licensed && !m.renewal_seen {
-		append(&out, Banner_Kind.Renewal)
-	}
-	if lic != nil && !lic.unlocked && !m.trial_seen {
-		append(&out, Banner_Kind.Trial)
-	}
 	up, _ := ui.need(gtx, query.Update{}, query.Update_Result)
 	if up != nil && up.notice && up.latest != "" {
 		append(&out, Banner_Kind.Update)
@@ -1137,7 +1203,7 @@ banner_kinds :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) -> [
 }
 
 /*
-banners is the one slot for the banners under the status: the most severe that
+banners is the floating slot for notices: the most severe that
 applies, and, when others do too, "1 of 3" with a button to the next, so the
 chart keeps its room. A banner that can be dismissed is, on its own ×, and the
 slot then shows what is left.
@@ -1148,9 +1214,31 @@ banners :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
 	if len(kinds) == 0 {
 		return
 	}
+	// Banners float over the content and never change the chart's bounds.
+	layer := ui.overlay_open(gtx, cs = ui.exact(gtx.viewport), root = true)
+	defer ui.close(&layer)
+	width := min(f32(440), gtx.viewport.x - 2 * PAD)
+	if ui.inset(gtx, {left = max(gtx.viewport.x - width - PAD, PAD), top = banner_top(gtx)}) {
+		if ui.sized(gtx, {min = {width, 0}, max = {width, ui.INF}}) {
+			banner_body(gtx, m, prog, kinds)
+		}
+	}
+}
+
+// Keep the floating banner below the path and compact status.
+@(private)
+banner_top :: proc(gtx: ^ui.Ctx) -> f32 {
+	top := PAD
+	if in_caption(gtx) {
+		top = bar_height(gtx) + 12
+	}
+	return top + LOCATION_HEIGHT + 12
+}
+
+@(private)
+banner_body :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result, kinds: []Banner_Kind) {
 	m.banner_at = clamp(m.banner_at, 0, len(kinds) - 1)
-	// The pager is inside the banner, in its top-right corner by the dismiss ×, so
-	// the slot is one banner tall whatever the count.
+	// The pager sits beside the dismiss control.
 	ui.column(gtx, gap = 4, align = .Fill)
 	pager: Banner_Pager
 	pg: ^Banner_Pager
@@ -1173,10 +1261,6 @@ banners :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
 		) == .Dismiss {
 			m.storage_seen = true
 		}
-	case .Renewal:
-		renewal_banner(gtx, m, pg)
-	case .Trial:
-		trial_banner(gtx, m, pg)
 	case .Update:
 		update_notice(gtx, pg)
 	}
@@ -1241,33 +1325,80 @@ failed_banner :: proc(gtx: ^ui.Ctx, prog: ^query.Progress_Result) {
 	}
 }
 
-// state_line is the status' first line: the scan's state, its counters, and
-// how it read its place as a muted fragment whose tooltip says the whole.
+// state_line shows the scan state and counters, with issues at the right.
 @(private)
 state_line :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
 	ui.row(gtx, gap = 8, align = .Center)
-	// Under a caption bar its Stop and Rescan are there; elsewhere this is their
-	// place, the same size either way, so nothing moves when a scan ends.
-	if !in_caption(gtx) {
-		scan_control(gtx, m, prog)
-	}
-	switch prog.state {
-	case .Scanning:
-		primer.spinner(gtx, .Small, label = tr(.Scanning))
-	case .Done:
-		primer.label(gtx, tr(.Done), .Success)
-	case .Stopped:
-		primer.label(gtx, tr(.Stopped), .Attention)
-	case .Failed:
-		primer.label(gtx, tr(.Failed), .Danger)
-	case .Idle:
-	}
-	// The counters are one paragraph; how the place was read, the method and the
-	// snapshots are in its tooltip, the words of the engine not being a reader's.
-	ui.row(gtx, align = .Center)
-	primer.text(gtx, counters(gtx, prog), color = primer.color(.Fg_Color_Muted))
-	if tip := counters_tip(gtx, prog); tip != "" {
+	state_width: f32
+	if prog.state != .Idle {
+		ui.stack(gtx)
+		tip: string
+		switch prog.state {
+		case .Scanning:
+			state_width = 16
+			tip = tr(.Tip_Scanning)
+			primer.spinner(gtx, .Small, label = tr(.Scanning))
+		case .Done:
+			state_width = text_width(gtx, tr(.Done), .Small, .Medium) + 12
+			tip = tr(.Tip_Done)
+			primer.label(gtx, tr(.Done), .Success)
+		case .Stopped:
+			state_width = text_width(gtx, tr(.Stopped), .Small, .Medium) + 12
+			tip = tr(.Tip_Stopped)
+			primer.label(gtx, tr(.Stopped), .Attention)
+		case .Failed:
+			state_width = text_width(gtx, tr(.Failed), .Small, .Medium) + 12
+			tip = tr(.Tip_Failed)
+			primer.label(gtx, tr(.Failed), .Danger)
+		case .Idle:
+		}
 		primer.tooltip(gtx, tip, ui.last_widget(gtx))
+	}
+	msgs := status_messages(gtx, m, prog)
+	Metric :: struct {
+		label, tip: string,
+	}
+	metrics := make([dynamic]Metric, gtx.allocator)
+	if !chart_lost(prog) {
+		append(&metrics, Metric{trf(gtx, .Count_Items, int(prog.nodes)), tr(.Tip_Items)})
+		append(&metrics, Metric{trf(gtx, .Count_Scanned, human.bytes(prog.bytes)), tr(.Tip_Scanned)})
+	}
+	if prog.disk_total > 0 {
+		free := min(prog.disk_free, prog.disk_total)
+		append(&metrics, Metric{trf(gtx, .Count_Used, human.bytes(prog.disk_total - free)), tr(.Tip_Used)})
+		append(&metrics, Metric{trf(gtx, .Count_Available, human.bytes(free)), tr(.Tip_Free)})
+	}
+	append(&metrics, Metric{trf(gtx, .Count_Seconds, fmt.tprintf("%.1f", prog.seconds)), tr(.Tip_Elapsed)})
+	room := max(0, gtx.viewport.x - 2 * PAD - state_width - (8 if state_width > 0 else 0) - (32 if len(msgs) > 0 else 0) - f32(len(metrics) - 1) * 8)
+	total: f32
+	for metric in metrics {
+		total += text_width(gtx, metric.label)
+	}
+	for metric in metrics {
+		width := text_width(gtx, metric.label) * min(1, room / max(1, total))
+		if ui.stack(gtx) {
+			primer.truncate(gtx, metric.label, max_width = width, inline = true, color = primer.color(.Fg_Color_Muted))
+			primer.tooltip(gtx, strings.concatenate({metric.label, "\n", metric.tip}, gtx.allocator), ui.last_widget(gtx))
+		}
+	}
+	ui.flexible(gtx, 1)
+	ui.spacer(gtx, 0)
+	if len(msgs) > 0 {
+		//review:ignore odin-allocator-parameter the frame's allocator is gtx.allocator, as in every proc of this file that builds a frame list
+		parts := make([dynamic]string, gtx.allocator)
+		for item in msgs {
+			append(&parts, item.text)
+			if item.detail != "" && item.detail != item.text {
+				append(&parts, item.detail)
+			}
+		}
+		if ui.stack(gtx) {
+			detail := strings.join(parts[:], "\n", gtx.allocator)
+			if status_alert(gtx, primer.color(.Fg_Color_Danger if msgs[0].danger else .Fg_Color_Attention), msgs[0].text, detail, !dialog_open(m)) {
+				m.status_open = true
+			}
+			primer.tooltip(gtx, detail, ui.last_widget(gtx))
+		}
 	}
 }
 
@@ -1288,49 +1419,7 @@ scan_control :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
 	}
 }
 
-// counters_tip is what the counters' tooltip says: the snapshot and purge
-// sentence, how the place was read, and the engine that read it.
-@(private)
-//review:ignore odin-allocator-parameter the frame's allocator is gtx.allocator, as in every proc of this file that builds a frame string
-counters_tip :: proc(gtx: ^ui.Ctx, prog: ^query.Progress_Result) -> string {
-	parts := make([dynamic]string, gtx.allocator)
-	if tip := retention_tip(gtx, prog); tip != "" {
-		append(&parts, tip)
-	}
-	if whole := how_read(gtx, prog); whole != "" {
-		append(&parts, whole)
-	}
-	if prog.engine != "" && !chart_lost(prog) {
-		append(&parts, trf(gtx, .Read_Method, prog.engine))
-	}
-	return strings.join(parts[:], "\n", gtx.allocator)
-}
-
-// retention_tip is the snapshot and delayed-purge sentence for the counters.
-// It is a tooltip, not another status line: the chart keeps the room under
-// the two-line status.
-@(private)
-retention_tip :: proc(gtx: ^ui.Ctx, prog: ^query.Progress_Result) -> string {
-	if prog == nil || !prog.retention_known {
-		return ""
-	}
-	key: msg.Msg
-	switch prog.snapshots {
-	case 1:
-		key = .Snap_None
-	case 2:
-		key = .Snap_Present
-	case:
-		key = .Snap_Unchecked
-	}
-	tip := tr(key)
-	if prog.purge_known {
-		tip = strings.concatenate({tip, " ", trf(gtx, .Purge_Later, human.bytes(prog.purgeable))}, gtx.allocator)
-	}
-	return tip
-}
-
-// Status_Message is one thing the status' second line can say: a warning, in
+// Status_Message is one status detail: a warning, in
 // the attention colour behind an alert, or a plain muted note. detail is what
 // its tooltip adds, "" for nothing.
 @(private)
@@ -1339,14 +1428,13 @@ Status_Message :: struct {
 	detail:  string,
 	warning: bool,
 	danger:  bool, // a warning that is an error
+	unread:  bool, // the count of folders not read, which the Issues dialog lists
 }
 
-// status_messages is what the second line could say, the most pressing first:
+// status_messages is what the status can report, the most pressing first:
 // that the scan failed or was stopped and the chart is short for it; folders
-// the scan could not open, and on macOS, where a refusal is commonly a folder
-// the system guards under the home directory, how to let the window in; that a
-// raw read would be far faster. How the scan read its place is the counters'
-// tooltip's (how_read), not a line. The problem of a scan that failed with nothing read is the banner's (view).
+// the scan could not open; that a raw read would be far faster. A scan that
+// failed with nothing read shows a banner.
 @(private)
 status_messages :: proc(
 	gtx: ^ui.Ctx,
@@ -1365,18 +1453,7 @@ status_messages :: proc(
 		append(&msgs, Status_Message{text = tr(.Path_Too_Long), warning = true})
 	}
 	if prog.unread > 0 {
-		detail := ""
-		if ODIN_OS == .Darwin && prog.denied {
-			detail = trf(gtx, .Unread_Hint, version.PRODUCT)
-		}
-		append(
-			&msgs,
-			Status_Message {
-				text = trf(gtx, .Unread_Folders, int(prog.unread)),
-				detail = detail,
-				warning = true,
-			},
-		)
+		append(&msgs, Status_Message{text = trf(gtx, .Unread_Folders, int(prog.unread)), warning = true, unread = true})
 	}
 	if prog.slow {
 		append(&msgs, Status_Message{text = tr(.Slow_Hint), warning = true})
@@ -1392,109 +1469,370 @@ path_long_line :: proc(gtx: ^ui.Ctx) {
 	fg := primer.color(.Fg_Color_Attention)
 	ui.row(gtx, gap = 8, align = .Center)
 	alert(gtx, fg)
-	primer.text(gtx, tr(.Path_Too_Long), color = fg)
+	if ui.stack(gtx) {
+		primer.truncate(gtx, tr(.Path_Too_Long), max_width = gtx.viewport.x - 2 * PAD - 32, inline = true, color = fg)
+		primer.tooltip(gtx, tr(.Path_Too_Long), ui.last_widget(gtx))
+	}
 }
 
-// message_line is the status' second line: the first of status_messages on one
-// line, cut with an ellipsis rather than wrapped so the slot never grows, then
-// "+N more" when others apply, listed in its tooltip. Nothing when there is
-// nothing to say; the slot keeps the line's height.
+// The warning mark has a full control target while the glyph stays compact.
 @(private)
-//review:ignore odin-allocator-parameter the frame's allocator is gtx.allocator, as in every proc of this file that builds a frame list
-message_line :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
+status_alert :: proc(gtx: ^ui.Ctx, fg: ops.Color, label, detail: string, enabled: bool) -> bool {
+	p := ui.widget_open(gtx)
+	box := ops.Rect{0, 0, 24, 24}
+	c := design.control(gtx, p.id, box, .Live if enabled else .Disabled)
+	if c.hovered || c.pressed {
+		ops.fill(gtx.scene, ops.Round_Rect{box, 6}, primer.color(
+			.Button_Invisible_Bg_Color_Active if c.pressed else .Button_Invisible_Bg_Color_Hover,
+		))
+	}
+	primer.icon(gtx, .Alert_Fill, {6, 6}, 12, fg)
+	design.paint_focus_visible_ring(gtx, c, box, design.corners_all(6), primer.focus_outline())
+	design.listen(gtx, c.st, p.id, box, design.CLICK_KINDS, .Pointer)
+	ops.tag(gtx.scene, p.id, label)
+	ui.semantics(gtx, &p, {role = .Button, label = detail})
+	ui.widget_close(gtx, &p, {size = {24, 24}})
+	return c.clicked
+}
+
+@(private)
+status_dialog :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
+	if !m.status_open {
+		return
+	}
+	if prog == nil || prog.generation == 0 {
+		m.status_open = false
+		return
+	}
 	msgs := status_messages(gtx, m, prog)
 	if len(msgs) == 0 {
+		m.status_open = false
 		return
 	}
-	ui.row(gtx, gap = 8, align = .Center)
-	top := msgs[0]
-	role: tok.Role = .Fg_Color_Muted
-	if top.warning {
-		role = .Fg_Color_Danger if top.danger else .Fg_Color_Attention
+	unread: ^query.Unread_Folders_Result
+	if prog.unread > 0 {
+		answer, _ := ui.need(gtx, query.Unread_Folders{generation = prog.generation}, query.Unread_Folders_Result)
+		if answer != nil && answer.generation == prog.generation && len(answer.paths) > 0 {
+			unread = answer
+		}
 	}
-	fg := primer.color(role)
-	if top.warning {
-		alert(gtx, fg)
+	close, again := false, false
+	buttons := [2]primer.Dialog_Button {
+		{content = tr(.Close), clicked = &close},
+		{content = tr(.Rescan), type = .Primary, trailing = .Sync, disabled = !can_rescan(prog), clicked = &again},
 	}
+	count := fmt.aprint(prog.unread, allocator = gtx.allocator) if prog.unread > 0 else ""
+	if primer.dialog(gtx, &m.status_open, tr(.Status_Warnings), subtitle = count, subtitle_inline = true, footer = buttons[:], narrow = .Fullscreen) {
+		gap := gap_in(gtx, 12)
+		ui.column(gtx, gap = gap, align = .Fill)
+		// What sits over the list and does not scroll with it.
+		static: f32
+		//review:ignore odin-allocator-parameter the frame's allocator is gtx.allocator, as in every proc of this file that builds a frame list
+		scan := make([dynamic]Status_Message, gtx.allocator)
+		for item in msgs {
+			if !item.unread {
+				append(&scan, item)
+			}
+		}
+		if len(scan) > 0 {
+			status_flash(gtx, scan[:])
+			static += ui.last_widget(gtx).size.y + gap
+		}
+		if prog.unread > 0 {
+			// The smallest window leaves the count to the title, for the list.
+			if !compact(gtx) {
+				if ui.column(gtx, gap = 2, align = .Fill) {
+					primer.text(gtx, trf(gtx, .Unread_Folders, int(prog.unread)), weight = .Semibold)
+					primer.text(gtx, trf(gtx, .Unread_Totals, int(prog.unread)), color = primer.color(.Fg_Color_Muted))
+				}
+				static += ui.last_widget(gtx).size.y + gap
+			}
+			if unread != nil {
+				issue_list(gtx, unread, prog, pinned_room(gtx, static, ISSUE_MOST, 96))
+			}
+		}
+	}
+	if close {
+		m.status_open = false
+	}
+	if again {
+		rescan(gtx, prog)
+		m.status_open = false
+	}
+}
+
+// status_flash is what the scan as a whole has to say, which no folder
+// carries, in one flash over the list: in the danger colours when the scan
+// failed, else in the attention colours.
+@(private)
+status_flash :: proc(gtx: ^ui.Ctx, msgs: []Status_Message) {
+	danger := false
+	for item in msgs {
+		danger = danger || item.danger
+	}
+	pad := ui.Padding{10, 4, 10, 4} if compact(gtx) else ui.Padding{12, 10, 12, 10}
+	ui.box(gtx, {fill = primer.color(.Bg_Color_Danger_Muted if danger else .Bg_Color_Attention_Muted), outline = primer.color(.Border_Color_Danger_Muted if danger else .Border_Color_Attention_Muted), stroke = 1, radius = 6, padding = pad})
+	ui.row(gtx, gap = 10, align = .Start)
+	alert(gtx, primer.color(.Fg_Color_Danger if danger else .Fg_Color_Attention))
 	ui.flexible(gtx, 1)
+	// In the smallest window the flash is one line, the first message, and
+	// all of them are in its tooltip, so that the list keeps its room.
+	if compact(gtx) {
+		//review:ignore odin-allocator-parameter the frame's allocator is gtx.allocator, as in every proc of this file that builds a frame list
+		parts := make([]string, len(msgs), gtx.allocator)
+		for item, index in msgs {
+			parts[index] = item.text
+		}
+		line := msgs[0].text
+		if len(msgs) > 1 {
+			line = strings.concatenate({line, " …"}, gtx.allocator)
+		}
+		if ui.stack(gtx) {
+			primer.truncate(gtx, line, max_width = gtx.constraints.max.x)
+			primer.tooltip(gtx, strings.join(parts, "\n", gtx.allocator), ui.last_widget(gtx))
+		}
+		return
+	}
+	if ui.column(gtx, gap = 4, align = .Fill) {
+		for item in msgs {
+			primer.text(gtx, item.text)
+			if item.detail != "" && item.detail != item.text {
+				primer.text(gtx, item.detail, color = primer.color(.Fg_Color_Muted))
+			}
+		}
+	}
+}
+
+// ISSUE_HEAD is the height of a cause's heading in the Issues dialog, and
+// ISSUE_ROW the least height of a folder's row: its name over its parent.
+ISSUE_HEAD :: f32(28)
+ISSUE_ROW :: f32(44)
+
+// ISSUE_MOST is the most the list takes in a window where the dialog floats.
+ISSUE_MOST :: f32(440)
+
+// issue_causes is the order the Issues dialog lists the causes in: the errors,
+// which a rescan alone does not mend, before the warnings.
+@(private, rodata)
+issue_causes := [?]query.Unread_Reason{.IO, .Missing, .Too_Long, .Permission, .Changed, .Unknown}
+
+// issue_cause is the cause the folder at index is listed under: Other, which
+// no message words, goes with Unknown.
+@(private)
+issue_cause :: proc(unread: ^query.Unread_Folders_Result, index: int) -> query.Unread_Reason {
+	reason := unread.reasons[index] if index < len(unread.reasons) else .Unknown
+	return .Unknown if reason == .Other else reason
+}
+
+// issue_words is how a cause is said, and whether it is an error: a folder
+// gone, too deep or failing to read, where a warning is one the system kept
+// out or one that moved under the scan.
+@(private)
+issue_words :: proc(cause: query.Unread_Reason) -> (key: msg.Msg, danger: bool) {
+	switch cause {
+	case .IO:
+		return .Unread_IO, true
+	case .Missing:
+		return .Unread_Missing, true
+	case .Too_Long:
+		return .Unread_Too_Long, true
+	case .Permission:
+		return .Unread_Permission, false
+	case .Changed:
+		return .Unread_Changed, false
+	case .Other, .Unknown:
+	}
+	return .Unread_Unknown, false
+}
+
+// issue_list is the folders the scan could not read, grouped by cause under a
+// heading each, errors first, in one bordered list whose body alone scrolls,
+// at most room tall.
+@(private)
+issue_list :: proc(gtx: ^ui.Ctx, unread: ^query.Unread_Folders_Result, prog: ^query.Progress_Result, room: f32) {
 	if ui.stack(gtx) {
-		primer.truncate(
-			gtx,
-			top.text,
-			title = top.detail,
-			max_width = ui.INF,
-			inline = true,
-			color = fg,
-		)
-		primer.tooltip(gtx, top.detail, ui.last_widget(gtx))
+		if ui.box(gtx, {padding = {1, 1, 1, 1}}) {
+			if ui.sized(gtx, {max = {0, room}}) {
+				ui.scroll_box(gtx, fit = true)
+				ui.column(gtx, align = .Fill)
+				listed := 0
+				for cause in issue_causes {
+					count := 0
+					for index in 0 ..< len(unread.paths) {
+						if issue_cause(unread, index) == cause {
+							count += 1
+						}
+					}
+					if count == 0 {
+						continue
+					}
+					scope := ui.scope_open(gtx, u64(cause) + 1)
+					defer ui.scope_close(&scope)
+					if listed > 0 {
+						issue_rule(gtx, primer.color(.Border_Color_Default))
+					}
+					listed += 1
+					issue_group(gtx, unread, prog, cause, count)
+				}
+			}
+		}
+		issue_frame(gtx, ui.last_widget(gtx).size)
 	}
-	if len(msgs) == 1 {
-		return
-	}
-	rest := make([dynamic]string, gtx.allocator)
-	for it in msgs[1:] {
-		append(&rest, it.text)
-	}
-	ui.stack(gtx)
-	primer.text(
-		gtx,
-		trf(gtx, .More_Messages, len(rest)),
-		white_space = .Nowrap,
-		color = primer.color(.Fg_Color_Muted),
-	)
-	primer.tooltip(gtx, strings.join(rest[:], "\n", gtx.allocator), ui.last_widget(gtx))
 }
 
-// alert is the second line's warning mark: a filled alert 12px high, as
-// primer.inline_message draws it at small, centred on a line of body text.
+// issue_frame is the list's border, drawn over it so that a heading's fill
+// keeps inside its round corners: the dialog's own surface masks what would
+// show outside them.
 @(private)
-alert :: proc(gtx: ^ui.Ctx, fg: ops.Color, loc := #caller_location) {
+issue_frame :: proc(gtx: ^ui.Ctx, size: ops.Size, loc := #caller_location) {
 	p := ui.widget_open(gtx, loc = loc)
-	side := f32(12)
-	line := primer.text_style(.Medium).line_height
-	primer.icon(gtx, .Alert_Fill, {0, (line - side) / 2}, side, fg)
-	ui.widget_close(gtx, &p, {size = {side, line}})
+	ops.stroke(gtx.scene, ops.Round_Rect{{-1.5, -1.5, size.x + 3, size.y + 3}, 7.5}, primer.color(.Overlay_Bg_Color), {width = 3})
+	ops.stroke(gtx.scene, ops.Round_Rect{{0.5, 0.5, size.x - 1, size.y - 1}, 5.5}, primer.color(.Border_Color_Default), {width = 1})
+	ui.widget_close(gtx, &p, {size = size})
 }
 
-// how_read is how a scan with history on read its place, as the command line's
-// summary says it (survey.how_read), in the window's language: the sentence the
-// counters' tooltip says, with the count and date of an update or the reason for
-// a whole read. "" with history off, or a whole read with no reason.
+// issue_rule is a line 1px high across the list.
 @(private)
-how_read :: proc(gtx: ^ui.Ctx, prog: ^query.Progress_Result) -> (whole: string) {
-	if !prog.kept {
+issue_rule :: proc(gtx: ^ui.Ctx, fg: ops.Color, loc := #caller_location) {
+	p := ui.widget_open(gtx, loc = loc)
+	width := gtx.constraints.max.x
+	ops.fill(gtx.scene, ops.Rect{0, 0, width, 1}, fg)
+	ui.widget_close(gtx, &p, {size = {width, 1}})
+}
+
+// issue_group is one cause's heading and its folders. The heading is drawn
+// after the rows, over them, and stays at the top of the list while its rows
+// scroll under it, until the last has gone. On macOS, the refused folders are
+// commonly ones the system guards, and how to let the window in shows once
+// under their heading, where the window has room for it.
+@(private)
+issue_group :: proc(gtx: ^ui.Ctx, unread: ^query.Unread_Folders_Result, prog: ^query.Progress_Result, cause: query.Unread_Reason, count: int) {
+	key, danger := issue_words(cause)
+	words := strings.trim_right(tr(key), ".。")
+	if ui.stack(gtx) {
+		ui.container_semantics(gtx, {role = .Group, label = fmt.aprintf("%s %d", words, count, allocator = gtx.allocator)})
+		if ui.column(gtx, align = .Fill) {
+			ui.spacer(gtx, ISSUE_HEAD)
+			if cause == .Permission && ODIN_OS == .Darwin && prog.denied && !compact(gtx) {
+				if ui.box(gtx, {fill = primer.color(.Bg_Color_Muted), padding = {36, 6, 12, 6}}) {
+					primer.text(gtx, trf(gtx, .Unread_Hint, version.PRODUCT), size = .Small, color = primer.color(.Fg_Color_Muted))
+				}
+				issue_rule(gtx, primer.color(.Border_Color_Muted))
+			}
+			listed := 0
+			for _, index in unread.paths {
+				if issue_cause(unread, index) != cause {
+					continue
+				}
+				scope := ui.scope_open(gtx, u64(index) + 1)
+				defer ui.scope_close(&scope)
+				if listed > 0 {
+					issue_rule(gtx, primer.color(.Border_Color_Muted))
+				}
+				listed += 1
+				issue_row(gtx, unread, prog.target, index)
+			}
+		}
+		issue_head(gtx, words, count, danger, ui.last_widget(gtx).size.y - ISSUE_HEAD)
+	}
+}
+
+// issue_head is a cause's heading: its mark, its words and how many folders it
+// holds, on the muted fill, pinned to the top of the list for room as its rows
+// scroll.
+@(private)
+issue_head :: proc(gtx: ^ui.Ctx, words: string, count: int, danger: bool, room: f32) {
+	width := gtx.constraints.max.x
+	if ui.sized(gtx, {min = {width, ISSUE_HEAD}, max = {width, ISSUE_HEAD}}) {
+		ops.sticky_push(gtx.scene, 0, room)
+		defer ops.transform_pop(gtx.scene)
+		ops.fill(gtx.scene, ops.Rect{0, 0, width, ISSUE_HEAD}, primer.color(.Bg_Color_Muted))
+		ops.fill(gtx.scene, ops.Rect{0, ISSUE_HEAD - 1, width, 1}, primer.color(.Border_Color_Muted))
+		ui.box(gtx, {padding = {12, 0, 12, 1}})
+		ui.row(gtx, gap = 8, align = .Center)
+		if danger {
+			issue_mark(gtx, .Stop, primer.color(.Fg_Color_Danger), tr(.Status_Error))
+		} else {
+			issue_mark(gtx, .Alert, primer.color(.Fg_Color_Attention), tr(.Status_Warning))
+		}
+		primer.truncate(gtx, words, max_width = width - 96, inline = true, size = .Small, weight = .Semibold)
+		primer.counter_label(gtx, fmt.aprint(count, allocator = gtx.allocator))
+	}
+}
+
+// issue_mark is an icon 16px square, named label to assistive technology
+// when it says something the words beside it do not.
+@(private)
+issue_mark :: proc(gtx: ^ui.Ctx, icon: primer.Icon, fg: ops.Color, label := "", loc := #caller_location) {
+	p := ui.widget_open(gtx, loc = loc)
+	side := f32(16)
+	primer.icon(gtx, icon, {0, 0}, side, fg)
+	if label != "" {
+		ops.tag(gtx.scene, p.id, label, {0, 0, side, side})
+		ui.semantics(gtx, &p, {role = .Image, label = ui.frame_string(gtx, label)})
+	}
+	ui.widget_close(gtx, &p, {size = {side, side}})
+}
+
+// issue_row is one folder: its name over the folder it is in, cut in the middle
+// so that both ends show, and the button that shows it in the file manager.
+@(private)
+issue_row :: proc(gtx: ^ui.Ctx, unread: ^query.Unread_Folders_Result, root: string, index: int) {
+	path := safe(gtx, unread.paths[index])
+	name, parent := issue_split(path, safe(gtx, root))
+	node := unread.nodes[index] if index < len(unread.nodes) else 0
+	if ui.sized(gtx, {min = {0, ISSUE_ROW}}) {
+		ui.box(gtx, {padding = {12, 3, 6, 3}})
+		ui.row(gtx, gap = 10, align = .Center)
+		issue_mark(gtx, .File_Directory_Fill, primer.color(.Fg_Color_Muted))
+		ui.flexible(gtx, 1)
+		if ui.column(gtx, align = .Fill) {
+			width := gtx.constraints.max.x
+			primer.truncate(gtx, name, max_width = width, weight = .Semibold)
+			small := primer.text_style(.Small)
+			primer.truncate(gtx, middle_cut(gtx, parent, small, width), max_width = width, size = .Small, color = primer.color(.Fg_Color_Muted))
+		}
+		primer.tooltip(gtx, path, ui.last_widget(gtx))
+		show := trf(gtx, .Show_In_Files, name)
+		if primer.icon_button(gtx, .File_Directory_Symlink, show, .Invisible, .Small, state = .Live if node != 0 else .Disabled) {
+			ui.command(gtx, command.Command(command.Locate{entry = {generation = unread.generation, node = node}}))
+		}
+	}
+}
+
+// issue_split is path's last name, and the folder it is in, ending in its
+// separator: relative to root, the place scanned, or root itself for a folder
+// directly in it.
+@(private)
+issue_split :: proc(path, root: string) -> (name, parent: string) {
+	cut := strings.last_index_any(path, `/\`)
+	if cut < 0 {
+		return path, ""
+	}
+	name, parent = path[cut + 1:], path[:cut + 1]
+	top := strings.trim_right(root, `/\`)
+	if top == "" || !strings.has_prefix(parent, top) || len(parent) <= len(top) + 1 {
 		return
 	}
-	if prog.updated {
-		since := taken_text(prog.since, gtx.allocator)
-		return trf(gtx, .Read_Updated, int(prog.reread), since)
-	}
-	if prog.why != "" {
-		whole = trf(gtx, .Read_Whole, prog.why)
+	if sep := parent[len(top)]; sep == '/' || sep == '\\' {
+		parent = parent[len(top) + 1:]
 	}
 	return
 }
 
-// counters is what the scan has found, in one line; a scan that read nothing has
-// found no items and no bytes to say, only the disk and the time.
+// alert is the status warning mark: a filled alert 12px high, as
+// primer.inline_message draws it at small, centred on a line of body text.
 @(private)
-counters :: proc(gtx: ^ui.Ctx, prog: ^query.Progress_Result) -> string {
-	parts := make([dynamic]string, gtx.allocator)
-	if !chart_lost(prog) {
-		append(&parts, trf(gtx, .Count_Items, int(prog.nodes)), human.bytes(prog.bytes))
+alert :: proc(gtx: ^ui.Ctx, fg: ops.Color, label := "", detail := "", loc := #caller_location) {
+	p := ui.widget_open(gtx, loc = loc)
+	side := f32(12)
+	line := primer.text_style(.Medium).line_height
+	primer.icon(gtx, .Alert_Fill, {0, (line - side) / 2}, side, fg)
+	if label != "" {
+		ops.tag(gtx.scene, p.id, label, {0, 0, side, line})
+		ui.semantics(gtx, &p, {role = .Text, label = detail})
 	}
-	// The disk beside what the scan found, so the two can be read together.
-	if prog.disk_total > 0 {
-		append(
-			&parts,
-			trf(gtx, .Count_Free, human.bytes(prog.disk_free), human.bytes(prog.disk_total)),
-		)
-	}
-	append(&parts, trf(gtx, .Count_Seconds, fmt.tprintf("%.1f", prog.seconds)))
-	if prog.pending > 0 {
-		append(&parts, trf(gtx, .Count_Pending, prog.pending))
-	}
-	return strings.join(parts[:], " · ", gtx.allocator)
+	ui.widget_close(gtx, &p, {size = {side, line}})
 }
 
 // --- the directory shown -------------------------------------------------------
@@ -1538,19 +1876,12 @@ listing :: proc(gtx: ^ui.Ctx, m: ^Model) {
 		query.Rings{generation = m.generation, dir = m.dir},
 		query.Rings_Result,
 	)
-	if ui.inset(gtx, {right = PAD}) {
-		primer.text(
-			gtx,
-			strings.concatenate(
-				{
-					trf(gtx, .Listing_Summary, len(r.entries) + r.more, human.bytes(r.bytes)),
-					change_note(gtx, r.bytes, r.was, r.compared) if m.colour == .Change else "",
-				},
-				gtx.allocator,
-			),
-			.Small,
-			color = primer.color(.Fg_Color_Muted),
-		)
+	if m.colour == .Change {
+		note := strings.trim_prefix(change_note(gtx, r.bytes, r.was, r.compared), " · ")
+		if note != "" {
+			ui.inset(gtx, {right = PAD})
+			primer.text(gtx, note, .Small, color = primer.color(.Fg_Color_Muted))
+		}
 	}
 
 	ui.flexible(gtx, 1)
@@ -1656,7 +1987,9 @@ entry :: proc(
 		if ui.column(gtx, align = .End) {
 			if ui.row(gtx, gap = 4, align = .Center) {
 				primer.text(gtx, human.bytes(e.bytes), .Small)
-				size_marker(gtx, e.name, note, e.incomplete)
+				if size_marker(gtx, e.name, note, e.incomplete) {
+					m.status_open = true
+				}
 			}
 			if m.colour == .Change {
 				// A line every row keeps, said or not, so the rows are one height.
@@ -1927,19 +2260,17 @@ marker_note :: proc(
 	return note
 }
 
-// size_marker is a small muted info glyph beside the size of row, whose entry has
-// a marker_note, which its tooltip says for the pointer. It is no Tab stop and
-// no node of its own: the row's name button hears the note as its description
-// (name_button), so one number stays on the row, the charge is never read as
-// what deleting frees, and a keyboard reader has one stop per row, not two.
+// size_marker explains size caveats on hover. Incomplete entries use a warning
+// button that opens Issues; ordinary info markers add no keyboard stop because
+// the row's name already carries their note as its accessible description.
 // A size with no note keeps the marker's room empty.
 @(private)
-size_marker :: proc(gtx: ^ui.Ctx, row, note: string, incomplete := false) {
+size_marker :: proc(gtx: ^ui.Ctx, row, note: string, incomplete := false) -> bool {
 	if note == "" {
 		// Its room stays, so the sizes of a column end where one another do.
 		gap := ui.widget_open(gtx)
-		ui.widget_close(gtx, &gap, {size = {SIZE_MARKER, SIZE_MARKER}})
-		return
+		ui.widget_close(gtx, &gap, {size = {MARKER_HIT, MARKER_HIT}})
+		return false
 	}
 
 	// The tooltip watches a box in the space it is called in: a stack puts it
@@ -1947,26 +2278,28 @@ size_marker :: proc(gtx: ^ui.Ctx, row, note: string, incomplete := false) {
 	st := ui.stack_open(gtx)
 	defer ui.close(&st)
 
-	// The glyph keeps its 12px; the box around it, which the pointer reaches, is MARKER_HIT, and hangs over the row's gaps rather than making it taller.
+	// Reserve the full hover target so its background stays clear of the size.
 	p := ui.widget_open(gtx)
-	off := (SIZE_MARKER - MARKER_HIT) / 2
-	box := ops.Rect{off, off, MARKER_HIT, MARKER_HIT}
+	off := (MARKER_HIT - SIZE_MARKER) / 2
+	box := ops.Rect{0, 0, MARKER_HIT, MARKER_HIT}
 	c := design.control(gtx, p.id, box, .Live)
 	if c.hovered || c.pressed {
 		ops.fill(gtx.scene, ops.Round_Rect{box, 6}, primer.color(.Button_Invisible_Bg_Color_Hover))
 	}
 	if incomplete {
-		primer.icon(gtx, .Alert_Fill, {0, 0}, SIZE_MARKER, primer.color(.Fg_Color_Attention))
+		primer.icon(gtx, .Alert_Fill, {off, off}, SIZE_MARKER, primer.color(.Fg_Color_Attention))
 	} else {
-		primer.icon(gtx, .Info, {0, 0}, SIZE_MARKER, primer.color(.Fg_Color_Muted))
+		primer.icon(gtx, .Info, {off, off}, SIZE_MARKER, primer.color(.Fg_Color_Muted))
 	}
-	design.listen(gtx, c.st, p.id, box, design.CLICK_KINDS, .Default, no_tab = true)
+	design.listen(gtx, c.st, p.id, box, design.CLICK_KINDS, .Pointer if incomplete else .Default, no_tab = !incomplete)
+	if incomplete {
+		design.paint_focus_visible_ring(gtx, c, box, design.corners_all(6), primer.focus_outline())
+		ui.semantics(gtx, &p, {role = .Button, label = tr(.Status_Warnings), description = note})
+	}
 	ops.tag(gtx.scene, p.id, ui.frame_string(gtx, strings.concatenate({MARKER_TAG, row}, gtx.allocator)), box)
-	ui.widget_close(gtx, &p, {size = {SIZE_MARKER, SIZE_MARKER}})
-	// The tooltip watches the whole box, not the glyph the widget measures.
-	ops.transform_push(gtx.scene, ops.translate(off, off))
+	ui.widget_close(gtx, &p, {size = {MARKER_HIT, MARKER_HIT}})
 	primer.tooltip(gtx, note, {p.id, {MARKER_HIT, MARKER_HIT}})
-	ops.transform_pop(gtx.scene)
+	return incomplete && c.clicked
 }
 
 // NO_NODE names no node.

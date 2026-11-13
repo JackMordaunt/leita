@@ -81,6 +81,28 @@ Notice :: struct {
 	text:    string,
 }
 
+// Unread_Folders lists the paths recorded as unread in this scan.
+Unread_Folders :: struct {
+	generation: u32,
+}
+
+Unread_Reason :: enum u8 {
+	Unknown,
+	Permission,
+	Missing,
+	Too_Long,
+	IO,
+	Changed,
+	Other,
+}
+
+Unread_Folders_Result :: struct {
+	generation: u32,
+	paths: []string,
+	reasons: []Unread_Reason,
+	nodes: []u32, // command.Entry.node of each path
+}
+
 // Listing is a directory's contents, largest first.
 Listing :: struct {
 	generation: u32,
@@ -453,6 +475,7 @@ Settings_Result :: struct {
 	language: string, // a BCP 47 tag, as i18n.locale_tag gives it; "" when none was chosen
 	theme:    Theme_Choice,
 	title_bar: Title_Bar_Choice, // never Unset in an answer: absent is DEFAULT_TITLE_BAR
+	trial_dismissed: bool,
 	// automatic_checks is the opted-in release check for this session. False
 	// when the person has not chosen it, including a store from before the
 	// setting existed, and when this session could not write the choice.

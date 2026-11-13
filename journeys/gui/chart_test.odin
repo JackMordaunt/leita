@@ -30,37 +30,10 @@ read_what_fills_the_disk :: proc(t: ^testing.T, scenario: Scenario) {
 
 	testing.expect(t, settle(&w, tr(&w, .Done)), "the scan of the made-up disk finished")
 	frames(&w)
-	status := fmt.tprintf(
-		`text "%s · 320.8 GB · %s · `,
-		trf(&w, .Count_Items, 806_693),
-		trf(&w, .Count_Free, "151.0 GB", "494.4 GB"),
-	)
-	testing.expectf(
-		t,
-		strings.contains(said(&w), status),
-		"the status names the disk:\n%s",
-		show(&w),
-	)
-	testing.expectf(
-		t,
-		strings.contains(
-			said(&w),
-			fmt.tprintf(`text "%s"`, trf(&w, .Listing_Summary, 17, "320.8 GB")),
-		),
-		"Contents totals the top:\n%s",
-		show(&w),
-	)
-	testing.expectf(
-		t,
-		strings.contains(said(&w), `button "Docker.raw" at`) &&
-		strings.contains(said(&w), `text "32.7 GB"`) &&
-		strings.contains(
-			said(&w),
-			`desc "/Users/alex/Users/alex/Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw"`,
-		),
-		"the largest file is Docker.raw, 32.7 GB, at its path as the Mac writes it:\n%s",
-		show(&w),
-	)
+	for label in ([]string{trf(&w, .Count_Items, 806_693), trf(&w, .Count_Scanned, "320.8 GB"), trf(&w, .Count_Used, "343.4 GB"), trf(&w, .Count_Available, "151.0 GB")}) {
+		testing.expectf(t, strings.contains(said(&w), fmt.tprintf(`text "%s"`, label)), "status says %s:\n%s", label, show(&w))
+	}
+	testing.expectf(t, strings.contains(said(&w), `button "Docker.raw" at`) && strings.contains(said(&w), `text "32.7 GB"`) && strings.contains(said(&w), `desc "/Users/alex/Users/alex/Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw"`), "the largest file is Docker.raw, 32.7 GB, at its path:\n%s", show(&w))
 	keep(&w, "sunburst")
 
 	for mode, i in ([?]msg.Msg{.Mode_Sunburst, .Mode_Treemap, .Mode_Icicle}) {

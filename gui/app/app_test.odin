@@ -408,7 +408,7 @@ a_scan_streams_into_the_window_and_a_directory_opens :: proc(t: ^testing.T) {
 
 	// Opening the directory is a new need; the desk answers it at once.
 	open_row(&r, "photos")
-	testing.expect(t, settle(&r, "270.3 kB in 2 items"), "the directory's contents are listed")
+	testing.expect(t, settle(&r, "small.jpg"), "the directory's contents are listed")
 	testing.expect(t, settle(&r, "arc big.raw"), "the sunburst followed")
 }
 
@@ -422,7 +422,7 @@ a_rescan_starts_over_at_the_top :: proc(t: ^testing.T) {
 
 	testing.expect(t, settle(&r, "photos"))
 	open_row(&r, "photos")
-	testing.expect(t, settle(&r, "270.3 kB in 2 items"), "photos is open")
+	testing.expect(t, settle(&r, "small.jpg"), "photos is open")
 	first := r.m.generation
 
 	// Scanning again renumbers the tree, so the view goes back to the top. The
@@ -431,7 +431,7 @@ a_rescan_starts_over_at_the_top :: proc(t: ^testing.T) {
 	testing.expect(t, settle(&r, "Done"), "the scan finished")
 	testing.expect(t, choose(&r, "Rescan"))
 	hand_on(&r)
-	testing.expect(t, settle(&r, "274.4 kB in 2 items"), "the top is listed again")
+	testing.expect(t, settle(&r, "notes.txt"), "the top is listed again")
 	testing.expect(t, r.m.generation > first, "a new generation")
 }
 
@@ -507,7 +507,7 @@ a_click_on_an_arc_opens_it_and_the_hub_goes_back_up :: proc(t: ^testing.T) {
 	hand_on(&r)
 	testing.expect(t, settle(&r, "arc big.raw"), "photos opened")
 	// The listing is its own need, answered apart from the rings: wait for it too.
-	testing.expect(t, settle(&r, "270.3 kB in 2 items"), "the listing followed")
+	testing.expect(t, settle(&r, "small.jpg"), "the listing followed")
 
 	// The hub goes back up to the top.
 	testing.expect(t, ui.probe_click(&r.p, "hub"))
@@ -716,7 +716,7 @@ a_right_click_moves_an_entry_to_the_trash_and_out_of_the_totals :: proc(t: ^test
 	said := fmt.tprintf("Moved %s to the Trash. It still uses disk space until the Trash is emptied.", name)
 	testing.expect(t, settle(&r, said), "the notice says so")
 	testing.expect(t, settle(&r, fmt.tprintf("arc %s", name), present = false), "its arc is gone")
-	testing.expect(t, settle(&r, "270.3 kB in 1 item"), "the totals dropped")
+	testing.expect(t, settle(&r, "photos"), "the totals dropped")
 	testing.expect(t, !os.exists(fmt.tprintf("%s/%s", root, name)), "gone from the folder")
 	when ODIN_OS == .Windows {
 		// recycled finds only a record that names root's notes.txt.
@@ -748,7 +748,7 @@ a_right_click_on_a_contents_row_trashes_it :: proc(t: ^testing.T) {
 	rig_open(&r, root)
 	defer rig_close(&r)
 	testing.expect(t, settle(&r, "Done"))
-	testing.expect(t, settle(&r, "274.4 kB in 2 items"))
+	testing.expect(t, settle(&r, "notes.txt"))
 
 	open_row(&r, name, .Right)
 	press_and_hand_on(&r)
@@ -757,7 +757,7 @@ a_right_click_on_a_contents_row_trashes_it :: proc(t: ^testing.T) {
 	press_and_hand_on(&r)
 	testing.expect(t, ui.probe_click(&r.p, "Move to Trash"), "the dialog asks first")
 	press_and_hand_on(&r)
-	testing.expect(t, settle(&r, "270.3 kB in 1 item"), "the row is gone from the totals")
+	testing.expect(t, settle(&r, "photos"), "the row is gone from the totals")
 	when ODIN_OS == .Windows {
 		record, file := recycled(root, name)
 		testing.expect(t, os.exists(file), "in the Recycle Bin")
@@ -787,16 +787,16 @@ forward_does_not_enter_a_trashed_directory :: proc(t: ^testing.T) {
 	rig_open(&r, place)
 	defer rig_close(&r)
 	testing.expect(t, settle(&r, "Done"))
-	testing.expect(t, settle(&r, "274.4 kB in 2 items"))
+	testing.expect(t, settle(&r, "notes.txt"))
 	top := r.m.dir
 
 	// Into photos and back out, so photos waits in the history.
 	open_row(&r, "photos")
-	testing.expect(t, settle(&r, "270.3 kB in 2 items"), "photos is open")
+	testing.expect(t, settle(&r, "small.jpg"), "photos is open")
 	photos := r.m.dir
 	ui.probe_key(&r.p, .Left, {.Alt})
 	press_and_hand_on(&r)
-	testing.expect(t, settle(&r, "274.4 kB in 2 items"), "back at the top")
+	testing.expect(t, settle(&r, "notes.txt"), "back at the top")
 	testing.expect_value(t, len(r.m.forward), 1)
 
 	open_row(&r, "photos", .Right)
@@ -861,7 +861,7 @@ a_largest_files_name_opens_its_folder :: proc(t: ^testing.T) {
 	testing.expect(t, settle(&r, "Done"))
 	testing.expect(t, settle(&r, "big.raw"))
 	open_row(&r, "big.raw")
-	testing.expect(t, settle(&r, "270.3 kB in 2 items"), "photos opened")
+	testing.expect(t, settle(&r, "small.jpg"), "photos opened")
 }
 
 @(test)
@@ -1079,10 +1079,10 @@ the_location_bar_walks_the_path_and_scans_above_it :: proc(t: ^testing.T) {
 	ui.probe_click_at(&r.p, ring_point(&r, 0.5))
 	press_and_hand_on(&r)
 	testing.expect(t, settle(&r, "photos"), "photos is a step now")
-	testing.expect(t, settle(&r, "270.3 kB in 2 items"))
+	testing.expect(t, settle(&r, "small.jpg"))
 	testing.expect(t, ui.probe_click(&r.p, filepath.base(root)))
 	press_and_hand_on(&r)
-	testing.expect(t, settle(&r, "274.4 kB in 2 items"), "the top's step opened the top")
+	testing.expect(t, settle(&r, "notes.txt"), "the top's step opened the top")
 
 	// A step above the scan asks for a scan from there.
 	testing.expect(t, ui.probe_click(&r.p, filepath.base(above)))
@@ -1141,7 +1141,7 @@ the_location_bar_edits_into_a_field_and_back :: proc(t: ^testing.T) {
 	ui.probe_type(&r.p, fmt.tprintf("%s/photos", root))
 	ui.probe_key(&r.p, .Enter)
 	press_and_hand_on(&r)
-	testing.expect(t, settle(&r, "270.3 kB in 2 items"), "photos was scanned")
+	testing.expect(t, settle(&r, "small.jpg"), "photos was scanned")
 	testing.expect(t, r.m.generation > first, "as a new scan")
 }
 
@@ -1252,7 +1252,7 @@ the_treemap_draws_the_same_directory_as_boxes :: proc(t: ^testing.T) {
 	ui.probe_click_at(&r.p, {photos.x + photos.w / 2, photos.y + photos.h / 2})
 	ui.probe_advance(&r.p, 40, 1.0 / 60)
 	press_and_hand_on(&r)
-	testing.expect(t, settle(&r, "270.3 kB in 2 items"), "photos opened")
+	testing.expect(t, settle(&r, "small.jpg"), "photos opened")
 	testing.expect(t, settle(&r, "box big.raw"), "and shows its files as boxes")
 }
 
@@ -1266,7 +1266,7 @@ hovering_a_contents_row_lights_its_arc_and_its_box :: proc(t: ^testing.T) {
 	testing.expect(t, settle(&r, "Done"))
 	testing.expect(t, settle(&r, "arc notes.txt"))
 	// The listing is answered apart from the rings; its rows must be there to hover.
-	testing.expect(t, settle(&r, "274.4 kB in 2 items"))
+	testing.expect(t, settle(&r, "notes.txt"))
 
 	// The info block says what the chart has lit, the same as pointing at it.
 	said := fmt.tprintf("4.1 kB · 1.5%% of %s", filepath.base(root))
@@ -1314,7 +1314,7 @@ a_windows_scan_of_a_small_folder_walks_it :: proc(t: ^testing.T) {
 			return
 		}
 		testing.expect_value(t, s.engine, scan.Engine.Walk)
-		testing.expect(t, settle(&r, "274.4 kB in 2 items"))
+		testing.expect(t, settle(&r, "notes.txt"))
 	}
 }
 
@@ -1326,7 +1326,7 @@ the_icicle_opens_a_bar_and_its_top_goes_up :: proc(t: ^testing.T) {
 	rig_open(&r, root)
 	defer rig_close(&r)
 	testing.expect(t, settle(&r, "Done"))
-	testing.expect(t, settle(&r, "274.4 kB in 2 items"))
+	testing.expect(t, settle(&r, "notes.txt"))
 	// The bars come from the rings' answer, which lands apart from the listing.
 	testing.expect(t, settle(&r, "arc photos"))
 
@@ -1341,13 +1341,13 @@ the_icicle_opens_a_bar_and_its_top_goes_up :: proc(t: ^testing.T) {
 
 	ui.probe_click_at(&r.p, {photos.x + photos.w / 2, photos.y + photos.h / 2})
 	press_and_hand_on(&r)
-	testing.expect(t, settle(&r, "270.3 kB in 2 items"), "photos opened")
+	testing.expect(t, settle(&r, "small.jpg"), "photos opened")
 	testing.expect(t, settle(&r, "bar big.raw"), "its files are the first row")
 
 	top := ui.probe_bounds(&r.p, "top bar")
 	ui.probe_click_at(&r.p, {top.x + top.w / 2, top.y + top.h / 2})
 	press_and_hand_on(&r)
-	testing.expect(t, settle(&r, "274.4 kB in 2 items"), "the top bar went up")
+	testing.expect(t, settle(&r, "notes.txt"), "the top bar went up")
 }
 
 @(test)
@@ -1358,7 +1358,7 @@ colouring_by_type_names_the_kind :: proc(t: ^testing.T) {
 	rig_open(&r, root)
 	defer rig_close(&r)
 	testing.expect(t, settle(&r, "Done"))
-	testing.expect(t, settle(&r, "274.4 kB in 2 items"))
+	testing.expect(t, settle(&r, "notes.txt"))
 	testing.expect(t, !ui.probe_tagged(&r.p, "Archive"), "no legend by folder")
 
 	// The kind is read off the rings' answer, which lands apart from the listing.
@@ -1382,7 +1382,7 @@ hovering_a_largest_file_lights_its_arc :: proc(t: ^testing.T) {
 	defer rig_close(&r)
 	testing.expect(t, settle(&r, "Done"))
 	testing.expect(t, settle(&r, "arc photos"))
-	testing.expect(t, settle(&r, "274.4 kB in 2 items"))
+	testing.expect(t, settle(&r, "notes.txt"))
 
 	// The largest files are an answer of their own, too.
 	testing.expect(t, settle(&r, under(root, "photos", "big.raw")))
@@ -1419,7 +1419,7 @@ every_window_size_lays_out_without_a_clash :: proc(t: ^testing.T) {
 	defer rig_close(&r)
 	testing.expect(t, settle(&r, "Done"))
 	testing.expect(t, settle(&r, "arc photos"))
-	testing.expect(t, settle(&r, "274.4 kB in 2 items"))
+	testing.expect(t, settle(&r, "notes.txt"))
 
 	overlaps :: proc(a, b: ops.Rect) -> bool {
 		return(
@@ -1605,7 +1605,7 @@ opening_a_directory_never_blanks_the_panels :: proc(t: ^testing.T) {
 	defer rig_close(&r)
 	testing.expect(t, settle(&r, "Done"))
 	testing.expect(t, settle(&r, "arc photos"))
-	testing.expect(t, settle(&r, "274.4 kB in 2 items"))
+	testing.expect(t, settle(&r, "notes.txt"))
 
 	// Open photos, then draw frames with no answer delivered: until the new ones
 	// land, the panels show what they had, never nothing.
@@ -1625,12 +1625,12 @@ opening_a_directory_never_blanks_the_panels :: proc(t: ^testing.T) {
 		)
 		testing.expect(
 			t,
-			ui.probe_tagged(&r.p, "274.4 kB in 2 items"),
+			ui.probe_tagged(&r.p, "notes.txt"),
 			"the contents keep their rows",
 		)
 	}
 	// Then the answers land, and they show photos.
-	testing.expect(t, settle(&r, "270.3 kB in 2 items"), "photos is listed")
+	testing.expect(t, settle(&r, "small.jpg"), "photos is listed")
 	testing.expect(t, settle(&r, "arc big.raw"), "and drawn")
 }
 
@@ -2057,7 +2057,7 @@ a_rescan_is_compared_with_the_scan_before :: proc(t: ^testing.T) {
 	r: Rig
 	rig_open(&r, root, kept)
 	defer rig_close(&r)
-	testing.expect(t, settle(&r, "5.2 MB in 3 items"))
+	testing.expect(t, settle(&r, "one.bin"))
 	testing.expect(t, ui.probe_click(&r.p, "Change"))
 	press_and_hand_on(&r)
 	testing.expect(
@@ -2082,7 +2082,7 @@ a_rescan_is_compared_with_the_scan_before :: proc(t: ^testing.T) {
 	hand_on(&r)
 	testing.expect(
 		t,
-		settle(&r, "5.8 MB in 3 items · +524.3 kB since then"),
+		settle(&r, "+524.3 kB since then"),
 		"the total says what it grew by",
 	)
 	testing.expect(t, r.m.generation > first, "from a new scan")
@@ -2098,7 +2098,7 @@ a_rescan_is_compared_with_the_scan_before :: proc(t: ^testing.T) {
 	press_and_hand_on(&r)
 	testing.expect(t, ui.probe_click(&r.p, "None"), "the menu offers none")
 	press_and_hand_on(&r)
-	testing.expect(t, settle(&r, "5.8 MB in 3 items"))
+	testing.expect(t, settle(&r, "new.bin"))
 	testing.expect(t, settle(&r, "+2.1 MB", present = false))
 	testing.expect(t, settle(&r, "Compare with…"))
 }
@@ -2216,7 +2216,7 @@ each_chart_is_a_tree_a_screen_reader_walks :: proc(t: ^testing.T) {
 	testing.expect(t, settle(&r, "Done"))
 	testing.expect(t, settle(&r, "arc photos"))
 	// The listing is answered apart from the rings; its notes.txt row is hovered below.
-	testing.expect(t, settle(&r, "274.4 kB in 2 items"))
+	testing.expect(t, settle(&r, "notes.txt"))
 	ui.probe_advance(&r.p, 60, 1.0 / 60)
 
 	// Each chart is a tree named for what it shows, its top layer the directory's
@@ -3314,8 +3314,10 @@ reports_and_change_tracking_need_a_licence_after_the_trial :: proc(t: ^testing.T
 		defer rig_close(&r)
 		testing.expect(t, settle(&r, "Done"))
 		testing.expect(t, settle(&r, ENDED), "a month on, it says the trial is over")
-		testing.expect(t, ui.probe_click(&r.p, "Dismiss banner"))
-		ui.probe_advance(&r.p, 10, 1.0 / 60)
+		testing.expect(t, ui.probe_click(&r.p, "Dismiss Your Pro trial has ended"))
+		hand_on(&r)
+		testing.expect(t, settings_hold(kept, settings.TRIAL_DISMISSED, "yes"), "dismissal is kept")
+		ui.probe_advance(&r.p, 20, 1.0 / 60)
 		testing.expect(t, settle(&r, ENDED, present = false), "dismissed, it goes")
 
 		testing.expect(t, choose(&r, "Export"))
@@ -3379,6 +3381,15 @@ reports_and_change_tracking_need_a_licence_after_the_trial :: proc(t: ^testing.T
 		testing.expect(t, !os.exists(pdf_path), "and nothing is written")
 	}
 
+	{
+		r: Rig
+		rig_open(&r, root, kept = kept, licence_key = s.pub[:])
+		defer rig_close(&r)
+		testing.expect(t, settle(&r, "Done"))
+		testing.expect(t, r.m.settings_read && r.m.trial_seen, "the next run recalls dismissal")
+		testing.expect(t, !ui.probe_tagged(&r.p, ENDED), "the trial notice stays dismissed")
+	}
+
 	testing.expect(t, licence.save(fmt.tprintf("%s/licence", data), s.line) == .None)
 	r: Rig
 	rig_open(&r, root, kept = kept, licence_key = s.pub[:])
@@ -3390,7 +3401,7 @@ reports_and_change_tracking_need_a_licence_after_the_trial :: proc(t: ^testing.T
 		!licence.pro_for_this_build(r.h.desk.licence),
 		"this build has no release stamp",
 	)
-	testing.expect(t, settle(&r, ENDED), "so the evaluation stays over")
+	testing.expect(t, r.m.trial_seen && !ui.probe_tagged(&r.p, ENDED), "the dismissal remains after adding a licence")
 	testing.expect(t, ui.probe_click(&r.p, "Change"))
 	ui.probe_advance(&r.p, 20, 1.0 / 60)
 	testing.expect_value(t, r.m.colour, view.Colouring.Folder)

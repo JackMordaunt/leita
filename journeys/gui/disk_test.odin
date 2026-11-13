@@ -94,7 +94,7 @@ read_an_empty_folder :: proc(t: ^testing.T, scenario: Scenario) -> bool {
 	)
 	frames(&w)
 
-	for line in ([]string{fmt.tprintf(`text "%s · 0 B · `, trf(&w, .Count_Items, 0)), fmt.tprintf(`tree "%s" at`, trf(&w, .Chart_Title, 0, tr(&w, .Mode_Sunburst), name, "0 B")), fmt.tprintf(`text "%s"`, trf(&w, .Listing_Summary, 0, "0 B")), fmt.tprintf(`text "%s"`, tr(&w, .Listing_Empty)), fmt.tprintf(`text "%s"`, tr(&w, .Largest_None))}) {
+	for line in ([]string{fmt.tprintf(`text "%s"`, trf(&w, .Count_Scanned, "0 B")), fmt.tprintf(`tree "%s" at`, trf(&w, .Chart_Title, 0, tr(&w, .Mode_Sunburst), name, "0 B")), fmt.tprintf(`text "%s"`, tr(&w, .Listing_Empty)), fmt.tprintf(`text "%s"`, tr(&w, .Largest_None))}) {
 		testing.expectf(
 			t,
 			strings.contains(said(&w), line),
@@ -138,7 +138,7 @@ read_a_folder_with_one_locked :: proc(t: ^testing.T, scenario: Scenario) -> bool
 	testing.expectf(t, settle(&w, tr(&w, .Done)), "the scan ends:\n%s", show(&w))
 	frames(&w)
 
-	for line in ([]string{fmt.tprintf(`text "%s"`, trf(&w, .Unread_Folders, 1)), fmt.tprintf(`tree "%s, %s" at`, trf(&w, .Chart_Title, 1, tr(&w, .Mode_Sunburst), name, "262.1 kB"), tr(&w, .Incomplete)), fmt.tprintf(`tree item "%s" level 1`, trf(&w, .Chart_Item, "photos", "262.1 kB", "100.0", name)), fmt.tprintf(`text "%s"`, trf(&w, .Listing_Summary, 2, "262.1 kB")), `button "locked" at`, `button "big.raw" at`}) {
+	for line in ([]string{fmt.tprintf(`button "%s"`, trf(&w, .Unread_Folders, 1)), fmt.tprintf(`tree "%s, %s" at`, trf(&w, .Chart_Title, 1, tr(&w, .Mode_Sunburst), name, "262.1 kB"), tr(&w, .Incomplete)), fmt.tprintf(`tree item "%s" level 1`, trf(&w, .Chart_Item, "photos", "262.1 kB", "100.0", name)), `button "locked"`, `button "big.raw" at`}) {
 		testing.expectf(
 			t,
 			strings.contains(said(&w), line),
@@ -245,14 +245,14 @@ read_a_folder_that_loses_one :: proc(t: ^testing.T, scenario: Scenario) -> bool 
 	testing.expectf(t, settle_scan(&w, first), "Rescan starts a scan:\n%s", show(&w))
 	testing.expectf(
 		t,
-		settle_said(&w, fmt.tprintf(`text "%s"`, trf(&w, .Listing_Summary, 1, "65.5 kB"))),
+		settle_said(&w, `button "kept" at`),
 		"the rescan says only kept is left:\n%s",
 		show(&w),
 	)
 	testing.expect(t, settle(&w, tr(&w, .Done)))
 	frames(&w)
 
-	for line in ([]string{fmt.tprintf(`text "%s · 65.5 kB · `, trf(&w, .Count_Items, 2)), fmt.tprintf(`tree "%s" at`, trf(&w, .Chart_Title, 1, tr(&w, .Mode_Sunburst), name, "65.5 kB"))}) {
+	for line in ([]string{fmt.tprintf(`text "%s"`, trf(&w, .Count_Scanned, "65.5 kB")), fmt.tprintf(`tree "%s" at`, trf(&w, .Chart_Title, 1, tr(&w, .Mode_Sunburst), name, "65.5 kB"))}) {
 		testing.expectf(
 			t,
 			strings.contains(said(&w), line),
@@ -302,7 +302,7 @@ stop_a_scan_half_way :: proc(t: ^testing.T, scenario: Scenario) -> bool {
 	testing.expectf(t, settle(&w, tr(&w, .Stopped)), "the scan stops:\n%s", show(&w))
 	frames(&w)
 
-	for line in ([]string{fmt.tprintf(`text "%s"`, tr(&w, .Stopped_Incomplete)), fmt.tprintf(`, %s" at`, tr(&w, .Incomplete))}) {
+	for line in ([]string{fmt.tprintf(`button "%s"`, tr(&w, .Stopped_Incomplete)), fmt.tprintf(`, %s" at`, tr(&w, .Incomplete))}) {
 		testing.expectf(
 			t,
 			strings.contains(said(&w), line),

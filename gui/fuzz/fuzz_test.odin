@@ -191,8 +191,8 @@ published_completion_still_rejects_a_stale_listing :: proc(t: ^testing.T) {
 	why := totals_agree(w)
 	testing.expectf(
 		t,
-		strings.contains(why, "says \"306 B in 1 item\"") &&
-		strings.contains(why, "the tree \"325 B in 1 item\""),
+		strings.contains(why, "says \"306 B\"") &&
+		strings.contains(why, "the tree \"325 B\""),
 		"a stale published listing is rejected: %s",
 		why,
 	)
