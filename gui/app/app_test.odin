@@ -4990,10 +4990,11 @@ a_valid_licence_refresh_is_explicit_and_failure_keeps_its_rights :: proc(t: ^tes
 		testing.expect(t, sync.atomic_load(&shop.hits) == 0, "valid licences never refresh in the background")
 		testing.expect(t, ui.probe_click_top(&r.p, "Refresh licence"))
 		hand_on(&r)
-		testing.expect(t, settle(&r, "Updates released through 19 Oct 2028 are included. Pro is yours to keep in this version."))
+		await_import(t, &r)
+		testing.expect(t, settle(&r, "Licensed to ada@example.com"))
 		testing.expect_value(t, sync.atomic_load(&shop.hits), 1)
 		testing.expect_value(t, strings.trim_space(licence_bytes(data)), renewed)
-		testing.expect(t, r.h.desk.licensed && licence.pro_for_this_build(r.h.desk.licence))
+		expect_paid_grant_for_build(t, &r, "2028-10-19T00:00:00Z")
 	}
 	for offline in ([2]bool{false, true}) {
 		store_licence(t, data, s.line, "LEITA-UNSOLD")
@@ -5009,7 +5010,7 @@ a_valid_licence_refresh_is_explicit_and_failure_keeps_its_rights :: proc(t: ^tes
 		problem := "Leita could not reach the licence server. Check the connection, or open the licence file from your receipt instead." if offline else "This licence key is not one the shop sold."
 		testing.expect(t, settle(&r, problem))
 		testing.expect_value(t, licence_bytes(data), before)
-		testing.expect(t, r.h.desk.licensed && licence.pro_for_this_build(r.h.desk.licence), "refresh failure preserves paid offline rights")
+		expect_paid_grant_for_build(t, &r, "2027-10-19T00:00:00Z")
 		testing.expect(t, r.h.desk.licence_renewal == "", "an explicit refresh failure is not failed billing")
 	}
 	// The same key can later return a narrower grant (for example after a
@@ -5031,7 +5032,7 @@ a_valid_licence_refresh_is_explicit_and_failure_keeps_its_rights :: proc(t: ^tes
 		hand_on(&r)
 		testing.expect(t, settle(&r, "No additional update coverage is available. Your existing licence is unchanged."))
 		testing.expect_value(t, licence_bytes(data), before)
-		testing.expect(t, r.h.desk.licensed && licence.pro_for_this_build(r.h.desk.licence))
+		expect_paid_grant_for_build(t, &r, "2028-10-19T00:00:00Z")
 	}
 }
 
@@ -5064,7 +5065,7 @@ a_downloaded_licence_bundle_opens_offline_and_failure_preserves_rights :: proc(t
 		await_import(t, &r)
 		testing.expect(t, settle(&r, "Licensed to ada@example.com"))
 		pump(&r, 20)
-		testing.expect(t, r.h.desk.licensed && licence.pro_for_this_build(r.h.desk.licence))
+		expect_paid_grant_for_build(t, &r, "2027-10-19T00:00:00Z")
 		_, receipt := licence.read_receipt(r.h.desk.licence_path)
 		testing.expect(t, !receipt)
 	}
@@ -5084,7 +5085,7 @@ a_downloaded_licence_bundle_opens_offline_and_failure_preserves_rights :: proc(t
 		testing.expect(t, settle(&r, "The licence is not a Leita licence; paste the whole line, from leita. to its end."))
 		after, _ := licence.read(r.h.desk.licence_path)
 		testing.expect_value(t, after, before)
-		testing.expect(t, r.h.desk.licensed && licence.pro_for_this_build(r.h.desk.licence))
+		expect_paid_grant_for_build(t, &r, "2027-10-19T00:00:00Z")
 	}
 }
 
@@ -5097,4 +5098,17 @@ await_import :: proc(t: ^testing.T, r: ^Rig) {
 		time.sleep(time.Millisecond)
 	}
 	testing.expect(t, r.m.licence_waiting == nil, "the import answered")
+}
+
+// The fixture licence grants Pro to the documented release below. Keeping it
+// must not manufacture an authenticated stamp for a development build: normal
+// tests remain ineligible, while stamped builds obey their own release cutoff.
+@(private = "file")
+expect_paid_grant_for_build :: proc(t: ^testing.T, r: ^Rig, through: string) {
+	l := r.h.desk.licence
+	testing.expect(t, r.h.desk.licensed, "the verified licence remains in use")
+	testing.expect_value(t, l.paid_through, through)
+	testing.expect(t, licence.pro_entitled(l, "2026-10-01T00:00:00Z"), "the retained grant covers the documented fixture release")
+	released, stamped := licence.this_release()
+	testing.expect_value(t, licence.pro_for_this_build(l), stamped && released <= through)
 }
