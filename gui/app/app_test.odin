@@ -149,12 +149,11 @@ rig_close :: proc(r: ^Rig) {
 }
 
 /*
-rig_data is a fresh data folder for a rig its test gives none. Without one the
-trial is over (licence.first_use: nowhere to keep when it began), and the
-trial-ended notice moves everything under it, so a test measuring the window
-would measure the notice. A test of the trial's end gives its own. The folder
-is named for this process and a count, not the rig's path, which may be "/" or
-not there at all.
+rig_data is a fresh data folder for a rig its test gives none. Opening the
+window does not start the evaluation; the folder is where a later Pro action
+writes when it began. A test of the trial's end gives its own aged stamp. The
+folder is named for this process and a count, not the rig's path, which may
+be "/" or not there at all.
 */
 @(private = "file")
 rig_data :: proc() -> string {
@@ -1416,6 +1415,52 @@ trial_data :: proc(t: ^testing.T, root: string) -> (data, kept: string) {
 	return data, fmt.tprintf("%s/history.db", data)
 }
 
+// open_evaluation plants an open Pro evaluation beside kept. A test whose
+// subject is the save dialog or what a report contains, not whether the
+// evaluation starts, calls this so PDF and HTML are already allowed.
+@(private = "file")
+open_evaluation :: proc(t: ^testing.T, kept: string) {
+	stamp := fmt.tprintf("%s/%s", filepath.dir(kept), licence.FIRST_USE)
+	testing.expect(
+		t,
+		os.write_entire_file(stamp, fmt.tprintf("%d\n", time.to_unix_seconds(time.now()))) == nil,
+	)
+}
+
+// rescan_settled scans root again and waits until that scan is kept. The
+// previous "Done" stays tagged, so finishing is the new generation's own scan.
+@(private = "file")
+rescan_settled :: proc(r: ^Rig, root: string) -> bool {
+	first := r.m.generation
+	send(&r.h, command.Command(command.Scan{path = command.text_make(root)}))
+	deadline := time.tick_now()._nsec + i64(30 * time.Second)
+	for time.tick_now()._nsec < deadline {
+		if ui.inbox_pending(&r.h.inbox) {
+			take_answers(r)
+		}
+		s := r.h.desk.scan
+		if r.m.generation != first && s != nil && s.state == .Done && r.h.desk.snapshot != 0 {
+			return true
+		}
+		time.sleep(time.Millisecond)
+	}
+	return false
+}
+
+// wait_colour waits until the window is colouring by want.
+@(private = "file")
+wait_colour :: proc(r: ^Rig, want: view.Colouring) -> bool {
+	deadline := time.tick_now()._nsec + i64(30 * time.Second)
+	for r.m.colour != want && time.tick_now()._nsec < deadline {
+		if ui.inbox_pending(&r.h.inbox) {
+			take_answers(r)
+		} else {
+			time.sleep(time.Millisecond)
+		}
+	}
+	return r.m.colour == want
+}
+
 @(test)
 every_window_size_lays_out_without_a_clash :: proc(t: ^testing.T) {
 	root := fixture(t, "layout")
@@ -1833,8 +1878,8 @@ reclaim_offers_only_what_rebuilds_and_deletes_what_is_chosen :: proc(t: ^testing
 	press_and_hand_on(&r)
 	testing.expect(t, settle(&r, "135.2 kB in 1 folder chosen"))
 	confirm(t, &r, "Clean up", "Delete")
-	// The first delete left the same notice up, so it cannot say this one
-	// finished. The target leaving the list can; then the disk is checked.
+	// The first delete left its notice up until this one replaces the text.
+	// The target leaving the list can be seen either way; then the disk is checked.
 	testing.expect(t, settle(&r, RUST_TARGET, present = false), "target leaves the list")
 	testing.expect(t, settle(&r, "Deleted 1 folder."))
 	testing.expect(t, !ui.probe_tagged(&r.p, "Copy link to Leita"), "a second success does not offer the link again")
@@ -2592,6 +2637,54 @@ export_writes_a_report_of_each_format :: proc(t: ^testing.T) {
 	testing.expect_value(t, len(after), len(before) + 1)
 }
 
+// The first PDF starts the evaluation and leaves the dialog open. It does not
+// write a report or open the save dialog until Export is chosen again.
+@(test)
+a_first_pdf_starts_the_evaluation_and_does_not_save_yet :: proc(t: ^testing.T) {
+	root := fixture(t, "export_first")
+	defer os.remove_all(root)
+	reports := fmt.tprintf("%s-reports", root)
+	os.remove_all(reports)
+	testing.expect(t, os.make_directory(reports) == nil)
+	defer os.remove_all(reports)
+	r: Rig
+	rig_open(&r, root, reports = reports)
+	defer rig_close(&r)
+	testing.expect(t, settle(&r, "Done"))
+	stamp := fmt.tprintf("%s/first-use", r.own_data)
+	testing.expect(t, !os.exists(stamp), "opening does not start the evaluation")
+
+	testing.expect(t, choose(&r, "Export"), "the menu offers Export")
+	ui.probe_advance(&r.p, 20, 1.0 / 60)
+	testing.expect(t, ui.probe_tagged(&r.p, "Export report"))
+	testing.expect(t, ui.probe_click_top(&r.p, "Export"), "the dialog's Export")
+	press_and_hand_on(&r)
+	deadline := time.tick_now()._nsec + i64(30 * time.Second)
+	for !os.exists(stamp) && time.tick_now()._nsec < deadline {
+		if ui.inbox_pending(&r.h.inbox) {
+			take_answers(&r)
+		} else {
+			time.sleep(time.Millisecond)
+		}
+	}
+	testing.expect(t, os.exists(stamp), "PDF starts the evaluation")
+	testing.expect(t, settle(&r, "Pro trial"), "the window shows the open evaluation")
+	testing.expect(t, r.m.export_open, "the dialog stays open")
+	testing.expect(t, !r.m.export_picking, "the save dialog waits")
+	_, asked := ui.probe_picking(&r.p)
+	testing.expect(t, !asked, "opening the evaluation does not open the save dialog")
+	listed, _ := os.read_all_directory_by_path(reports, context.temp_allocator)
+	testing.expect_value(t, len(listed), 0)
+
+	testing.expect(t, ui.probe_click_top(&r.p, "Export"), "Export again asks where")
+	q, asked_again := ui.probe_picking(&r.p)
+	testing.expect(t, asked_again, "the save dialog opened")
+	testing.expect_value(t, q.kind, ui.Pick_Kind.Save)
+	testing.expect(t, r.m.export_picking)
+	listed, _ = os.read_all_directory_by_path(reports, context.temp_allocator)
+	testing.expect_value(t, len(listed), 0)
+}
+
 // The settings menu's Export opens a dialog for the format, then the save dialog in
 // the reports folder with a name for the target, filtered to the format; the
 // report goes where the person chose, over what was there, which the save
@@ -2608,6 +2701,7 @@ the_export_dialog_saves_a_report_where_chosen_and_offers_locate :: proc(t: ^test
 	testing.expect(t, os.write_entire_file(chosen, "an older report") == nil)
 	trial, kept := trial_data(t, root)
 	defer os.remove_all(trial)
+	open_evaluation(t, kept)
 	r: Rig
 	rig_open(&r, root, kept = kept, reports = reports)
 	defer rig_close(&r)
@@ -2673,6 +2767,7 @@ a_cancelled_save_dialog_exports_nothing :: proc(t: ^testing.T) {
 	defer os.remove_all(reports)
 	data, kept := trial_data(t, root)
 	defer os.remove_all(data)
+	open_evaluation(t, kept)
 	r: Rig
 	rig_open(&r, root, kept = kept, reports = reports)
 	defer rig_close(&r)
@@ -2752,6 +2847,7 @@ export_is_busy_until_it_is_saved_or_fails :: proc(t: ^testing.T) {
 
 	data, kept := trial_data(t, root)
 	defer os.remove_all(data)
+	open_evaluation(t, kept)
 	saves: Rig
 	rig_open(&saves, root, kept = kept, reports = reports)
 	export_once(t, &saves, "Saved report to ")
@@ -2789,8 +2885,10 @@ an_export_compares_with_the_scan_before :: proc(t: ^testing.T) {
 	}
 	defer os.remove_all(reports)
 	defer os.remove_all(kept)
+	history_path := fmt.tprintf("%s/history.db", kept)
+	open_evaluation(t, history_path)
 	r: Rig
-	rig_open(&r, root, fmt.tprintf("%s/history.db", kept), reports)
+	rig_open(&r, root, history_path, reports)
 	defer rig_close(&r)
 	testing.expect(t, settle(&r, "Done"))
 	// How the first scan read the place is the counters' tooltip's, not a line.
@@ -3349,11 +3447,14 @@ leita_activate_url_replaces_the_default :: proc(t: ^testing.T) {
 	testing.expect_value(t, activate_endpoint(explicit), explicit)
 }
 
-// For thirty days from when leita first ran here, Pro works without a licence.
-// After that the banner says the evaluation is over. Export still opens, on a
-// free CSV or JSON of this scan; a PDF is refused and says why. Colouring by
-// change opens the licence dialog. A line kept here is in use, and on a build
-// with no release stamp it does not turn Pro back on.
+// Opening the window does not start the evaluation. Change with nothing earlier
+// to compare does not either, and neither does a later ordinary rescan. Change
+// once an earlier scan can be read does, and for thirty days after that Pro
+// works without a licence. After that the banner says the evaluation is over.
+// Export still opens, on a free CSV or JSON of this scan; a PDF is refused and
+// says why. Colouring by change opens the licence dialog. A line kept here is
+// in use. A build that line covers stays Pro; one it does not still refuses a
+// PDF and colouring by change.
 @(test)
 reports_and_change_tracking_need_a_licence_after_the_trial :: proc(t: ^testing.T) {
 	root := fixture(t, "trial")
@@ -3369,17 +3470,34 @@ reports_and_change_tracking_need_a_licence_after_the_trial :: proc(t: ^testing.T
 	PDF_LOCKED :: "PDF and HTML reports need a licence now your Pro trial has ended. A CSV or JSON of this scan is still free."
 
 	{
-		// The first run starts the trial: both work, and nothing is said.
+		// Nothing earlier to compare: Change explains itself and does not start.
+		// An ordinary rescan still does not. Change once that first scan can be
+		// compared does, and then a PDF is written.
 		r: Rig
 		rig_open(&r, root, kept = kept, licence_key = s.pub[:])
 		defer rig_close(&r)
 		testing.expect(t, settle(&r, "Done"))
 		ui.probe_advance(&r.p, 10, 1.0 / 60)
+		stamp := fmt.tprintf("%s/first-use", data)
 		testing.expect(t, !ui.probe_tagged(&r.p, ENDED))
-		testing.expect(t, os.exists(fmt.tprintf("%s/first-use", data)))
+		testing.expect(t, !os.exists(stamp), "opening does not start the evaluation")
 		testing.expect(t, ui.probe_click(&r.p, "Change"))
+		press_and_hand_on(&r)
 		ui.probe_advance(&r.p, 10, 1.0 / 60)
-		testing.expect_value(t, r.m.colour, view.Colouring.Change)
+		testing.expect_value(t, r.m.colour, view.Colouring.Folder)
+		testing.expect(t, !os.exists(stamp), "Change with nothing earlier does not start the evaluation")
+		testing.expect(
+			t,
+			ui.probe_tagged(&r.p, "Scan this folder again, then choose Change to compare the two. That starts the Pro trial."),
+		)
+		testing.expect(t, rescan_settled(&r, root), "the rescan finished")
+		testing.expect(t, settle(&r, "An earlier scan of this folder is saved."), "the rescan kept an earlier one")
+		testing.expect_value(t, r.m.colour, view.Colouring.Folder)
+		testing.expect(t, !os.exists(stamp), "an ordinary rescan does not start the evaluation")
+		testing.expect(t, ui.probe_click(&r.p, "Change"))
+		press_and_hand_on(&r)
+		testing.expect(t, wait_colour(&r, .Change), "Change starts once an earlier scan can be compared")
+		testing.expect(t, os.exists(stamp), "that Change starts the evaluation")
 		testing.expect(t, choose(&r, "Export"))
 		ui.probe_advance(&r.p, 20, 1.0 / 60)
 		testing.expect(t, ui.probe_tagged(&r.p, "Export report"), "the export dialog opens")
@@ -3499,17 +3617,17 @@ reports_and_change_tracking_need_a_licence_after_the_trial :: proc(t: ^testing.T
 	defer rig_close(&r)
 	testing.expect(t, settle(&r, "Done"))
 	testing.expect(t, r.h.desk.licensed, "the line is in use")
-	testing.expect(
-		t,
-		!licence.pro_for_this_build(r.h.desk.licence),
-		"this build has no release stamp",
-	)
+	covered := licence.pro_for_this_build(r.h.desk.licence)
 	testing.expect(t, r.m.trial_seen && !ui.probe_tagged(&r.p, ENDED), "the dismissal remains after adding a licence")
 	testing.expect(t, ui.probe_click(&r.p, "Change"))
 	ui.probe_advance(&r.p, 20, 1.0 / 60)
-	testing.expect_value(t, r.m.colour, view.Colouring.Folder)
 	pdf_licensed := fmt.tprintf("%s-licensed.pdf", root)
 	defer os.remove(pdf_licensed)
+	if covered {
+		testing.expect_value(t, r.m.colour, view.Colouring.Change)
+	} else {
+		testing.expect_value(t, r.m.colour, view.Colouring.Folder)
+	}
 	send(
 		&r.h,
 		command.Command(
@@ -3520,8 +3638,84 @@ reports_and_change_tracking_need_a_licence_after_the_trial :: proc(t: ^testing.T
 			},
 		),
 	)
-	testing.expect(t, settle(&r, PDF_LOCKED), "and a PDF is still refused")
-	testing.expect(t, !os.exists(pdf_licensed), "and nothing is written")
+	if covered {
+		testing.expect_value(t, saved_as(&r, ".pdf"), pdf_licensed)
+		testing.expect(t, os.exists(pdf_licensed), "a covered release still writes a PDF")
+	} else {
+		testing.expect(t, settle(&r, PDF_LOCKED), "and a PDF is still refused")
+		testing.expect(t, !os.exists(pdf_licensed), "and nothing is written")
+	}
+}
+
+// A finished Free scan names the saved baseline and does not say the evaluation
+// ended. Change with nothing earlier does not start it. An ordinary rescan does
+// not either. Change once an earlier scan can be read starts it once and shows
+// the comparison. Desktop is 1100×700. The minimum layout is 480×360.
+@(test)
+a_fresh_scan_stays_free_until_a_real_comparison_and_is_pictured :: proc(t: ^testing.T) {
+	root := fixture(t, "pro-shot")
+	defer os.remove_all(root)
+	r: Rig
+	rig_open(&r, root)
+	defer rig_close(&r)
+	testing.expect(t, settle(&r, "Done"))
+	stamp := fmt.tprintf("%s/first-use", r.own_data)
+	NO_EARLIER :: "No earlier scan of this folder yet: the next scan will be compared with this one"
+	testing.expect(t, settle(&r, "This scan is saved."), "a finished Free scan says it was saved")
+	testing.expect(t, !os.exists(stamp), "opening does not start the evaluation")
+	testing.expect(t, !ui.probe_tagged(&r.p, "Your Pro trial has ended"))
+	testing.expect(t, ui.probe_tagged(&r.p, "Free"))
+	testing.expect_value(t, r.m.colour, view.Colouring.Folder)
+	testing.expect(t, !ui.probe_tagged(&r.p, NO_EARLIER))
+	testing.expect(t, render.headless_png(&r.hl, "/tmp/leita-pro-fresh-desktop.png"))
+	r.p.size = {480, 360}
+	ui.probe_frame(&r.p)
+	testing.expect(t, render.headless_png(&r.hl, "/tmp/leita-pro-fresh-narrow.png"))
+
+	r.p.size = {1100, 700}
+	ui.probe_frame(&r.p)
+	testing.expect(t, ui.probe_click(&r.p, "Change"))
+	press_and_hand_on(&r)
+	ui.probe_advance(&r.p, 10, 1.0 / 60)
+	testing.expect_value(t, r.m.colour, view.Colouring.Folder)
+	testing.expect(t, !os.exists(stamp), "Change with nothing earlier does not start the evaluation")
+	testing.expect(t, ui.probe_tagged(&r.p, "Free"))
+	testing.expect(t, !ui.probe_tagged(&r.p, NO_EARLIER))
+	testing.expect(
+		t,
+		ui.probe_tagged(&r.p, "Scan this folder again, then choose Change to compare the two. That starts the Pro trial."),
+	)
+
+	added := make([]byte, 2 << 20, context.temp_allocator)
+	testing.expect(t, os.write_entire_file(fmt.tprintf("%s/added.bin", root), added) == nil)
+	testing.expect(t, rescan_settled(&r, root), "the rescan finished")
+	testing.expect(t, settle(&r, "An earlier scan of this folder is saved."), "the rescan kept an earlier one")
+	testing.expect(t, !os.exists(stamp), "an ordinary rescan does not start the evaluation")
+	testing.expect_value(t, r.m.colour, view.Colouring.Folder)
+	testing.expect(t, ui.probe_tagged(&r.p, "Free"))
+
+	testing.expect(t, ui.probe_click(&r.p, "Change"))
+	press_and_hand_on(&r)
+	testing.expect(t, wait_colour(&r, .Change), "Change starts once an earlier scan can be compared")
+	testing.expect(t, os.exists(stamp), "that Change starts the evaluation once")
+	testing.expect(t, !ui.probe_tagged(&r.p, "Your Pro trial has ended"))
+	testing.expect(t, ui.probe_tagged(&r.p, "Pro trial"))
+	testing.expect(t, !ui.probe_tagged(&r.p, NO_EARLIER))
+	named := false
+	for name in ui.probe_names(&r.p) {
+		if strings.has_prefix(name, "Since ") {
+			named = true
+		}
+	}
+	testing.expect(t, named, "the comparison names the earlier scan")
+	// The refused Change explained itself. Let that notice leave before the
+	// picture, so the comparison is what the shot shows.
+	ui.probe_move(&r.p, 8, 8)
+	ui.probe_advance(&r.p, 400, 1.0 / 60)
+	testing.expect(t, render.headless_png(&r.hl, "/tmp/leita-pro-change-desktop.png"))
+	r.p.size = {480, 360}
+	ui.probe_frame(&r.p)
+	testing.expect(t, render.headless_png(&r.hl, "/tmp/leita-pro-change-narrow.png"))
 }
 
 // The settings menu's Language lists the languages by their own names; choosing one switches

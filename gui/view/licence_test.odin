@@ -61,10 +61,15 @@ no_licence_answer_is_locked_after_the_first_frame :: proc(t: ^testing.T) {
 	ui.probe_advance(&h.p, 10, 1.0 / 60)
 	testing.expect(t, c.m.export_open, "no licence still opens export")
 	testing.expect(t, !c.m.licence_open, "and not the licence dialog")
-	// A locked window keeps the format that was chosen: its Primary leads to Pro.
+	// No stored evaluation is not an ended trial: PDF stays selected, and Export
+	// does not save it or open the licence until the host has answered.
 	testing.expect_value(t, c.m.export_format, command.Export_Format.Pdf)
-	testing.expect(t, ui.probe_tagged(&h.p, "Get Pro…"), "the Primary of a locked PDF reads Get Pro")
-	testing.expect(t, ui.probe_tagged(&h.p, "Get Pro…"), "its Primary leads to Pro")
+	testing.expect(t, !ui.probe_tagged(&h.p, "Get Pro…"), "no stored evaluation is not an ended trial")
+	testing.expect(t, ui.probe_click_top(&h.p, "Export"))
+	ui.probe_advance(&h.p, 4, 1.0 / 60)
+	testing.expect(t, c.m.export_open, "the dialog stays open")
+	testing.expect(t, !c.m.export_picking, "a PDF is not saved before the host has answered")
+	testing.expect(t, !c.m.licence_open)
 
 	c.m.export_open = false
 	c.m.licence_open = false
@@ -562,7 +567,7 @@ a_failed_renewal_says_pro_is_off :: proc(t: ^testing.T) {
 a_locked_report_format_is_marked_and_leads_to_pro :: proc(t: ^testing.T) {
 	m: Model
 	h: render.Headless
-	licence_headless(&m, &h, {1000, 700}, query.Licence_Result{unlocked = false})
+	licence_headless(&m, &h, {1000, 700}, query.Licence_Result{unlocked = false, trial_begun = true})
 	defer model_destroy(&m)
 	defer render.headless_destroy(&h)
 	m.licence_open = false

@@ -893,7 +893,7 @@ a_locked_monitoring_dialog_offers_buy_and_one_warning :: proc(t: ^testing.T) {
 	defer monitor_close(&s)
 
 	p := &s.h.p
-	ui.probe_deliver(p, query.Licence{}, query.Licence_Result{})
+	ui.probe_deliver(p, query.Licence{}, query.Licence_Result{unlocked = false, trial_begun = true})
 	note := "Scans run only while ann is logged in."
 	watched := []query.Watched_Place{{place = "/project", every = .Daily}}
 	monitor_answer(&s, {on = false, scheduler = "systemd", note = note, watched = watched, webhooks = two_hooks[:1]})
@@ -929,6 +929,24 @@ a_locked_monitoring_dialog_offers_buy_and_one_warning :: proc(t: ^testing.T) {
 	testing.expect(t, !disabled_in(said, "switch", "Scheduled scans"), "a running monitor can be turned off")
 }
 
+// Before an evaluation is stored the dialog stays usable. Turning scans on is
+// the explicit Pro action; the host starts the evaluation from that command.
+@(test)
+a_monitoring_dialog_stays_usable_before_the_evaluation_starts :: proc(t: ^testing.T) {
+	s: Monitor_Rig
+	monitor_open(&s)
+	defer monitor_close(&s)
+
+	p := &s.h.p
+	ui.probe_deliver(p, query.Licence{}, query.Licence_Result{unlocked = false})
+	monitor_answer(&s, {on = false, scheduler = "systemd"})
+	ui.probe_advance(p, 20, 1.0 / 60)
+	testing.expect(t, !ui.probe_tagged(p, tr(.Monitoring_Locked_Short)), "a fresh evaluation is not over")
+	testing.expect(t, !s.m.licence_open)
+	said := ui.probe_semantics(p, context.temp_allocator)
+	testing.expect(t, !disabled_in(said, "switch", "Scheduled scans"), "the switch can start monitoring")
+}
+
 // The field starts with the place scanned now, unless the dialog is locked: its
 // disabled field would hold a hint-grey place nobody typed.
 @(test)
@@ -946,7 +964,7 @@ the_watch_field_is_prefilled_only_when_it_can_be_used :: proc(t: ^testing.T) {
 		render.headless_init(&s.h, view, &s.m, {1000, 700}, fonts)
 		p := &s.h.p
 		ui.probe_deliver(p, query.Progress{}, query.Progress_Result{generation = 1, state = .Scanning, target = "/top"})
-		ui.probe_deliver(p, query.Licence{}, query.Licence_Result{unlocked = !locked})
+		ui.probe_deliver(p, query.Licence{}, query.Licence_Result{unlocked = !locked, trial_begun = locked})
 		ui.probe_advance(p, 3, 1.0 / 60)
 		monitor_show(&s.m, &query.Progress_Result{target = "/top"})
 		monitor_answer(&s, {on = false, scheduler = "systemd"})

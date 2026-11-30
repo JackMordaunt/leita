@@ -70,16 +70,17 @@ mode_switch :: proc(gtx: ^ui.Ctx, m: ^Model, compact := false) {
 // colour_switch is the segmented control that picks what the colours say.
 @(private)
 colour_switch :: proc(gtx: ^ui.Ctx, m: ^Model, compact := false) {
-	// In Colouring's order, as the modes are. Change is paid for: while it is
-	// locked its segment wears the lock Export's PDF and HTML wear.
+	// In Colouring's order, as the modes are. Change wears a lock once an
+	// evaluation is stored and over. Before one has started the segment is how
+	// it starts, and it is not selected until Pro is open.
+	ended := trial_ended(gtx, m)
 	colourings := [?]primer.Segment {
 		{label = tr(.Colour_Folder), icon = .File_Directory, tooltip = tr(.Coloured_By_Folder)},
 		{label = tr(.Colour_Type), icon = .File},
-		{label = tr(.Colour_Change), icon = .Diff if unlocked(gtx, m) else .Lock},
+		{label = tr(.Colour_Change), icon = .Lock if ended else .Diff},
 	}
 	#assert(len(colourings) == len(Colouring))
-	// The trial can end while leita is coloured by change.
-	if m.colour == .Change && !unlocked(gtx, m) {
+	if m.colour == .Change && ended {
 		m.colour = .Folder
 	}
 	at := int(m.colour)
@@ -91,10 +92,16 @@ colour_switch :: proc(gtx: ^ui.Ctx, m: ^Model, compact := false) {
 		size = .Small,
 		hide_labels = compact,
 	) {
-		if Colouring(at) == .Change && !unlocked(gtx, m) {
-			licence_show(m, msg.Msg.Change_Locked)
-		} else {
-			m.colour = Colouring(at)
+		picked := Colouring(at)
+		switch {
+		case picked != .Change:
+			m.colour = picked
+			m.pro_intent = .None
+		case !change_open(gtx, m):
+			ask_change(gtx, m)
+		case:
+			m.colour = .Change
+			m.pro_intent = .None
 		}
 	}
 }

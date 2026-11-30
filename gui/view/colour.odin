@@ -228,7 +228,9 @@ lines_of :: proc(widths: []f32, width: f32) -> int {
 
 /*
 legend_row shows the interactive type chips or the change scale. Folder
-colouring needs no key; its explanation is on the folder control's tooltip.
+colouring leaves the row empty: that is the chart room the type chips take,
+and the saved-scan cue sits in the status line instead. This row does not say
+what changed: deltas and the Since menu are the change scale's.
 */
 @(private)
 legend_row :: proc(gtx: ^ui.Ctx, m: ^Model) {
@@ -249,6 +251,38 @@ legend_row :: proc(gtx: ^ui.Ctx, m: ^Model) {
 	case .Change:
 		change_legend(gtx, m)
 	}
+}
+
+// baseline_cue is the status line's note for a finished folder-coloured scan:
+// that it was saved, that an earlier one is kept, or why Change was refused.
+// Empty while a scan is still running. A snapshot that is listed but did not
+// load is not described as no earlier scan.
+@(private)
+baseline_cue :: proc(gtx: ^ui.Ctx, m: ^Model) -> string {
+	if m.colour != .Folder {
+		return ""
+	}
+	if note, ok := m.compare_note.?; ok {
+		return tr(note)
+	}
+	prog, _ := ui.need(gtx, query.Progress{}, query.Progress_Result)
+	if prog == nil || prog.state != .Done {
+		return ""
+	}
+	h, _ := ui.need(gtx, query.History{generation = m.generation}, query.History_Result)
+	if h == nil || h.generation != m.generation || !h.ready {
+		return ""
+	}
+	if !h.kept {
+		return tr(.Not_Kept)
+	}
+	if len(h.snapshots) == 0 {
+		return tr(.Baseline_Saved)
+	}
+	if h.failed {
+		return tr(.Earlier_Unreadable)
+	}
+	return tr(.Earlier_Saved)
 }
 
 // CHIP_PAD is the space either side of a chip's swatch and name, inside its pill.

@@ -274,6 +274,7 @@ History_Result :: struct {
 	ready:      bool, // the scan is finished, and kept
 	snapshots:  []Snapshot, // the earlier ones, newest first
 	compared:   Snapshot, // the one compared with; id 0 for none
+	failed:     bool, // an earlier snapshot is listed but could not be read
 }
 
 // Reclaim is what can be deleted under a directory to free space without losing
@@ -364,7 +365,8 @@ Licence_Result :: struct {
 	can_refresh:     bool, // a receipt key is kept; an explicit refresh can exchange it
 	refresh_current: bool, // the last refresh added no coverage; existing rights stay
 	unlocked:        bool, // Pro works: this build's paid-through grant, or the evaluation
-	trial_left:      int, // whole days of the trial left, 0 once it is over
+	trial_left:      int, // whole days of an open evaluation, 0 when none has started or it is over
+	trial_begun:     bool, // an evaluation is stored: open or over. False when none has started.
 	// The last licence offered (command.Add_Licence): offered moves on with each,
 	// and problem says why it was not taken, "" when it was.
 	offered:         u32,

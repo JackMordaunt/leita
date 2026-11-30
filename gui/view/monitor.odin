@@ -128,7 +128,7 @@ monitor_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 	if m.settings_open && !m.monitor_drawn {
 		return
 	}
-	locked := !unlocked(gtx, m)
+	locked := trial_ended(gtx, m)
 	if !m.monitor_drawn && ui.text_string(&m.watch_text) == "" && !locked {
 		prog, _ := ui.need(gtx, query.Progress{}, query.Progress_Result)
 		if prog != nil {

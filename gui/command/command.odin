@@ -58,6 +58,7 @@ Command :: union {
 	Automatic_Checks,
 	Dismiss_Update,
 	Dismiss_Trial,
+	Begin_Trial,
 	Dismiss_Recommend,
 	Add_Webhook,
 	Remove_Webhook,
@@ -66,6 +67,12 @@ Command :: union {
 
 // Dismiss_Trial remembers dismissal of the trial-ended notice.
 Dismiss_Trial :: struct {}
+
+// Begin_Trial starts the Pro evaluation when none is stored. The view sends it
+// for Change and for a PDF or HTML report. It does not write a report and does
+// not open a file dialog. A covered paid build and an evaluation already stored
+// are left as they are.
+Begin_Trial :: struct {}
 
 // Dismiss_Recommend remembers that the product-link offer was dismissed.
 // The offer is also recorded when it is first made, so it happens once.

@@ -74,7 +74,9 @@ Activated :: struct {
 licence_open :: proc(d: ^Desk, path: string, key: []byte, activate_url: string) {
 	d.licence_path = strings.clone(path)
 	d.activate_url = strings.clone(activate_endpoint(activate_url))
-	d.first_use = licence.first_use(
+	// Reading does not start the evaluation. A stamp already stored is kept,
+	// including one copied from the other place. Nothing stored stays None.
+	d.first_use, d.evaluation = licence.evaluation_read(
 		licence.path_beside(path, context.temp_allocator, licence.FIRST_USE),
 		settings.trial_ledger(d.settings),
 		time.now(),
@@ -387,11 +389,33 @@ take_activation :: proc(d: ^Desk, a: ^Activated) {
 	}
 }
 
+// begin_evaluation starts a missing evaluation for an explicit Pro action.
+// A build this licence already covers is not stamped. An evaluation that is
+// open or over is not restarted. There is no network.
+begin_evaluation :: proc(d: ^Desk) {
+	if d.licensed && licence.pro_for_this_build(d.licence) {
+		return
+	}
+	if d.evaluation != .None {
+		return
+	}
+	d.first_use, d.evaluation = licence.evaluation_begin(
+	//review:ignore odin-allocator-parameter the path is temporary, as everywhere in this file; nothing it builds is kept
+		licence.path_beside(d.licence_path, context.temp_allocator, licence.FIRST_USE),
+		settings.trial_ledger(d.settings),
+		time.now(),
+	)
+}
+
 licence_answer :: proc(d: ^Desk) -> query.Licence_Result {
 	now := time.now()
 	grant := licence.Licence{}
 	if d.licensed {
 		grant = d.licence
+	}
+	left := 0
+	if d.evaluation == .Open {
+		left = licence.days_left(d.first_use, now)
 	}
 	r := query.Licence_Result {
 		licensed        = d.licensed,
@@ -400,7 +424,8 @@ licence_answer :: proc(d: ^Desk) -> query.Licence_Result {
 		refresh_current = d.licence_current,
 		offered         = d.licence_offered,
 		unlocked        = licence.entitled_to_pro(grant, d.first_use, now),
-		trial_left      = licence.days_left(d.first_use, now),
+		trial_left      = left,
+		trial_begun     = d.evaluation != .None,
 		problem         = d.licence_problem,
 		renewal         = d.licence_renewal,
 	}

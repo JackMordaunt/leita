@@ -55,7 +55,7 @@ import "jm:stream"
 import "jm:ui"
 
 import "../../history"
-import "../../licence"
+import lic "../../licence"
 import "../../ntfs"
 import "../../reclaim"
 import "../../scan"
@@ -192,6 +192,7 @@ Desk :: struct {
 	history_wanted:      string, // owned: the store History last tried to open
 	snapshot:            i64,
 	compared:            query.Snapshot,
+	earlier_failed:      bool, // an earlier snapshot is kept but could not be read
 	was:                 map[u32]u64,
 	// What the person chose, kept between runs (settings.odin); nil when not.
 	settings:            ^settings.Store,
@@ -208,7 +209,7 @@ Desk :: struct {
 	// receipt key to exchange once the answer port exists. receipt_pending is
 	// the key of the exchange under way. refreshing is that automatic exchange,
 	// as against one the window asked for. licence_renewal is why it failed.
-	licence:             licence.Licence,
+	licence:             lic.Licence,
 	licensed:            bool,
 	licence_path:        string,
 	licence_key:         []byte, // the caller's, or nil for the keys built in
@@ -266,8 +267,9 @@ Desk :: struct {
 	// automatic-check choice. Checks stay off until the process ends. The
 	// stored choice is what the next launch reads.
 	update_save_failed:  bool,
-	// When leita first ran here, the start of the evaluation (licence.first_use).
+	// When the evaluation began, and whether one is stored. None writes nothing.
 	first_use:           time.Time,
+	evaluation:          lic.Evaluation,
 	// Searching (search.odin): each live Search need's finding, each pass out
 	// on the workers by the finding it is for (nil once halted), the workers,
 	// the port passes come back through, and what describing a hit works in.
@@ -404,10 +406,10 @@ init :: proc(
 	}
 	msg.init(h.desk.words, .English)
 	history_open(&h.desk, kept)
-	settings_open(&h.desk, licence.path_beside(kept, context.temp_allocator, settings.FILE))
+	settings_open(&h.desk, lic.path_beside(kept, context.temp_allocator, settings.FILE))
 	licence_open(
 		&h.desk,
-		licence.path_beside(kept, context.temp_allocator),
+		lic.path_beside(kept, context.temp_allocator),
 		licence_key,
 		activate_url,
 	)
@@ -840,6 +842,9 @@ desk_step :: proc(d: ^Desk, v: Desk_In) {
 		case command.Dismiss_Trial:
 			remember_trial_dismissal(d)
 			answer_all(d)
+		case command.Begin_Trial:
+			begin_evaluation(d)
+			answer_all(d)
 		case command.Dismiss_Recommend:
 			remember_recommend_offered(d)
 			answer_all(d)
@@ -949,6 +954,7 @@ trace :: proc(d: ^Desk, what: string, sent: Sent_Command) {
 scan_begin :: proc(d: ^Desk, path: string, cut := false) {
 	d.generation += 1
 	d.snapshot, d.compared = 0, {}
+	d.earlier_failed = false
 	clear(&d.was)
 	s := new(Scan)
 	d.scan = s

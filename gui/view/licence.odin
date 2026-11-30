@@ -27,6 +27,15 @@ A stored line that no longer verifies is exchanged once more.
 BUY_URL :: "https://mordaunt.dev/leita/buy"
 UPDATES_URL :: BUY_URL + "/#updates"
 
+// Pro_Intent is a paid action asked while Pro was not open. None is nothing
+// waiting. Change selects colouring by change once Pro is open. Report reopens
+// the export dialog on the format already chosen and does not write a file.
+Pro_Intent :: enum {
+	None,
+	Change,
+	Report,
+}
+
 // licence_item is the settings menu's Licence, named for the licence leita runs
 // under. Returns true on the frame it is chosen.
 @(private)
@@ -63,6 +72,108 @@ unlocked :: proc(gtx: ^ui.Ctx, m: ^Model) -> bool {
 		return !m.drawn
 	}
 	return r.unlocked
+}
+
+// trial_ended is an evaluation that is stored and no longer open. Before the
+// host has answered, and when none has started, the paid controls stay usable:
+// using one is what starts the evaluation.
+@(private)
+trial_ended :: proc(gtx: ^ui.Ctx, m: ^Model) -> bool {
+	r, _ := ui.need(gtx, query.Licence{}, query.Licence_Result)
+	if r == nil {
+		return false
+	}
+	return r.trial_begun && !r.unlocked
+}
+
+// change_open is colouring by change being available: the host has answered and
+// Pro is open. Before that answer the segment does not select it.
+@(private)
+change_open :: proc(gtx: ^ui.Ctx, m: ^Model) -> bool {
+	r, _ := ui.need(gtx, query.Licence{}, query.Licence_Result)
+	return r != nil && r.unlocked
+}
+
+// ask_change remembers colouring by change. An evaluation that is over opens
+// the licence dialog so a later activation can select it. One that has not
+// started begins only when an earlier snapshot of this scan can be read:
+// saving the first scan, or choosing Change with nothing usable to compare,
+// does not start it and does not switch colour. A paid or already-open
+// evaluation never reaches here.
+@(private)
+ask_change :: proc(gtx: ^ui.Ctx, m: ^Model) {
+	r, _ := ui.need(gtx, query.Licence{}, query.Licence_Result)
+	if r == nil {
+		return
+	}
+	if r.trial_begun {
+		if !r.unlocked {
+			m.pro_intent = .Change
+			m.pro_intent_scan = m.generation
+			licence_show(m, msg.Msg.Change_Locked)
+		}
+		return
+	}
+	why, ready := compare_readiness(gtx, m)
+	if !ready {
+		m.pro_intent = .None
+		m.compare_note = why
+		primer.toast_push(&m.toasts, tr(why), .Warning)
+		return
+	}
+	m.compare_note = nil
+	m.pro_intent = .Change
+	m.pro_intent_scan = m.generation
+	ui.command(gtx, command.Command(command.Begin_Trial{}))
+}
+
+// compare_readiness says whether this scan can be compared with an earlier one
+// that loaded. A listed snapshot whose body did not load is not "no earlier
+// scan", and it is not a reason to start the evaluation.
+@(private)
+compare_readiness :: proc(gtx: ^ui.Ctx, m: ^Model) -> (why: msg.Msg, ready: bool) {
+	h, _ := ui.need(gtx, query.History{generation = m.generation}, query.History_Result)
+	if h == nil || h.generation != m.generation || !h.ready {
+		return .Change_Needs_Scan, false
+	}
+	if !h.kept {
+		return .Not_Kept, false
+	}
+	if h.compared.id != 0 && !h.failed {
+		return .None, true
+	}
+	// A listed snapshot that did not load is not "no earlier scan".
+	if h.failed || len(h.snapshots) > 0 {
+		return .Earlier_Unreadable, false
+	}
+	return .Change_Needs_Scan, false
+}
+
+// resume_pro_intent applies a remembered action once Pro is open on the same
+// scan. A report reopens its dialog and does not write a file or open the save
+// dialog. A changed scan forgets the action before this runs.
+@(private)
+resume_pro_intent :: proc(gtx: ^ui.Ctx, m: ^Model) {
+	if m.pro_intent == .None {
+		return
+	}
+	r, _ := ui.need(gtx, query.Licence{}, query.Licence_Result)
+	if r == nil || !r.unlocked {
+		return
+	}
+	if m.pro_intent_scan != m.generation {
+		m.pro_intent = .None
+		return
+	}
+	switch m.pro_intent {
+	case .None:
+	case .Change:
+		m.colour = .Change
+	case .Report:
+		m.export_open = true
+		m.export_picking = false
+	}
+	m.pro_intent = .None
 }
 
 // licence_dialog is the licence: whose it is, and a field to give leita another.
@@ -318,6 +429,12 @@ licence_dialog :: proc(gtx: ^ui.Ctx, m: ^Model) {
 	if close {
 		m.licence_open = false
 	}
+	// This runs only when the dialog was open at the start of the frame, so a
+	// false flag now is a dismiss. Replace mode closes `shown`, not this, and
+	// keeps a waiting action.
+	if !m.licence_open {
+		m.pro_intent = .None
+	}
 	if back || (replacing && !shown) {
 		m.licence_replace = false
 		m.licence_answered = false
@@ -447,7 +564,7 @@ licence_notices :: proc(gtx: ^ui.Ctx, m: ^Model) {
 		return
 	}
 	renewal := r.renewal != "" && !r.licensed
-	trial := !r.unlocked
+	trial := r.trial_begun && !r.unlocked
 	for &item in m.toasts.items {
 		if item.id == m.renewal_toast && !renewal {
 			primer.toast_dismiss(&m.toasts, item.id)

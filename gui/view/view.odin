@@ -262,6 +262,9 @@ Model :: struct {
 	licence_answered: bool,
 	licence_refreshing: bool, // a saved-key refresh preserves any draft in the key field
 	licence_why:      Maybe(msg.Msg), // why a paid feature opened it, nil for none
+	pro_intent:       Pro_Intent, // a paid action waiting until Pro is open
+	pro_intent_scan:  u32, // the scan that action was asked on
+	compare_note:     Maybe(msg.Msg), // why Change was refused, until the next scan
 	trial_seen:       bool, // the trial notice was dismissed
 	renewal_seen:     bool, // the renewal notice was dismissed, until leita next starts
 	trial_toast:      int,
@@ -426,7 +429,10 @@ view :: proc(gtx: ^ui.Ctx, user: rawptr) {
 		m.trash_node, m.trash_bytes = 0, 0
 		clear(&m.reclaim_pick)
 		forget_history(m)
+		m.pro_intent = .None
+		m.compare_note = nil
 	}
+	resume_pro_intent(gtx, m)
 	walk_history(gtx, m, prog)
 	name_window(gtx, m, prog)
 	// Last frame's hovered row is this frame's to show; a change needs the frame
@@ -1377,7 +1383,15 @@ state_line :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
 		append(&metrics, Metric{trf(gtx, .Count_Available, human.bytes(free)), tr(.Tip_Free)})
 	}
 	append(&metrics, Metric{trf(gtx, .Count_Seconds, fmt.tprintf("%.1f", prog.seconds)), tr(.Tip_Elapsed)})
-	room := max(0, gtx.viewport.x - 2 * PAD - state_width - (8 if state_width > 0 else 0) - (32 if len(msgs) > 0 else 0) - f32(len(metrics) - 1) * 8)
+	// The saved-scan cue shares this bar, so folder colouring does not grow a
+	// legend row and the chart keeps the room the type chips take.
+	cue := baseline_cue(gtx, m)
+	cue_room := f32(0)
+	if cue != "" {
+		cap := max(f32(64), gtx.viewport.x * 0.46)
+		cue_room = min(text_width(gtx, cue, .Small), cap)
+	}
+	room := max(0, gtx.viewport.x - 2 * PAD - state_width - (8 if state_width > 0 else 0) - (32 if len(msgs) > 0 else 0) - f32(len(metrics) - 1) * 8 - cue_room - (8 if cue_room > 0 else 0))
 	total: f32
 	for metric in metrics {
 		total += text_width(gtx, metric.label)
@@ -1387,6 +1401,12 @@ state_line :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
 		if ui.stack(gtx) {
 			primer.truncate(gtx, metric.label, max_width = width, inline = true, color = primer.color(.Fg_Color_Muted))
 			primer.tooltip(gtx, strings.concatenate({metric.label, "\n", metric.tip}, gtx.allocator), ui.last_widget(gtx))
+		}
+	}
+	if cue != "" {
+		if ui.stack(gtx) {
+			primer.truncate(gtx, cue, max_width = cue_room, inline = true, size = .Small, color = primer.color(.Fg_Color_Muted))
+			primer.tooltip(gtx, cue, ui.last_widget(gtx))
 		}
 	}
 	ui.flexible(gtx, 1)
@@ -1905,7 +1925,7 @@ listing :: proc(gtx: ^ui.Ctx, m: ^Model) {
 				primer.text(gtx, tr(.Listing_Empty), color = primer.color(.Fg_Color_Muted))
 			}
 			for e in r.entries {
-				if entry(gtx, m, e, r.bytes, r.compared, rings) {
+				if entry(gtx, m, e, r.bytes, r.compared && m.colour == .Change, rings) {
 					open(m, e.node)
 				}
 			}
@@ -2068,7 +2088,7 @@ largest :: proc(gtx: ^ui.Ctx, m: ^Model) {
 					// The path starts under the icon, where the name's button
 					// starts its contents, not at the button's edge.
 					ui.inset(gtx, {left = tok.CONTROL_SMALL_PADDING_INLINE_CONDENSED})
-					file_line(gtx, m, f, r.compared, note)
+					file_line(gtx, m, f, r.compared && m.colour == .Change, note)
 				}
 			}
 		}

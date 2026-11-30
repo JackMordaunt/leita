@@ -43,6 +43,12 @@ export :: proc(d: ^Desk, c: command.Export) {
 	if d.licensed {
 		grant = d.licence
 	}
+	if !report.basic_export(FORMATS[c.format]) && d.evaluation == .None {
+		begin_evaluation(d)
+		if d.licensed {
+			grant = d.licence
+		}
+	}
 	pro := licence.entitled_to_pro(grant, d.first_use, time.now())
 	if !pro && !report.basic_export(FORMATS[c.format]) {
 		tell(d, true, .Reports_Locked)
@@ -71,13 +77,19 @@ export :: proc(d: ^Desk, c: command.Export) {
 	if d.licensed {
 		opt.licensee = d.licence.licensee
 	}
+	attached := false
 	if pro && d.compared.id != 0 && d.history != nil {
 		if then, err := history.load(d.history, d.compared.id, context.temp_allocator);
 		   err == nil {
 			opt.previous = report.Snapshot{time.unix(d.compared.taken, 0), then}
+			attached = true
+		} else {
+			d.earlier_failed = true
 		}
-	} else if !pro && d.compared.id != 0 {
-		// The scan is kept either way. The file must not say there was none.
+	}
+	// A free report, and one whose earlier snapshot would not load, says the
+	// earlier scan is kept. It does not say there was none, and it invents no delta.
+	if !attached && (d.compared.id != 0 || d.earlier_failed) {
 		opt.earlier_kept = true
 	}
 	if _, comparing := opt.previous.?;

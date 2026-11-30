@@ -220,6 +220,9 @@ set_monitoring :: proc(d: ^Desk, c: command.Monitoring) {
 		return
 	}
 	if !unlocked(d) {
+		begin_evaluation(d)
+	}
+	if !unlocked(d) {
 		monitor_settle(d, say(d, .Monitoring_Locked))
 		return
 	}
@@ -243,14 +246,17 @@ watch :: proc(d: ^Desk, c: ^command.Watch) {
 		monitor_settle(d, say(d, .Monitor_Unkept))
 		return
 	}
-	if !unlocked(d) {
-		monitor_settle(d, say(d, .Monitoring_Locked))
-		return
-	}
 	path := strings.trim_space(command.text_of(&c.path))
 	place := monitor.place_of(path)
 	if path == "" || !os.exists(place) {
 		monitor_settle(d, say(d, .Monitor_Not_There, path))
+		return
+	}
+	if !unlocked(d) {
+		begin_evaluation(d)
+	}
+	if !unlocked(d) {
+		monitor_settle(d, say(d, .Monitoring_Locked))
 		return
 	}
 	every := settings.Frequency(c.every) if int(c.every) < len(settings.Frequency) else .Daily

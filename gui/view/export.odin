@@ -96,9 +96,10 @@ export_dialog :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
 		return
 	}
 	cancel, export := false, false
-	locked := !unlocked(gtx, m)
-	// A PDF or HTML report needs Pro: with one chosen, the Primary leads there.
-	needs_pro := locked && !basic_export(m.export_format)
+	// A lock and Get Pro only once an evaluation is stored and over. Before
+	// that, Export on PDF or HTML starts it and leaves this dialog open.
+	ended := trial_ended(gtx, m)
+	needs_pro := ended && !basic_export(m.export_format)
 	buttons := [2]primer.Dialog_Button {
 		{content = tr(.Cancel), clicked = &cancel},
 		{content = tr(.Get_Pro) if needs_pro else tr(.Export), type = .Primary, clicked = &export},
@@ -115,8 +116,8 @@ export_dialog :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
 		ui.column(gtx, gap = 16, align = .Start)
 		// In Export_Format's order: the selected segment's index is the format.
 		formats := [?]primer.Segment {
-			{label = "PDF", icon = .Lock if locked else .None},
-			{label = "HTML", icon = .Lock if locked else .None},
+			{label = "PDF", icon = .Lock if ended else .None},
+			{label = "HTML", icon = .Lock if ended else .None},
 			{label = "CSV"},
 			{label = "JSON"},
 		}
@@ -151,16 +152,33 @@ export_dialog :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
 	}
 	if cancel {
 		m.export_open = false
+		m.pro_intent = .None
 	}
 	if export {
-		// PDF and HTML are Pro. Refusing here, before the save dialog, is what
-		// the person sees; the host refuses the same command if it arrives anyway.
-		if needs_pro {
-			m.export_open = false
-			licence_show(m, msg.Msg.Reports_Locked)
-			return
+		// PDF and HTML are Pro. The save dialog waits until the next explicit
+		// Export, after the evaluation is open. The host refuses the same
+		// command if it arrives anyway.
+		if !basic_export(m.export_format) {
+			r, _ := ui.need(gtx, query.Licence{}, query.Licence_Result)
+			if r == nil {
+				return
+			}
+			if !r.trial_begun {
+				m.pro_intent = .Report
+				m.pro_intent_scan = m.generation
+				ui.command(gtx, command.Command(command.Begin_Trial{}))
+				return
+			}
+			if !r.unlocked {
+				m.pro_intent = .Report
+				m.pro_intent_scan = m.generation
+				m.export_open = false
+				licence_show(m, msg.Msg.Reports_Locked)
+				return
+			}
 		}
 		m.export_open = false
+		m.pro_intent = .None
 		m.export_picking = true
 		name := strings.concatenate(
 			{files.report_stem(prog.target, time.now()), command.EXTENSIONS[m.export_format]},
@@ -168,6 +186,12 @@ export_dialog :: proc(gtx: ^ui.Ctx, m: ^Model, prog: ^query.Progress_Result) {
 		)
 		filter := [1]ui.Pick_Filter{format_filter(m.export_format)}
 		ui.pick_save(gtx, EXPORT_PICK, name, prog.reports, filter[:])
+	}
+	// A dismiss that is not the hand-off to the licence forgets a waiting report.
+	// The early returns above keep it when Export starts the evaluation or opens
+	// the licence.
+	if !m.export_open && m.pro_intent == .Report && !m.licence_open {
+		m.pro_intent = .None
 	}
 }
 

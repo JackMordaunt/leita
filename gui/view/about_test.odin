@@ -374,7 +374,7 @@ about_says_disk_work_stays_free :: proc(t: ^testing.T) {
 
 	testing.expect(t, choose(&h.p, &m, "About Leita"))
 	ui.probe_advance(&h.p, 10, 1.0 / 60)
-	ui.probe_deliver(&h.p, query.Licence{}, query.Licence_Result{unlocked = false})
+	ui.probe_deliver(&h.p, query.Licence{}, query.Licence_Result{unlocked = false, trial_begun = true})
 	ui.probe_advance(&h.p, 2, 1.0 / 60)
 	testing.expect(
 		t,

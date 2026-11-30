@@ -48,7 +48,7 @@ LONG_NAMED :: Target {
 // it is held under.
 @(private = "file")
 monitor_says :: proc(r: ^Narrow_Rig, answer: query.Monitor_Result, unlocked := true) {
-	ui.probe_deliver(&r.h.p, query.Licence{}, query.Licence_Result{unlocked = unlocked})
+	ui.probe_deliver(&r.h.p, query.Licence{}, query.Licence_Result{unlocked = unlocked, trial_begun = !unlocked})
 	ui.probe_deliver(&r.h.p, query.Monitor{}, answer)
 }
 
@@ -151,7 +151,7 @@ fit_states := [?]Fit_State {
 		}},
 	{"Export", proc(m: ^Model) {m.export_open = true}, nil},
 	{"Export locked", proc(m: ^Model) {m.export_open = true}, proc(r: ^Narrow_Rig) {
-			ui.probe_deliver(&r.h.p, query.Licence{}, query.Licence_Result{unlocked = false})
+			ui.probe_deliver(&r.h.p, query.Licence{}, query.Licence_Result{unlocked = false, trial_begun = true})
 		}},
 	{"Rename", proc(m: ^Model) {aim(m, LONG_NAMED); m.rename_open = true}, nil},
 	{"Trash", proc(m: ^Model) {aim(m, LONG_NAMED); m.trash_open = true}, nil},
@@ -159,7 +159,7 @@ fit_states := [?]Fit_State {
 			ui.probe_deliver(&r.h.p, query.Licence{}, query.Licence_Result{trial_left = 30, unlocked = true})
 		}},
 	{"Licence ended", proc(m: ^Model) {licence_show(m)}, proc(r: ^Narrow_Rig) {
-			ui.probe_deliver(&r.h.p, query.Licence{}, query.Licence_Result{unlocked = false})
+			ui.probe_deliver(&r.h.p, query.Licence{}, query.Licence_Result{unlocked = false, trial_begun = true})
 		}},
 	{"Licence licensed", proc(m: ^Model) {licence_show(m)}, proc(r: ^Narrow_Rig) {
 			ui.probe_deliver(&r.h.p, query.Licence{}, query.Licence_Result{licensed = true, unlocked = true, licensee = "Ada Lovelace", tier = "Professional", order = "ord_7", issued = "2026-10-19T12:00:00Z", paid_through = "2027-10-19T00:00:00Z", release_at = "2026-10-01T00:00:00Z", build_covered = true})
@@ -171,10 +171,10 @@ fit_states := [?]Fit_State {
 	// was refused, and a renewal that failed.
 	{"Licence ended with a refused key", proc(m: ^Model) {licence_show(m, .Reports_Locked); m.licence_answered = true}, proc(r: ^Narrow_Rig) {
 			ui.text_set(&r.m.licence_text, "FIXTURE-KEY")
-			ui.probe_deliver(&r.h.p, query.Licence{}, query.Licence_Result{unlocked = false, offered = 1, problem = "Leita could not reach the licence server. Check the connection, or open the licence file from your receipt instead."})
+			ui.probe_deliver(&r.h.p, query.Licence{}, query.Licence_Result{unlocked = false, trial_begun = true, offered = 1, problem = "Leita could not reach the licence server. Check the connection, or open the licence file from your receipt instead."})
 		}},
 	{"Licence renewal failed", proc(m: ^Model) {licence_show(m)}, proc(r: ^Narrow_Rig) {
-			ui.probe_deliver(&r.h.p, query.Licence{}, query.Licence_Result{unlocked = false, renewal = "the licence server could not be reached"})
+			ui.probe_deliver(&r.h.p, query.Licence{}, query.Licence_Result{unlocked = false, trial_begun = true, renewal = "the licence server could not be reached"})
 		}},
 }
 

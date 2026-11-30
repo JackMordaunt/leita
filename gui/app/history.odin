@@ -112,6 +112,7 @@ keep :: proc(d: ^Desk) {
 compare :: proc(d: ^Desk, id: i64) {
 	clear(&d.was)
 	d.compared = {}
+	d.earlier_failed = false
 	s := d.scan
 	top, ok := u32(0), false
 	if s != nil {
@@ -133,6 +134,7 @@ compare :: proc(d: ^Desk, id: i64) {
 	if err != nil {
 		fmt.eprintln("leita: could not read the snapshot:", err)
 		d.compared = {}
+		d.earlier_failed = true
 		return
 	}
 	if bytes, found := then[""]; found {
@@ -175,6 +177,7 @@ history_answer :: proc(d: ^Desk, q: query.History) -> query.History_Result {
 		kept       = d.history != nil,
 		ready      = d.snapshot != 0,
 		compared   = d.compared,
+		failed     = d.earlier_failed,
 	}
 	s := d.scan
 	top, ok := u32(0), false
