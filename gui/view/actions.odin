@@ -246,6 +246,10 @@ entry_menu :: proc(gtx: ^ui.Ctx, m: ^Model, anchor: ui.Last_Widget, at := ops.Po
 	if primer.action_menu_item(&menu, tr(.Locate), leading = .File_Directory_Symlink) {
 		ui.command(gtx, command.Command(command.Locate{entry = entry_of(m)}))
 	}
+	if t.path != "" && primer.action_menu_item(&menu, tr(.Copy_Path), leading = .Copy) {
+		ui.clipboard_write(gtx, t.path)
+		m.menu_open = false
+	}
 	if t.hub {
 		return
 	}

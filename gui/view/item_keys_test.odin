@@ -24,7 +24,7 @@ Item_Rig :: struct {
 TOP, DOCS, NOTES, MOVIE :: u32(1), u32(2), u32(6), u32(5)
 
 @(private = "file")
-item_rig_open :: proc(r: ^Item_Rig, mode := Mode.Sunburst) {
+item_rig_open :: proc(r: ^Item_Rig, mode := Mode.Sunburst, size := ops.Size{1000, 700}) {
 	model_init(&r.m, "/top")
 	r.m.settings_read = true
 	r.m.mode = mode
@@ -35,9 +35,16 @@ item_rig_open :: proc(r: ^Item_Rig, mode := Mode.Sunburst) {
 		{2, ui.default_font(), 600},
 		{3, ui.default_font(), 400},
 	}
-	render.headless_init(&r.h, view, &r.m, {1000, 700}, fonts)
+	render.headless_init(&r.h, view, &r.m, size, fonts)
+	item_feed(&r.h.p)
+	ui.probe_advance(&r.h.p, 60, 1.0 / 60)
+}
 
-	p := &r.h.p
+// item_feed answers the scan, the chart, the contents list and the largest
+// files. A narrow window does not ask for the list until Show contents, and an
+// answer nobody asks for is dropped, so the list is fed again when it is shown.
+@(private = "file")
+item_feed :: proc(p: ^ui.Probe) {
 	ui.probe_deliver(
 		p,
 		query.Progress{},
@@ -111,8 +118,6 @@ item_rig_open :: proc(r: ^Item_Rig, mode := Mode.Sunburst) {
 		{node = MOVIE, parent = TOP, path = "/top/take.mkv", bytes = 30, was = -1},
 	}
 	ui.probe_deliver(p, query.Largest{generation = 1}, query.Largest_Result{files = files})
-
-	ui.probe_advance(p, 60, 1.0 / 60)
 }
 
 @(private = "file")
@@ -366,4 +371,51 @@ a_search_hit_takes_the_item_keys :: proc(t: ^testing.T) {
 	ui.probe_key(p, .Down)
 	run_item_frames(p)
 	trash_by_key(t, &r.m, p, NOTES)
+}
+
+// Copy path writes the entry's whole path and nothing else. The menu shot is
+// taken while Copy path is open, at the desktop size and at the narrow one.
+@(test)
+//review:ignore test-no-assertion the assertions are in copy_path_check, which each size runs
+copy_path_copies_the_row_and_can_be_seen :: proc(t: ^testing.T) {
+	shots := [2]struct {
+		size: ops.Size,
+		path: string,
+	} {
+		{{1000, 700}, "/tmp/leita-free-menu-desktop.png"},
+		{{480, 360}, "/tmp/leita-free-menu-narrow.png"},
+	}
+	for shot, i in shots {
+		copy_path_check(t, shot.size, shot.path, click = i == 0)
+	}
+}
+
+@(private = "file")
+copy_path_check :: proc(t: ^testing.T, size: ops.Size, path: string, click: bool) {
+	r: Item_Rig
+	item_rig_open(&r, size = size)
+	defer item_rig_close(&r)
+
+	p := &r.h.p
+	// A narrow window folds the list away. Show contents is how it is reached.
+	// While it was folded the list was not asking, so its answer was dropped.
+	if ui.probe_tagged(p, "Show contents") {
+		testing.expect(t, ui.probe_click(p, "Show contents"), "Show contents")
+		ui.probe_advance(p, 4, 1.0 / 60)
+		item_feed(p)
+		ui.probe_advance(p, 4, 1.0 / 60)
+	}
+	testing.expect(t, tab_to_row(p, "docs", "notes.txt"), "Tab reaches notes.txt")
+	ui.probe_key(p, .Menu)
+	run_item_frames(p)
+	testing.expect(t, r.m.menu_open, "the entry menu is open")
+	testing.expect(t, ui.probe_tagged(p, "Copy path"), "the menu offers Copy path")
+	testing.expect(t, render.headless_png(&r.h, path), path)
+	if !click {
+		return
+	}
+	testing.expect(t, ui.probe_click(p, "Copy path"), "Copy path")
+	ui.probe_advance(p, 2, 1.0 / 60)
+	testing.expect_value(t, ui.probe_clipboard(p), "/top/notes.txt")
+	testing.expect(t, !r.m.menu_open, "choosing Copy path closes the menu")
 }
