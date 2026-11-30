@@ -2240,34 +2240,44 @@ a_rescan_is_compared_with_the_scan_before :: proc(t: ^testing.T) {
 	rig_open(&r, root, kept)
 	defer rig_close(&r)
 	testing.expect(t, settle(&r, "one.bin"))
+	// Change with no earlier scan to read says so and stays off.
 	testing.expect(t, ui.probe_click(&r.p, "Change"))
 	press_and_hand_on(&r)
 	testing.expect(
 		t,
 		settle(
 			&r,
-			"No earlier scan of this folder yet: the next scan will be compared with this one",
+			"Scan this folder again, then choose Change to compare the two. That starts the Pro trial.",
 		),
 		"the first scan has nothing to compare with",
 	)
+	testing.expect_value(t, r.m.colour, view.Colouring.Folder)
 
 	// a doubles, b empties, and c is new.
 	write(t, fmt.tprintf("%s/a/more.bin", root), 2 << 20)
 	testing.expect(t, os.remove(fmt.tprintf("%s/b/two.bin", root)) == nil)
 	write(t, fmt.tprintf("%s/c/new.bin", root), 3 << 19)
 	// Progress is answered apart from history, so Rescan may not have replaced
-	// Stop yet; and the legend's new line lays out over a few frames. The click
-	// waits for both.
+	// Stop yet. The click waits for it.
 	testing.expect(t, settle(&r, "Done"), "the scan finished")
 	first := r.m.generation
 	testing.expect(t, choose(&r, "Rescan"))
 	hand_on(&r)
+	testing.expect(t, await_rescan(&r, first), "from a new scan")
+	testing.expect(
+		t,
+		settle(&r, "An earlier scan of this folder is saved."),
+		"the rescan kept an earlier one",
+	)
+	// Now there is an earlier scan to compare with.
+	testing.expect(t, ui.probe_click(&r.p, "Change"))
+	press_and_hand_on(&r)
+	testing.expect(t, wait_colour(&r, .Change), "Change compares with the scan before")
 	testing.expect(
 		t,
 		settle(&r, "+524.3 kB since then"),
 		"the total says what it grew by",
 	)
-	testing.expect(t, r.m.generation > first, "from a new scan")
 	testing.expect(t, settle(&r, "+2.1 MB"), "a grew")
 	testing.expect(t, settle(&r, "−3.1 MB"), "b shrank")
 	testing.expect(t, settle(&r, "new"), "c is new")
