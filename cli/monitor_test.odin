@@ -24,7 +24,8 @@ import "../webhook"
 
 // A test's machine: a data folder of its own, a place to watch in it, and a
 // scheduler that records what it is asked rather than doing it.
-@(private = "file")
+// Package-private so the transfer and webhook tests in this package can use it.
+@(private)
 Monitor_Bench :: struct {
 	dir:      string,
 	place:    string,
@@ -43,7 +44,7 @@ monitor_record_notification :: proc(argv: []string, user: rawptr) -> bool {
 	return true
 }
 
-@(private = "file")
+@(private)
 monitor_join :: proc(parts: ..string) -> string {
 	path, _ := filepath.join(parts, context.temp_allocator)
 	return path
@@ -74,7 +75,7 @@ monitor_record_command :: proc(argv: []string, user: rawptr) -> schedule.Outcome
 	return {ok = true}
 }
 
-@(private = "file")
+@(private)
 monitor_bench_open :: proc(t: ^testing.T, b: ^Monitor_Bench) {
 	dir, err := jm_path.make_directory_temp("", "leita-monitor-*", context.temp_allocator)
 	testing.expect(t, err == nil)
@@ -112,7 +113,7 @@ monitor_bench_open :: proc(t: ^testing.T, b: ^Monitor_Bench) {
 
 // run_monitor runs the monitor command args, and returns its exit code and
 // what it said.
-@(private = "file")
+@(private)
 monitor_run_monitor :: proc(b: ^Monitor_Bench, args: ..string) -> (int, string) {
 	stdio_shared()
 	defer stdio_done()

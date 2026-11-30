@@ -373,6 +373,8 @@ The folder holds `history.db` (the scans and the deletion record),
 trial began), `trial-seen` (the latest clock the trial was read at, so a clock
 set back does not reopen it) and `monitor.lock`.
 
+Handing the watched places to another operator is described in [Handover](docs/handover.md).
+
 The recorder's logs on Linux are `/var/lib/leita/journal`. Monitoring's
 scheduler entry is separate: `leita-monitor.service` and `leita-monitor.timer`
 under `$XDG_CONFIG_HOME/systemd/user`, or `~/.config/systemd/user` when that

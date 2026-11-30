@@ -44,6 +44,16 @@ Watch
       --full-within N       alert once the disk is forecast full within N days
       --growth              alert when PATH grows far faster than it has been
   leita monitor remove PATH stop watching PATH
+  leita monitor export FILE write the places and their schedule and limits to FILE.
+                            The paths in FILE are sensitive: review it before handing
+                            it to another operator. It does not contain metrics paths,
+                            webhooks, secrets, licences, history, baselines or trial state
+  leita monitor import FILE add places from a file export wrote, when monitoring is off.
+                            A place already watched with the same schedule and limits is
+                            left as it is. A different schedule or limits for one place
+                            refuses the whole file and changes nothing. Import does not
+                            turn monitoring on. It needs Pro, as add does. leita monitor off
+                            first when monitoring is on
   leita monitor list        whether monitoring is on, each place's last run and its alerts
 Run
   leita monitor on          turn monitoring on: hand it to the system's scheduler
@@ -207,6 +217,27 @@ monitor_dispatch :: proc(c: Monitor_Context, args: []string, w: io.Writer) -> in
 		}
 		monitor_heal(c, w)
 		return monitor_remove(c, f.path, w)
+	case "export":
+		Export_Flags :: struct {
+			path: string `args:"pos=0,required" usage:"Where to write the watch list."`,
+		}
+		f: Export_Flags
+		if code, ok := monitor_parse(c, &f, rest, w); !ok {
+			return code
+		}
+		return monitor_export(c, f.path, w)
+	case "import":
+		Import_Flags :: struct {
+			path: string `args:"pos=0,required" usage:"The watch list export wrote."`,
+		}
+		f: Import_Flags
+		if code, ok := monitor_parse(c, &f, rest, w); !ok {
+			return code
+		}
+		// Validation, conflicts and the persisted off switch run inside
+		// monitor_import. The Pro begin gate runs only after those accept the
+		// file, so a bad file does not start an evaluation.
+		return monitor_import(c, f.path, w)
 	case "on":
 		if !c.unlocked {
 			monitor_errorf(c, w, MONITOR_LOCKED)
