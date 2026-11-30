@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Try Leita — example disk</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231d2630'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%2359b5e8' stroke-width='4'/%3E%3C/svg%3E">
+  <style>
+    :root { color-scheme: dark; font-family: Arial, Helvetica, sans-serif; background: #0d1117; color: #e6edf3; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body { display: flex; flex-direction: column; }
+    .demo-bar { display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 12px 18px; background: #161b22; border-bottom: 1px solid #30363d; flex: 0 0 auto; }
+    .demo-title { display: flex; gap: 12px; align-items: center; white-space: nowrap; font-size: 14px; }
+    .badge { font-size: 11px; border: 1px solid #3b536b; color: #b6d5ed; border-radius: 20px; padding: 3px 8px; }
+    .demo-note { color: #9da7b3; font-size: 12px; line-height: 1.4; }
+    .stage { position: relative; flex: 1 1 auto; min-height: 420px; overflow: auto; background: #0d1117; }
+    canvas { display: block; outline: none; touch-action: none; }
+    canvas:focus-visible { outline: 2px solid #58a6ff; outline-offset: -2px; }
+    .message { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; padding: 30px; background: #0d1117; z-index: 2; }
+    .message p { max-width: 520px; color: #9da7b3; line-height: 1.5; }
+    [hidden] { display: none !important; }
+    .status-bar { padding: 7px 18px; border-top: 1px solid #30363d; font-size: 11px; color: #9da7b3; min-height: 28px; flex: 0 0 auto; }
+    .demo-toast { position: fixed; z-index: 3; left: 50%; bottom: calc(var(--demo-footer-height, 28px) + 12px); transform: translateX(-50%); display: flex; align-items: center; gap: 14px; width: max-content; max-width: min(560px, calc(100% - 24px)); padding: 12px 14px; border: 1px solid #9e6a03; border-radius: 8px; background: #272115; color: #f0d79a; box-shadow: 0 4px 18px #0006; font-size: 13px; line-height: 1.45; }
+    .demo-toast-copy { min-width: 0; overflow-wrap: anywhere; }
+    .demo-toast strong { display: block; color: #f4dea9; margin-bottom: 2px; font-size: 12px; }
+    .demo-toast button { flex: 0 0 auto; padding: 7px 9px; border: 1px solid #8a7139; border-radius: 5px; background: transparent; color: #f4dea9; font: inherit; cursor: pointer; }
+    .demo-toast button:hover { background: #f0d79a14; }
+    .demo-toast button:focus-visible { outline: 2px solid #58a6ff; outline-offset: 3px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    @media(max-width: 620px) { .demo-bar { align-items: start; flex-direction: column; gap: 7px; padding: 10px 12px; } .stage { min-height: 480px; } }
+  </style>
+</head>
+<body>
+  <header class="demo-bar">
+    <div class="demo-title"><strong>Leita</strong><span class="badge">Fictional example disk</span></div>
+    <div class="demo-note">Explore folders and chart views. This demo cannot access your files.</div>
+  </header>
+  <main class="stage" id="stage">
+    <canvas id="leita" tabindex="0" aria-label="Interactive Leita application showing an example disk" aria-describedby="demo-help"></canvas>
+    <p class="sr-only" id="demo-help">Click folders to explore the example disk. Use the application toolbar to change the view. This experimental canvas demo does not expose the desktop application's full accessibility tree.</p>
+    <div class="message" id="message" role="status"><strong id="message-title">Loading Leita…</strong><p id="message-detail">Starting the application with an example disk.</p><noscript>This demo needs JavaScript and WebAssembly.</noscript></div>
+  </main>
+  <aside class="demo-toast" id="demo-toast" hidden aria-label="Demo warning">
+    <div class="demo-toast-copy" role="status" aria-live="polite" aria-atomic="true"><strong>Unavailable in this demo</strong><span id="demo-toast-text"></span></div>
+    <button type="button" id="demo-toast-dismiss" aria-label="Dismiss warning">Dismiss</button>
+  </aside>
+  <footer class="status-bar" id="status">Example disk · folder navigation and chart views · other desktop actions unavailable</footer>
+  <script src="./odin.js"></script>
+  <script type="module" src="./browser.js"></script>
+</body>
+</html>
