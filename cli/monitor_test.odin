@@ -680,7 +680,9 @@ when ODIN_OS != .Windows {
 		testing.expect(t, strings.contains(out, "paused"), out)
 		code, out = monitor_run_monitor(&b, "webhook", "list")
 		testing.expect_value(t, code, 0)
-		testing.expect(t, strings.contains(out, url), out)
+		testing.expect(t, strings.contains(out, "http://127.0.0.1:12345"), out)
+		testing.expect(t, !strings.contains(out, "capacity-test"), out)
+		testing.expect(t, !strings.contains(out, "secret"), out)
 		for args in ([][]string{{"on"}, {"off"}, {"add", b.place}, {"remove", b.place}, {"webhook", "add", url}, {"webhook", "remove", url}, {"webhook", "test"}, {"run", "--all"}}) {
 			code, out = monitor_run_monitor(&b, ..args)
 			testing.expect_value(t, code, monitor.EXIT_FAILED)

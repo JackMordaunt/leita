@@ -71,8 +71,10 @@ Webhooks
                             it carry the folder paths inside a place
   leita monitor webhook remove URL
                             stop sending to URL
-  leita monitor webhook list
-                            the webhooks, their secrets and how delivery went
+  leita monitor webhook list [--show-secret]
+                            where alerts are sent, as scheme and host only, and how
+                            delivery went. --show-secret prints each full destination
+                            and its signing secret; that output is sensitive
   leita monitor webhook test [URL]
                             send a test to URL, or to every webhook, now
   leita monitor run [--all] scan each watched place that is due, then exit; what the

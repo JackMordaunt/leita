@@ -2,6 +2,7 @@ package leita_cli
 
 import "core:fmt"
 import "core:io"
+import "core:strings"
 import "core:time"
 
 import "../history"
@@ -83,6 +84,13 @@ monitor_webhook :: proc(
 		fmt.wprintfln(w, "no longer sending to %s", f.url)
 		return 0
 	case "list":
+		List_Flags :: struct {
+			show_secret: bool `usage:"Print each full destination and its signing secret. This output is sensitive."`,
+		}
+		f: List_Flags
+		if code, ok := monitor_parse(c, &f, rest, w); !ok {
+			return code
+		}
 		hooks, err := settings.hooks(&st, allocator)
 		if err != nil {
 			fmt.wprintfln(w, "error: cannot read the webhooks: %s", history.describe(err))
@@ -92,11 +100,22 @@ monitor_webhook :: proc(
 			fmt.wprintln(w, "no webhook; nothing is sent anywhere")
 		}
 		for h in hooks {
-			fmt.wprintfln(w, "%s%s", h.url, "  (folder paths included)" if h.paths else "")
-			fmt.wprintfln(w, "  secret %s", h.secret)
+			dest := h.url
+			if !f.show_secret {
+				shown, readable := monitor_webhook_destination(h.url)
+				dest = shown if readable else "unreadable destination"
+			}
+			fmt.wprintfln(w, "%s%s", dest, "  (folder paths included)" if h.paths else "")
+			if f.show_secret {
+				fmt.wprintfln(w, "  secret %s", h.secret)
+			}
 			switch {
 			case h.last_problem != "":
-				fmt.wprintfln(w, "  last try failed: %s", h.last_problem)
+				if f.show_secret || monitor_webhook_problem_ok(h.last_problem, h.url, h.secret) {
+					fmt.wprintfln(w, "  last try failed: %s", h.last_problem)
+				} else {
+					fmt.wprintln(w, "  last try failed")
+				}
 			case h.last_sent > 0:
 				fmt.wprintfln(w, "  last delivered %s", monitor_when_(h.last_sent))
 			case:
@@ -124,6 +143,106 @@ monitor_webhook :: proc(
 	fmt.wprintf(w, "error: no webhook command %q\n\n", verb)
 	monitor_print_usage(c, w)
 	return monitor.EXIT_FAILED
+}
+
+// monitor_webhook_destination is the scheme and host of url, port included, with
+// the user, path, query and fragment removed. ok is false when that split would
+// keep a secret or when url has no host. The caller must not print url itself
+// in that case.
+monitor_webhook_destination :: proc(url: string) -> (shown: string, ok: bool) {
+	sep := strings.index(url, "://")
+	if sep <= 0 || sep > 16 {
+		return "", false
+	}
+	scheme := url[:sep]
+	for r in scheme {
+		if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z')) {
+			return "", false
+		}
+	}
+	rest := url[sep + 3:]
+	cut := len(rest)
+	for i in 0 ..< len(rest) {
+		c := rest[i]
+		if c == '/' || c == '?' || c == '#' {
+			cut = i
+			break
+		}
+	}
+	authority := rest[:cut]
+	hostport := authority
+	if at := strings.last_index_byte(authority, '@'); at >= 0 {
+		hostport = authority[at + 1:]
+	}
+	if !monitor_webhook_host_ok(hostport) {
+		return "", false
+	}
+	//review:ignore odin-allocator-contract the userinfo between scheme and host is cut out, so the two cannot be one slice of url; the caller says it at once
+	return fmt.tprintf("%s://%s", scheme, hostport), true
+}
+
+@(private)
+monitor_webhook_host_ok :: proc(host: string) -> bool {
+	if host == "" || len(host) > 512 {
+		return false
+	}
+	for i in 0 ..< len(host) {
+		c := host[i]
+		if c <= ' ' || c == 0x7f || c == '\\' || c == '@' || c == '/' || c == '?' || c == '#' {
+			return false
+		}
+	}
+	if host[0] == '[' {
+		end := strings.index_byte(host, ']')
+		if end <= 1 {
+			return false
+		}
+		return monitor_webhook_port_ok(host[end + 1:])
+	}
+	for i in 0 ..< len(host) {
+		if host[i] == '[' || host[i] == ']' {
+			return false
+		}
+	}
+	colon := strings.last_index_byte(host, ':')
+	if colon < 0 {
+		return true
+	}
+	return monitor_webhook_port_ok(host[colon:])
+}
+
+@(private)
+monitor_webhook_port_ok :: proc(tail: string) -> bool {
+	if tail == "" {
+		return true
+	}
+	if len(tail) < 2 || tail[0] != ':' {
+		return false
+	}
+	for i in 1 ..< len(tail) {
+		if tail[i] < '0' || tail[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// monitor_webhook_problem_ok is whether a delivery failure can be printed
+// without repeating a destination or a signing secret.
+@(private)
+monitor_webhook_problem_ok :: proc(problem, url, secret: string) -> bool {
+	if secret != "" && strings.contains(problem, secret) {
+		return false
+	}
+	if url != "" && strings.contains(problem, url) {
+		return false
+	}
+	if strings.contains(problem, "://") ||
+	   strings.contains(problem, "?") ||
+	   strings.contains(problem, "@") {
+		return false
+	}
+	return true
 }
 
 // monitor_print_secret says the secret of the webhook to url, for its server to check

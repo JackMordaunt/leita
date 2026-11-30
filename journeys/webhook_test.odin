@@ -60,10 +60,17 @@ a_webhook_takes_a_signed_test :: proc(t: ^testing.T) {
 
 	r = run(t, h, -1, "monitor", "webhook", "list")
 	expect_code(t, r, 0)
-	testing.expect(t, strings.contains(r.out, url), r.out)
-	testing.expect(t, strings.contains(r.out, fmt.tprintf("secret %s", secret)), r.out)
+	shown := url[:strings.last_index(url, "/")]
+	testing.expect(t, strings.contains(r.out, shown), r.out)
+	testing.expect(t, !strings.contains(r.out, "/alerts"), r.out)
+	testing.expect(t, !strings.contains(r.out, secret), "a list hides the signing secret")
 	testing.expect(t, strings.contains(r.out, "nothing delivered yet"), r.out)
 	testing.expect_value(t, len(requests(server)), 0)
+
+	r = run(t, h, -1, "monitor", "webhook", "list", "--show-secret")
+	expect_code(t, r, 0)
+	testing.expect(t, strings.contains(r.out, url), r.out)
+	testing.expect(t, strings.contains(r.out, fmt.tprintf("secret %s", secret)), r.out)
 
 	r = run(t, h, -1, "monitor", "webhook", "test", url)
 	expect_code(t, r, 0)
@@ -186,7 +193,9 @@ a_webhook_is_refused_where_it_must_be :: proc(t: ^testing.T) {
 	r = run(t, h, -1, "monitor", "webhook", "add", "https://example.com/hook", "--paths")
 	expect_code(t, r, 0)
 	r = run(t, h, -1, "monitor", "webhook", "list")
+	testing.expect(t, strings.contains(r.out, "https://example.com"), r.out)
 	testing.expect(t, strings.contains(r.out, "(folder paths included)"), r.out)
+	testing.expect(t, !strings.contains(r.out, "/hook"), r.out)
 
 	end_evaluation(t, h)
 	r = run(t, h, -1, "monitor", "webhook", "add", "https://example.com/other")
@@ -197,7 +206,13 @@ a_webhook_is_refused_where_it_must_be :: proc(t: ^testing.T) {
 	testing.expect(t, strings.contains(r.out, "need a licence"), r.out)
 	r = run(t, h, -1, "monitor", "webhook", "list")
 	expect_code(t, r, 0)
-	testing.expect(t, strings.contains(r.out, "https://example.com/hook"), r.out)
+	testing.expect(t, strings.contains(r.out, "https://example.com"), r.out)
+	testing.expect(t, strings.contains(r.out, "(folder paths included)"), r.out)
+	testing.expect(
+		t,
+		!strings.contains(r.out, "/hook") && !strings.contains(r.out, "/other"),
+		r.out,
+	)
 	r = run(t, h, -1, "monitor", "webhook", "remove", "https://example.com/hook")
 	expect_code(t, r, 0)
 }
