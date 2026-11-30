@@ -55,8 +55,8 @@ reclaim_panel :: proc(gtx: ^ui.Ctx, m: ^Model) {
 		return
 	}
 	here := crumb_path(gtx, m.trail[:]) if len(m.trail) > 0 else ""
-	// What is reclaimable stays in view; the caveat on how much a delete frees
-	// sits behind the icon.
+	// The header is the charged share, which stays in view. The caveat sits
+	// behind the icon: a delete does not always free that share.
 	if ui.row(gtx, gap = 4, align = .Center) {
 		primer.text(gtx, trf(gtx, .Reclaim_Total, human.bytes(r.bytes)), weight = .Semibold)
 		primer.icon_button(

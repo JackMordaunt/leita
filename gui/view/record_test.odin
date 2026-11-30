@@ -72,15 +72,16 @@ the_record_lists_three_deletions_newest_first :: proc(t: ^testing.T) {
 		{
 			kept = true,
 			actions = {
-				{taken = 1_800_200_000, path = "/top/c/node_modules", bytes = 3_000_000},
+				{taken = 1_800_200_000, kind = .Delete, path = "/top/c/node_modules", bytes = 3_000_000},
 				{
 					taken = 1_800_100_000,
+					kind = .Delete,
 					path = "/top/b/target",
 					bytes = 2_000_000,
 					failed = true,
 					why = "permission denied",
 				},
-				{taken = 1_800_000_000, path = "/top/a/.cache", bytes = 1_000_000},
+				{taken = 1_800_000_000, kind = .Delete, path = "/top/a/.cache", bytes = 1_000_000},
 			},
 		},
 	)
@@ -159,15 +160,16 @@ each_row_says_what_was_done :: proc(t: ^testing.T) {
 		{
 			kept = true,
 			actions = {
-				{taken = 5, kind = .Trash, path = "/top/a", bytes = 1},
+				{taken = 5, kind = .Trash, path = "/top/a", bytes = 9000},
 				{taken = 4, kind = .Delete, path = "/top/b", bytes = 1},
 				{taken = 3, kind = .Empty_Trash, path = "/top/c", bytes = 1},
 				{taken = 2, kind = .Rename, path = "/top/d", bytes = 1, renamed_to = "/top/e"},
-				{taken = 1, kind = .Trash, path = "/top/f", bytes = 1, failed = true, why = "denied"},
+				{taken = 1, kind = .Trash, path = "/top/f", bytes = 9000, failed = true, why = "denied"},
 			},
 		},
 	)
-	testing.expect(t, ui.probe_tagged(p, "Moved to Trash"))
+	testing.expect(t, ui.probe_tagged(p, "Moved to Trash. Still on disk until the Trash is emptied."))
+	testing.expect(t, !ui.probe_tagged(p, "9.0 kB"), "a move to the Trash does not show its charged size as freed")
 	testing.expect(t, ui.probe_tagged(p, "Deleted permanently"))
 	testing.expect(t, ui.probe_tagged(p, "Emptied from Trash"))
 	testing.expect(t, ui.probe_tagged(p, "Renamed to /top/e"))
@@ -481,8 +483,8 @@ a_failed_row_carries_an_icon_and_its_whole_reason :: proc(t: ^testing.T) {
 		{
 			kept = true,
 			actions = {
-				{taken = now, path = "/top/ok", bytes = 2_000_000},
-				{taken = now - 60, path = "/top/bad", bytes = 3_000_000, failed = true, why = why},
+				{taken = now, kind = .Delete, path = "/top/ok", bytes = 2_000_000},
+				{taken = now - 60, kind = .Delete, path = "/top/bad", bytes = 3_000_000, failed = true, why = why},
 			},
 		},
 	)

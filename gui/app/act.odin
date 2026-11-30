@@ -11,7 +11,6 @@ import "jm:stream"
 
 import "../../history"
 import "../../home"
-import "../../human"
 import "../../reclaim"
 import "../../scan"
 import "../../survey"
@@ -411,8 +410,9 @@ newest_modification :: proc(path: string) -> (modified: i64, is_dir: bool) {
 
 // clean deletes for good each entry of c that Reclaim offered, and takes what went
 // out of the totals; anything else it was sent is refused. An entry partly deleted
-// stays in the tree. The audit records the size of what was unlinked. The
-// notice does not call that size space freed.
+// stays in the tree. The audit records the size of what was unlinked. The notice
+// says how many folders went and how many did not. It does not state a freed
+// amount; free space stays the measured volume figure.
 clean :: proc(d: ^Desk, c: ^command.Clean, done: ^[dynamic]history.Action) {
 	s := d.scan
 	if s == nil || c.generation != d.generation || !s.grown {
@@ -420,7 +420,6 @@ clean :: proc(d: ^Desk, c: ^command.Clean, done: ^[dynamic]history.Action) {
 		return
 	}
 	deleted, failed, refused: int
-	charged: u64
 	who := home.user(context.temp_allocator)
 	for node in c.nodes[:min(c.count, len(c.nodes))] {
 		category, offered := d.reclaimable[node]
@@ -438,23 +437,18 @@ clean :: proc(d: ^Desk, c: ^command.Clean, done: ^[dynamic]history.Action) {
 		left, gave, err := files.delete_tree(path)
 		if err != .None {
 			note(done, .Delete, path, why_left(err, left), gave, true)
-			charged += gave
 			failed += 1
 			continue
 		}
 		note(done, .Delete, path, "", gave, false)
-		charged += gave
 		survey.forget(&s.roll, &s.tree, node)
 		delete_key(&d.reclaimable, node)
 		deleted += 1
 	}
-	// gave is what the delete measured as unlinked. It is not an exact reclaim,
-	// so the notice says it as what was charged and that the space freed can be
-	// less, never as space freed.
 	if failed + refused > 0 {
-		tell(d, true, .Cleaned_Partly, deleted, failed + refused, human.bytes(charged))
+		tell(d, true, .Cleaned_Partly, deleted, failed + refused)
 	} else {
-		tell(d, false, .Cleaned, deleted, human.bytes(charged))
+		tell(d, false, .Cleaned, deleted)
 	}
 }
 

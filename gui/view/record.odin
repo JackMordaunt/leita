@@ -279,8 +279,12 @@ record_row :: proc(gtx: ^ui.Ctx, i: int, user: rawptr) {
 
 	ops.observer_area(gtx.scene, watch, ops.Rect{0, 0, width, RECORD_ROW})
 
-	// A failure freed nothing, so its size is a dash, not a number.
-	size := human.bytes(a.bytes) if !a.failed else "—"
+	// A failure unlinked nothing, so its size is a dash. A move to the Trash
+	// keeps the file on disk, so the charged size is not shown as if it were freed.
+	size := "—"
+	if !a.failed && a.kind != .Trash {
+		size = human.bytes(a.bytes)
+	}
 	room := width - RECORD_TIME - RECORD_ICON - SIZE_WIDTH - RECORD_COPY - 4 * RECORD_GAP
 	clicked := false
 	if ui.row(gtx, gap = RECORD_GAP, align = .Center) {

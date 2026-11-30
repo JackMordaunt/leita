@@ -704,6 +704,12 @@ a_right_click_moves_an_entry_to_the_trash_and_out_of_the_totals :: proc(t: ^test
 	// notes.txt is the smaller entry, the last stretch of the ring before twelve.
 	testing.expect(t, settle(&r, "Done"))
 	testing.expect(t, settle(&r, fmt.tprintf("arc %s", name)))
+	disk, measured := file_disk(r.h.desk.scan, name)
+	testing.expect(t, measured, "the scan measured the file")
+	when ODIN_OS != .Windows {
+		blocks := stat_blocks(fmt.tprintf("%s/%s", root, name))
+		testing.expectf(t, disk == blocks, "scan disk %d, st_blocks*512 %d", disk, blocks)
+	}
 	ui.probe_click_at(&r.p, ring_point(&r, 0.9925), .Right)
 	press_and_hand_on(&r)
 	press_and_hand_on(&r)
@@ -715,6 +721,7 @@ a_right_click_moves_an_entry_to_the_trash_and_out_of_the_totals :: proc(t: ^test
 
 	said := fmt.tprintf("Moved %s to the Trash. It still uses disk space until the Trash is emptied.", name)
 	testing.expect(t, settle(&r, said), "the notice says so")
+	testing.expect(t, trash_recorded(&r, name, disk), "the audit stores the scan's disk figure, not a freed total")
 	testing.expect(t, settle(&r, fmt.tprintf("arc %s", name), present = false), "its arc is gone")
 	testing.expect(t, settle(&r, "photos"), "the totals dropped")
 	testing.expect(t, !os.exists(fmt.tprintf("%s/%s", root, name)), "gone from the folder")
@@ -1702,6 +1709,60 @@ confirm :: proc(t: ^testing.T, r: ^Rig, button, answer: string) {
 	press_and_hand_on(r)
 }
 
+// file_disk is the scan's own disk figure for the file named name.
+@(private = "file")
+file_disk :: proc(s: ^Scan, name: string) -> (disk: u64, ok: bool) {
+	if s == nil || !s.grown {
+		return
+	}
+	n := sync.atomic_load(&s.tree.nodes_done)
+	for id in u32(0) ..< u32(n) {
+		node := scan.node(&s.tree, id)
+		if scan.name_of(&s.tree, id) != name {
+			continue
+		}
+		if .Directory in scan.node_flags(node) {
+			continue
+		}
+		return node.disk, true
+	}
+	return
+}
+
+// trash_recorded is whether the audit's trash row for name stores disk, which
+// is the scan's charged figure, and not a failure.
+@(private = "file")
+trash_recorded :: proc(r: ^Rig, name: string, disk: u64) -> bool {
+	if r.own_data == "" {
+		return false
+	}
+	db, err := sqlite3.open(
+		fmt.tprintf("%s/history.db", r.own_data),
+		{busy_timeout = 1000},
+		context.temp_allocator,
+	)
+	if err != nil {
+		return false
+	}
+	defer sqlite3.close(&db)
+	rows, qerr := sqlite3.query(
+		db,
+		"SELECT kind, path, bytes, failed FROM action",
+		allocator = context.temp_allocator,
+	)
+	if qerr != nil {
+		return false
+	}
+	defer sqlite3.finish(&rows)
+	for sqlite3.next(&rows) {
+		if sqlite3.text(rows, 0) != "trash" || !strings.contains(sqlite3.text(rows, 1), name) {
+			continue
+		}
+		return u64(sqlite3.integer(rows, 2)) == disk && sqlite3.integer(rows, 3) == 0
+	}
+	return false
+}
+
 @(test)
 reclaim_offers_only_what_rebuilds_and_deletes_what_is_chosen :: proc(t: ^testing.T) {
 	root := projects(t, "reclaim")
@@ -1726,7 +1787,7 @@ reclaim_offers_only_what_rebuilds_and_deletes_what_is_chosen :: proc(t: ^testing
 	testing.expect(t, settle(&r, "65.5 kB in 1 folder chosen"), "the recent one starts unchosen")
 
 	confirm(t, &r, "Clean up", "Delete")
-	testing.expect(t, settle(&r, "Deleted 1 folder (65.5 kB). Disk space freed may be less."), "the notice says what was charged and that the space freed can be less")
+	testing.expect(t, settle(&r, "Deleted 1 folder."), "the notice names the folder deleted")
 	testing.expect(t, settle(&r, WEB_NODE_MODULES, present = false), "it leaves the list")
 	testing.expect(t, !os.exists(fmt.tprintf("%s/web/node_modules", root)), "and the disk")
 	testing.expect(t, os.exists(fmt.tprintf("%s/web/package.json", root)), "its project stays")
@@ -1742,7 +1803,7 @@ reclaim_offers_only_what_rebuilds_and_deletes_what_is_chosen :: proc(t: ^testing
 	// The first delete left the same notice up, so it cannot say this one
 	// finished. The target leaving the list can; then the disk is checked.
 	testing.expect(t, settle(&r, RUST_TARGET, present = false), "target leaves the list")
-	testing.expect(t, settle(&r, "Deleted 1 folder (135.2 kB). Disk space freed may be less."))
+	testing.expect(t, settle(&r, "Deleted 1 folder."))
 	testing.expect(t, !os.exists(fmt.tprintf("%s/rust/target", root)))
 	testing.expect(t, !ui.probe_tagged(&r.p, WEB_NODE_MODULES), "dependencies stay absent")
 	when ODIN_OS == .Windows {
@@ -1763,7 +1824,7 @@ reclaim_offers_only_what_rebuilds_and_deletes_what_is_chosen :: proc(t: ^testing
 		count      = 1,
 	}
 	send(&r.h, command.Command(forged))
-	testing.expect(t, settle(&r, "Deleted 0 folders (0 B); 1 could not be deleted in full. Disk space freed may be less."))
+	testing.expect(t, settle(&r, "Deleted 0 folders. 1 could not be deleted in full."))
 	testing.expect(t, os.exists(fmt.tprintf("%s/plain/build/out.o", root)), "nothing went")
 }
 
@@ -1870,8 +1931,8 @@ reclaim_does_not_count_a_partial_delete_as_deleted :: proc(t: ^testing.T) {
 	confirm(t, &r, "Clean up", "Delete")
 	testing.expect(
 		t,
-		settle(&r, "Deleted 0 folders (65.5 kB); 1 could not be deleted in full. Disk space freed may be less."),
-		"the folder is not counted deleted, and the notice does not call the charged share freed",
+		settle(&r, "Deleted 0 folders. 1 could not be deleted in full."),
+		"the folder is not counted deleted",
 	)
 	testing.expect(t, !os.exists(fmt.tprintf("%s/node_modules/lib", web)), "its insides went")
 	testing.expect(t, os.exists(fmt.tprintf("%s/node_modules", web)), "the folder did not")

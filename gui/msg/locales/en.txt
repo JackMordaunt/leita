@@ -277,9 +277,9 @@ looking = Looking
 reclaim_after_scan = Reclaim looks once the scan is done.
 reclaim_nothing = Nothing here is safe to reclaim.
 reclaim_explains = Reclaim finds what builds and tools made and will make again: installed dependencies, build output, caches.
-reclaim_total = {0} reclaimable
+reclaim_total = {0} charged
 reclaim_info = Sizes are each folder's charged share. Deleting a folder does not always free that much.
-reclaim_info_topic = reclaimable size
+reclaim_info_topic = charged share
 # {0} how many folders, {1} their size
 reclaim_chosen.one = {1} in {0} folder chosen
 reclaim_chosen = {1} in {0} folders chosen
@@ -413,12 +413,12 @@ made_up_open = Could not open it: this disk is made up, so its files are not on 
 top_trash = Could not move the top of the scan to the Trash from here
 top_rename = Could not rename the top of the scan from here
 clean_gone = Could not clean up: the scan it came from is gone
-# {0} how many folders, {1} the size charged to them
-cleaned.one = Deleted {0} folder ({1}). Disk space freed may be less.
-cleaned = Deleted {0} folders ({1}). Disk space freed may be less.
-# {0} how many folders, {1} how many are still there, whole or in part, {2} the size charged to those deleted
-cleaned_partly.one = Deleted {0} folder ({2}); {1} could not be deleted in full. Disk space freed may be less.
-cleaned_partly = Deleted {0} folders ({2}); {1} could not be deleted in full. Disk space freed may be less.
+# {0} how many folders were fully deleted
+cleaned.one = Deleted {0} folder.
+cleaned = Deleted {0} folders.
+# {0} folders fully deleted, {1} not fully deleted
+cleaned_partly.one = Deleted {0} folder. {1} could not be deleted in full.
+cleaned_partly = Deleted {0} folders. {1} could not be deleted in full.
 empty_gone = Could not empty the Trash: the scan it came from is gone
 empty_not_trash = Could not empty the Trash: it is not the Trash Reclaim found
 emptied = Emptied the Trash. How much disk space that frees is unknown.
@@ -537,7 +537,7 @@ activity_empty = Nothing has been deleted, moved to the Trash or renamed yet. Ea
 activity_unavailable = The record cannot be shown: the file that holds it could not be opened.
 activity_failed = Failed: {0}
 activity_renamed = Renamed to {0}
-activity_trashed = Moved to Trash
+activity_trashed = Moved to Trash. Still on disk until the Trash is emptied.
 activity_deleted = Deleted permanently
 activity_emptied = Emptied from Trash
 record_today = Today

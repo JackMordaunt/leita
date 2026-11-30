@@ -298,9 +298,9 @@ reclaim_says_what_it_waits_for_only_while_scanning :: proc(t: ^testing.T) {
 	defer reclaim_close(&r)
 	p := &r.h.p
 	groups_with_recent(&r)
-	testing.expect(t, ui.probe_tagged(p, "26.0 GB reclaimable"), "the header gives the state")
+	testing.expect(t, ui.probe_tagged(p, "26.0 GB charged"), "the header gives the charged share")
 	testing.expect(t, !ui.probe_tagged(p, "Reclaim looks once the scan is done."))
-	testing.expect(t, ui.probe_tagged(p, "About reclaimable size"), "the caveat has its icon")
+	testing.expect(t, ui.probe_tagged(p, "About charged share"), "the caveat has its icon")
 
 	// A scan under way: Reclaim waits for it, and says so.
 	ui.probe_deliver(
