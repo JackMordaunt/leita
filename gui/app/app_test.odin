@@ -29,7 +29,6 @@ import "jm:sqlite3"
 import "jm:ui"
 import bl "jm:ui/blend2d"
 import "jm:ui/ops"
-import "jm:ui/primer"
 import "jm:ui/render"
 
 import "../../changes"
@@ -1009,9 +1008,10 @@ the_sunburst_sits_in_the_middle_of_its_room :: proc(t: ^testing.T) {
 	defer rig_close(&r)
 	testing.expect(t, settle(&r, "Done"))
 	testing.expect(t, settle(&r, "arc photos"))
-	// The disc's room runs from under the info block, three lines whose second is
-	// the open directory's size, past the column's 8 point gap,
-	// to the window's margin, and across from the window's margin to the grip.
+	// The disc's room runs from under the info block, three lines whose first is
+	// the open directory's name, past the column's 8 point gap,
+	// to the window's margin above the status bar, and across from the window's
+	// margin to the grip.
 	// Wide, the disc is held by its height and has as much room left as right;
 	// tall, by its width, with as much above as below.
 	for size in ([]ops.Size{{1100, 700}, {760, 1100}}) {
@@ -1019,10 +1019,11 @@ the_sunburst_sits_in_the_middle_of_its_room :: proc(t: ^testing.T) {
 		ui.probe_advance(&r.p, 60, 1.0 / 60)
 		disc := ui.probe_bounds(&r.p, "Sunburst chart")
 		grip := ui.probe_bounds(&r.p, "Resize panels")
-		title := primer.text_style(.Medium, .Semibold).line_height + view.INFO_GAP
-		block := ui.probe_bounds(&r.p, "274.4 kB").y - title + view.info_height()
+		// The name is in the location bar too; the info block's is drawn last.
+		title, _ := ui.probe_find_top(&r.p, filepath.base(root))
+		block := ops.transform_rect(title.transform, ops.shape_bounds(&r.p.scene, title.shape)).y + view.info_height()
 		left, right := disc.x - view.PAD, grip.x - (disc.x + disc.w)
-		above, below := disc.y - (block + 8), size.y - view.PAD - (disc.y + disc.h)
+		above, below := disc.y - (block + 8), size.y - view.TOOL - view.PAD - (disc.y + disc.h)
 		testing.expectf(
 			t,
 			abs(left - right) < 2,
