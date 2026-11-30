@@ -170,11 +170,11 @@ export_is_busy_until_its_notice :: proc(t: ^testing.T) {
 		}
 		testing.expectf(t, ui.probe_tagged(&h.p, "Exporting…") == want, "busy %v: %s", want, why)
 		testing.expectf(t, ui.probe_tagged(&h.p, "Export") == !want, "idle %v: %s", !want, why)
-		said := ui.probe_semantics(&h.p, context.temp_allocator)
+		said := probe_said(&h.p)
 		testing.expectf(
 			t,
-			// The report spells the ellipsis as an escape.
-			strings.contains(said, `menu item "Exporting\u2026 Loading"`) == want,
+			// The report may spell the ellipsis as an escape; probe_said reads either.
+			strings.contains(said, `menu item "Exporting… Loading"`) == want,
 			"%s:\n%s",
 			why,
 			said,

@@ -367,20 +367,20 @@ a_name_with_a_newline_stays_on_one_line_in_the_dialogs :: proc(t: ^testing.T) {
 	p := &r.h.p
 	// A semantics report writes a control or an unprintable as an escape, so a
 	// name that broke a line would show as \n.
-	safe := `evil\u240aname\ufffd.txt`
+	safe := "evil\u240Aname\uFFFD.txt"
 
 	ui.probe_click_at(p, ring_point(&r, 1, 0.65), .Right)
 	ui.probe_advance(p, 3, 1.0 / 60)
-	said := ui.probe_semantics(p, context.temp_allocator)
+	said := probe_said(p)
 	testing.expect(t, strings.contains(said, safe), said)
 	testing.expect(t, !strings.contains(said, `menu "Actions for evil\nname`), "the menu name does not split a line")
 
 	testing.expect(t, ui.probe_click(p, "Move to Trash"))
 	ui.probe_advance(p, 3, 1.0 / 60)
-	said = ui.probe_semantics(p, context.temp_allocator)
+	said = probe_said(p)
 	testing.expect(t, strings.contains(said, safe), said)
 	testing.expect(t, !strings.contains(said, `\nname`), "the Trash question stays whole")
-	testing.expect(t, !strings.contains(said, `\u202e`), "and has no override")
+	testing.expect(t, !strings.contains(said, "\u202E"), "and has no override")
 	r.m.trash_open = false
 	ui.probe_advance(p, 3, 1.0 / 60)
 
@@ -388,7 +388,7 @@ a_name_with_a_newline_stays_on_one_line_in_the_dialogs :: proc(t: ^testing.T) {
 	ui.probe_advance(p, 3, 1.0 / 60)
 	testing.expect(t, ui.probe_click(p, "Rename"))
 	ui.probe_advance(p, 3, 1.0 / 60)
-	said = ui.probe_semantics(p, context.temp_allocator)
+	said = probe_said(p)
 	testing.expect(t, strings.contains(said, safe), said)
 	testing.expect_value(t, ui.text_string(&r.m.rename), "evil\nname\u202e.txt")
 	ui.probe_key(p, .Enter)
@@ -438,9 +438,9 @@ a_name_with_a_newline_is_safe_in_the_bar_the_lists_and_the_info_line :: proc(t: 
 	ui.probe_advance(p, 5, 1.0 / 60)
 
 	testing.expect(t, ui.probe_tagged(p, "odd\u240Adir"), "the bar's step")
-	said := ui.probe_semantics(p, context.temp_allocator)
-	testing.expect(t, strings.contains(said, `button "evil\u240aname.txt"`), said)
-	testing.expect(t, strings.contains(said, `evil\u240aname.txt`), "the lists")
+	said := probe_said(p)
+	testing.expect(t, strings.contains(said, "button \"evil\u240Aname.txt\""), said)
+	testing.expect(t, strings.contains(said, "evil\u240Aname.txt"), "the lists")
 	testing.expect(t, !strings.contains(said, `button "evil\nname`), "list buttons stay on one line")
 
 	// Hover the list's safe name and then the largest file's safe path.
@@ -523,7 +523,7 @@ chart_info_tooltips_keep_the_raw_name_in_a_bounded_preview :: proc(t: ^testing.T
 		b := ui.probe_bounds(p, "evil\u240Aname.txt")
 		ui.probe_move(p, b.x + b.w / 2, b.y + b.h / 2)
 		ui.probe_advance(p, 90, 1.0 / 60)
-		testing.expect(t, ui.probe_tagged(p, "evil\nname.txt"), ui.probe_semantics(p, context.temp_allocator))
+		testing.expect(t, ui.probe_tagged(p, "evil\nname.txt"), probe_said(p))
 		gtx := ui.Ctx{allocator = context.temp_allocator}
 		testing.expect_value(t, raw_tip_text(&gtx, "a\nb\nc\nd\ne"), "a\nb\nc\nd…")
 		testing.expect_value(t, raw_tip_text(&gtx, "a\rb\u0085c\u2028d\u2029e"), "a\rb\u0085c\u2028d…")
