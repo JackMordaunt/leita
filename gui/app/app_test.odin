@@ -291,10 +291,15 @@ await_trail :: proc(r: ^Rig, n: int) -> bool {
 
 // open_row clicks a directory's name in the listing. The probe gives a row's
 // button the bounds of the whole row, whose centre is on the share bar, so this
-// clicks near the row's start, where the name is.
+// clicks near the row's start, where the name is. The row is the area of that
+// name a hand would hit: the info block names a directory the pointer is over
+// too, and that text has bounds but takes no click.
 @(private = "file")
 open_row :: proc(r: ^Rig, name: string, button := ui.Button.Left) {
 	b := ui.probe_bounds(&r.p, name)
+	if h, ok := ui.probe_find_top(&r.p, name); ok {
+		b = ops.transform_rect(h.transform, ops.shape_bounds(&r.p.scene, h.shape))
+	}
 	ui.probe_click_at(&r.p, {b.x + 24, b.y + b.h / 2}, button)
 	ui.probe_frame(&r.p)
 	hand_on(r)
@@ -822,7 +827,12 @@ forward_does_not_enter_a_trashed_directory :: proc(t: ^testing.T) {
 	photos := r.m.dir
 	ui.probe_key(&r.p, .Left, {.Alt})
 	press_and_hand_on(&r)
-	testing.expect(t, settle(&r, "notes.txt"), "back at the top")
+	// notes.txt is listed inside photos too, in the largest files: the top's
+	// listing is the one whose row for photos has a share bar, and its rings the
+	// ones with an arc for photos. Until both land, the info block still names
+	// photos, and a click by that name lands on it.
+	testing.expect(t, settle(&r, "arc photos"), "the rings are back at the top")
+	testing.expect(t, settle(&r, "photos share"), "the listing is")
 	testing.expect_value(t, len(r.m.forward), 1)
 
 	open_row(&r, "photos", .Right)
