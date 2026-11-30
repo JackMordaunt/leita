@@ -580,7 +580,7 @@ path_beside :: proc(kept: string, allocator := context.allocator, name := "licen
 }
 
 // TRIAL_DAYS is how long the paid features, reports and change tracking, work
-// without a licence from the day leita first ran. It matches the evaluation
+// without a licence from the day the evaluation began. It matches the evaluation
 // LICENSE.md §4 gives an organisation: to run the Software "for up to 30 days"
 // before it must buy a Commercial Licence.
 TRIAL_DAYS :: 30
@@ -698,6 +698,77 @@ first_use :: proc(path: string, ledger: Ledger, now: time.Time) -> time.Time {
 		return TRIAL_OVER
 	}
 	return start
+}
+
+/*
+Evaluation is whether a Pro evaluation is stored on this machine. None has no
+stamp in either place, and is not a trial that ended. Open has a stamp with
+days left. Over is expired, garbled, further ahead than CLOCK_SLACK, or read
+on a clock that was turned back. Callers tell None from Over by this, not by
+days_left: both leave no days.
+*/
+Evaluation :: enum {
+	None,
+	Open,
+	Over,
+}
+
+/*
+evaluation_read is the evaluation path and ledger hold at now. It does not
+start one. Both places empty returns the zero time and None, and writes
+nothing, including trial-seen. One place holding a stamp copies that old
+timestamp onto the other; it never writes now. A sole garbled stamp, a start
+too far ahead, and a rolled-back clock stay Over, do not mint a new start,
+and do not replace the stamp already stored.
+*/
+evaluation_read :: proc(path: string, ledger: Ledger, now: time.Time) -> (time.Time, Evaluation) {
+	file, kept := stamp_of_file(path), stamp_of_ledger(ledger)
+	secs, found := earliest(file, kept)
+	if !found {
+		if file.held == .Garbled || kept.held == .Garbled {
+			return TRIAL_OVER, .Over
+		}
+		return {}, .None
+	}
+	start := time.unix(secs, 0)
+	if time.diff(start, now) < -CLOCK_SLACK {
+		return TRIAL_OVER, .Over
+	}
+	// A clock turned back is over. Copying first would replace the stored
+	// start with whichever place held an earlier number.
+	if !seen_allows(path, start, now) {
+		return TRIAL_OVER, .Over
+	}
+
+	text := fmt.tprintf("%d\n", secs)
+	if file != (Stamp{.Stamp, secs}) {
+		write_stamp(path, text)
+	}
+	if kept != (Stamp{.Stamp, secs}) && ledger.set != nil {
+		ledger.set(ledger.user, strings.trim_space(text))
+	}
+
+	if days_left(start, now) <= 0 {
+		return start, .Over
+	}
+	return start, .Open
+}
+
+/*
+evaluation_begin starts the evaluation when none is stored, through first_use,
+the only writer that mints now. An evaluation already Open or Over is returned
+unchanged: an expired one is not restarted. Asking again does not move the start.
+*/
+evaluation_begin :: proc(path: string, ledger: Ledger, now: time.Time) -> (time.Time, Evaluation) {
+	start, state := evaluation_read(path, ledger, now)
+	if state != .None {
+		return start, state
+	}
+	began := first_use(path, ledger, now)
+	if began == TRIAL_OVER || days_left(began, now) <= 0 {
+		return began, .Over
+	}
+	return began, .Open
 }
 
 /*
