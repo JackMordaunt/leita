@@ -903,7 +903,10 @@ window-journey: (gui window_journey_mode)
 gui-test: deps
     mkdir -p build/test/app
     {{odin}} test cmd/gui -debug {{san}} {{flags}} {{curl_open}} {{sdl3_link}} -out:build/test/app/{{gui}}-main{{exe}}
-    {{odin}} test gui/app -debug {{san}} {{flags}} {{curl_open}} {{sdl3_link}} -out:build/test/app/{{gui}}{{exe}}
+    # Capped: at one thread per core (24 here) the window's tests starve each
+    # other under the sanitizer, and the search test's made-up disk scan ends
+    # before its first hits do. 6 to 12 threads pass, in a third of the time.
+    {{odin}} test gui/app -debug {{san}} {{flags}} {{curl_open}} {{sdl3_link}} -define:ODIN_TEST_THREADS=8 -out:build/test/app/{{gui}}{{exe}}
     {{odin}} test gui/files -debug {{san}} {{flags}} -out:build/test/app/{{gui}}-files{{exe}}
     {{odin}} test gui/view -debug {{san}} {{flags}} -out:build/test/app/{{gui}}-view{{exe}}
     {{odin}} test gui/msg -debug {{san}} {{flags}} -out:build/test/app/{{gui}}-msg{{exe}}
