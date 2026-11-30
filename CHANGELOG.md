@@ -10,13 +10,17 @@ Each release is one section.
 
 - The window and the `leita` command, also installed as `le`, scan a drive or a folder and draw it as a sunburst, a treemap or an icicle while the scan is still running.
 - A finished scan can be saved as a PDF, HTML, CSV or JSON report, and the text of a PDF can be searched.
+- Scanning, charts, search, cleanup, the deletion log, and a CSV or JSON of the current scan are free for everyone, including an organisation. Pro adds comparing scans, scheduled scans with their alerts and webhooks, and PDF and HTML reports. A paid licence is Pro, for one person including commercial use and work on client machines, or Organisation, for one organisation at all its locations; both unlock the same features.
+- Pro can be tried for 30 days. The evaluation starts the first time you use a Pro feature that can be carried out, such as comparing with an earlier scan that can be read, writing a PDF or HTML report, or adding a place to monitor, and not when you open leita or scan. `leita licence` says whether the evaluation has not started, is running or has ended.
 - Licences are verified offline. Activation exchanges a receipt key for a signed licence; update checks and configured webhooks also use the network.
-- Reclaim lists build output, downloaded packages, application caches and the Trash that can be removed and made again, including the usual caches on a Mac, and logs each deletion; Activity in the window's settings menu and `leita history` list that log, newest first.
+- Reclaim lists build output, downloaded packages, application caches and the Trash that can be removed and made again, including the usual caches on a Mac, logs each deletion, and says what a cleanup deleted rather than promising a size freed; Activity in the window's settings menu and `leita history` list that log, newest first.
 - Every finished scan is kept, and scanning the same place again marks what grew and what shrank and reads only what changed.
 - On macOS and Windows a second scan uses the system's change journal, and on Linux it uses each folder's modification time.
 - On Linux, `leita journal on` (or Record changes in Monitoring) installs the root service leita-journal, which for 30 days logs a hash of each changed folder and when it changed, never the name, does not cover btrfs subvolumes yet, and is removed by `leita journal off`.
 - Places can be scanned every hour, day or week by the system's own scheduler, with one alert when a disk is too full, short of free space, forecast to fill, or growing much faster than before.
-- Search ranks hits the way a path search does, and a file or folder opens the way the system would.
+- `leita monitor export FILE` writes the watched places, their schedule and limits to a file readable only by you, and `leita monitor import FILE` adds them on another machine. Import checks the whole file first, leaves identical places alone, refuses a conflicting or repeated place, and does not turn monitoring on, use the network, or copy webhooks, history or a licence.
+- `leita monitor webhook list` shows each webhook's scheme and host; `--show-secret` prints the full destination and signing secret.
+- Search ranks hits the way a path search does, and a file or folder opens the way the system would. The entry menu has Copy path.
 - The window can be set to English, German, Spanish, French, Italian, Japanese, Korean, Brazilian Portuguese, Russian or Simplified Chinese, and it remembers the language and the theme.
 - About names the version, the maker and the licences of what the window is built on.
 - `--warn-used`, `--fail-used` and `--min-free` make leita exit with a code a script can act on.
