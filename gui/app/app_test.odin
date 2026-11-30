@@ -430,8 +430,9 @@ a_rescan_starts_over_at_the_top :: proc(t: ^testing.T) {
 	testing.expect(t, settle(&r, "Done"), "the scan finished")
 	testing.expect(t, choose(&r, "Rescan"))
 	hand_on(&r)
+	// The old scan still lists notes.txt until the window holds the new one.
+	testing.expect(t, await_rescan(&r, first), "a new generation")
 	testing.expect(t, settle(&r, "notes.txt"), "the top is listed again")
-	testing.expect(t, r.m.generation > first, "a new generation")
 }
 
 @(test)
@@ -1148,8 +1149,8 @@ the_location_bar_edits_into_a_field_and_back :: proc(t: ^testing.T) {
 	ui.probe_type(&r.p, fmt.tprintf("%s/photos", root))
 	ui.probe_key(&r.p, .Enter)
 	press_and_hand_on(&r)
+	testing.expect(t, await_rescan(&r, first), "as a new scan")
 	testing.expect(t, settle(&r, "small.jpg"), "photos was scanned")
-	testing.expect(t, r.m.generation > first, "as a new scan")
 }
 
 @(test)
