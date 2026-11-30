@@ -270,6 +270,25 @@ await_rescan :: proc(r: ^Rig, first: u32) -> bool {
 	return false
 }
 
+// await_trail drains the host's answers, as settle does, until the location
+// bar's trail holds n crumbs, the scan's top and the directories down to the one
+// open. A directory's name is on screen, in its listing and the chart, before
+// the bar holds it.
+@(private = "file")
+await_trail :: proc(r: ^Rig, n: int) -> bool {
+	deadline := time.tick_now()._nsec + i64(30 * time.Second)
+	for time.tick_now()._nsec < deadline {
+		if len(r.m.trail) == n {
+			return true
+		}
+		if ui.inbox_pending(&r.h.inbox) {
+			take_answers(r)
+		}
+		time.sleep(time.Millisecond)
+	}
+	return false
+}
+
 // open_row clicks a directory's name in the listing. The probe gives a row's
 // button the bounds of the whole row, whose centre is on the share bar, so this
 // clicks near the row's start, where the name is.
@@ -1087,11 +1106,14 @@ the_location_bar_walks_the_path_and_scans_above_it :: proc(t: ^testing.T) {
 	// Into photos and back by its step.
 	ui.probe_click_at(&r.p, ring_point(&r, 0.5))
 	press_and_hand_on(&r)
-	testing.expect(t, settle(&r, "photos"), "photos is a step now")
 	testing.expect(t, settle(&r, "small.jpg"))
+	// The bar keeps its old trail until the rings of photos arrive, so the top's
+	// step is the current one, and a click on it opens the field, until then.
+	testing.expect(t, await_trail(&r, 2), "photos is a step now")
 	testing.expect(t, ui.probe_click(&r.p, filepath.base(root)))
 	press_and_hand_on(&r)
-	testing.expect(t, settle(&r, "notes.txt"), "the top's step opened the top")
+	testing.expect(t, await_trail(&r, 1), "the top's step opened the top")
+	testing.expect(t, settle(&r, "notes.txt"))
 
 	// A step above the scan asks for a scan from there.
 	testing.expect(t, ui.probe_click(&r.p, filepath.base(above)))
