@@ -56,8 +56,8 @@ RECEIPT_MAX :: 128
 // Tier is the permitted use a licence was bought for. All three grant the same
 // Pro feature set.
 Tier :: enum u8 {
-	Personal, // one person, noncommercial use
-	Professional, // one commercial operator
+	Personal, // one-person Pro, including commercial/client work
+	Professional, // legacy one-person Pro wire scope, including commercial/client work
 	Organisation, // one organisation, internal use
 }
 

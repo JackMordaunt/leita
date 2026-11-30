@@ -1,3 +1,4 @@
+# //review:ignore history-coupled-file this commit renames one label; msg.odin lists keys and none changed
 # leita, italiano. Termini: scansione, Recupera (la modalità Reclaim), Cestino,
 # i grafici Sunburst, Treemap e Icicle (nomi di prodotto), licenza.
 
@@ -350,8 +351,8 @@ trial_ended_title = La prova di Pro è terminata
 trial_ended_body = Il confronto tra scansioni, le scansioni programmate e i report PDF/HTML richiedono Pro.
 reports_locked = I report PDF e HTML richiedono una licenza ora che la prova di Pro è terminata. Un CSV o JSON di questa scansione resta gratuito.
 change_locked = La prova di 30 giorni è terminata: per vedere cosa è cambiato dall'ultima scansione serve una licenza. {0} conserva comunque ogni scansione, quindi sarà tutto disponibile quando ne aggiungerai una.
-tier_personal = Personale
-tier_professional = Professionale
+tier_personal = Pro
+tier_professional = Pro
 tier_organisation = Organizzazione
 licence_not_valid = La licenza non è valida.
 licence_no_key = Impossibile verificare la licenza: questa build di {0} non accetta licenze.

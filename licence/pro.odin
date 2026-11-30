@@ -1,9 +1,8 @@
 /*
 Pro is the one paid feature set: comparing scans and how they grow, scheduled
-scans and recurring delivery, reusable client and reporting profiles,
-customised client and before-after reports, and consolidated analysis across
-machines. Personal, Professional and Organisation differ in who may use Pro,
-not in which of it runs.
+scans and recurring delivery, and PDF and HTML reports. Pro and Organisation
+differ in who may use Pro, not in which of it runs. The Personal and
+Professional wire scopes both represent one-person Pro.
 
 Free, with or without a licence, and for an organisation as well as a person,
 is a complete scan, its charts and search, safe cleanup, the log of that

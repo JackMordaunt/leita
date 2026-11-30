@@ -370,8 +370,8 @@ trial_ended_body = Scan comparison, scheduled scans and PDF/HTML reports require
 reports_locked = PDF and HTML reports need a licence now your Pro trial has ended. A CSV or JSON of this scan is still free.
 # {0} the product's name
 change_locked = Seeing what changed since the last scan needs a licence now your Pro trial has ended. {0} still keeps every scan, so it is all there once you add one.
-tier_personal = Personal
-tier_professional = Professional
+tier_personal = Pro
+tier_professional = Pro
 tier_organisation = Organisation
 # Why a licence was not taken; {0} the product's name where named
 licence_not_valid = The licence is not valid.

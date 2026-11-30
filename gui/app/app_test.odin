@@ -2894,7 +2894,7 @@ a_licence_is_checked_kept_and_read_back :: proc(t: ^testing.T) {
 			"the licence from the file is taken",
 		)
 		testing.expect(t, ui.probe_click(&r.p, "Licence details"))
-		testing.expect(t, settle(&r, "Professional · licence ID ord_7 · issued 11 Oct 2026"))
+		testing.expect(t, settle(&r, "Pro · licence ID ord_7 · issued 11 Oct 2026"))
 		testing.expect(t, os.exists(fmt.tprintf("%s/licence", data)), "and kept")
 		testing.expect(t, !os.exists(receipt), "and the receipt it was not fetched with is dropped")
 	}

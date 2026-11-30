@@ -51,8 +51,8 @@ replaces that address for a sandbox. No redirect is followed.
 // TIER_TITLES are the tiers as the command line names them, as the window does.
 @(rodata)
 TIER_TITLES := [licence.Tier]string {
-	.Personal     = "Personal",
-	.Professional = "Professional",
+	.Personal     = "Pro",
+	.Professional = "Pro",
 	.Organisation = "Organisation",
 }
 

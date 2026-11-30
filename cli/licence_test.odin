@@ -104,7 +104,7 @@ a_licence_is_added_shown_and_removed :: proc(t: ^testing.T) {
 		t,
 		strings.contains(
 			said,
-			"licensed to ada@example.com, Professional; paid through 2027-10-19T00:00:00Z",
+			"licensed to ada@example.com, Pro; paid through 2027-10-19T00:00:00Z",
 		),
 		said,
 	)
@@ -112,7 +112,7 @@ a_licence_is_added_shown_and_removed :: proc(t: ^testing.T) {
 
 	code, said = licence_says(c)
 	testing.expect_value(t, code, EXIT_OK)
-	for want in ([]string{"ada@example.com", "Professional", "ord_1, issued 2026-10-19T12:00:00Z", "2027-10-19T00:00:00Z", "no release stamp", "runs Free"}) {
+	for want in ([]string{"ada@example.com", "Pro", "ord_1, issued 2026-10-19T12:00:00Z", "2027-10-19T00:00:00Z", "no release stamp", "runs Free"}) {
 		testing.expectf(t, strings.contains(said, want), "%q is not in %q", want, said)
 	}
 
@@ -218,13 +218,13 @@ a_line_names_its_paid_through_date :: proc(t: ^testing.T) {
 	code, said := licence_says(c, "add", strings.trim_space(VECTOR_1))
 	testing.expect_value(t, code, EXIT_OK)
 	testing.expect(t, strings.contains(said, "ada@example.com"), said)
-	testing.expect(t, strings.contains(said, "Personal"), said)
+	testing.expect(t, strings.contains(said, "Pro"), said)
 	testing.expect(t, strings.contains(said, "paid through 2027-10-19T00:00:00Z"), said)
 	testing.expect(t, !strings.contains(said, "does not expire"), said)
 
 	code, said = licence_says(c)
 	testing.expect_value(t, code, EXIT_OK)
-	for want in ([]string{"ada@example.com", "Personal", "2027-10-19T00:00:00Z", "no release stamp", "runs Free"}) {
+	for want in ([]string{"ada@example.com", "Pro", "2027-10-19T00:00:00Z", "no release stamp", "runs Free"}) {
 		testing.expectf(t, strings.contains(said, want), "%q is not in %q", want, said)
 	}
 }
@@ -382,7 +382,7 @@ a_shop_key_is_exchanged_and_the_verified_licence_and_receipt_are_kept :: proc(t:
 	testing.expect_value(t, problem, "")
 	testing.expect(
 		t,
-		strings.contains(out, "added the licence: licensed to ada@example.com, Professional"),
+		strings.contains(out, "added the licence: licensed to ada@example.com, Pro"),
 		out,
 	)
 	testing.expect(t, !strings.contains(out, ACTIVATION_KEY))

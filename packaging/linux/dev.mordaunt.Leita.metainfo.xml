@@ -17,7 +17,7 @@
     <p>
       It finds what can be deleted and made again, such as build output and
       caches, and writes a scan up as a CSV, JSON, HTML or PDF report. Scanning
-      and cleaning up are free for personal use; reports need a licence. It
+      and cleaning up are free for everyone; reports need a licence. It
       sends nothing anywhere but a licence key, once, to activate it.
     </p>
   </description>

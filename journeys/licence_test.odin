@@ -46,7 +46,7 @@ a_licence_added_keeps_pro_until_it_is_removed :: proc(t: ^testing.T) {
 	r = run(t, h, 0, "licence")
 	expect_code(t, r, 0)
 	testing.expect(t, strings.contains(r.out, "licensed   to test@leita.example"), r.out)
-	testing.expect(t, strings.contains(r.out, "tier       Personal"), r.out)
+	testing.expect(t, strings.contains(r.out, "tier       Pro"), r.out)
 	testing.expect(t, strings.contains(r.out, "paid       9999-12-31T23:59:59Z"), r.out)
 	testing.expect(t, strings.contains(r.out, "pro        this release is included"), r.out)
 
@@ -63,6 +63,7 @@ a_licence_added_keeps_pro_until_it_is_removed :: proc(t: ^testing.T) {
 	testing.expect(t, strings.contains(r.out, "evaluation has ended"), r.out)
 	r = run(t, h, -1, "monitor", "add", h.dir)
 	expect_code(t, r, 1)
+	testing.expect(t, strings.contains(r.out, "need a licence"), r.out)
 }
 
 // A licence held for one run through LEITA_LICENCE is used for that run and kept

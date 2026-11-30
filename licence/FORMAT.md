@@ -65,7 +65,7 @@ uses a higher `v`, which this verifier does not accept.
 | `v` | number `1` | Format version inside the payload. Any other value is rejected. |
 | `id` | string | Licence id. 1 to 64 bytes from `A-Za-z0-9_-`. Opaque, stable, chosen by the server. Not a Polar product id. |
 | `email` | string | Licensee email, as the buyer wrote it. No case folding, no Unicode normalisation. 3 to 254 bytes. Each byte is printable ASCII `0x21`–`0x7E` except `"` (`0x22`) and `\` (`0x5C`). Exactly one `@`, and it is neither the first nor the last byte. |
-| `scope` | string | Permitted use. Exactly one of `personal`, `professional`, `organisation`. The spelling is `organisation`. |
+| `scope` | string | Permitted use. Exactly one of `personal`, `professional`, `organisation`. The spelling is `organisation`. New one-person Pro licences use `personal`; legacy `personal` licences remain valid and grant the same one-person scope, including commercial and client work. |
 | `features` | string | Feature set id. This format defines one id, `pro`: tracking, automation, and Pro report workflows. Any other value is rejected. Scope does not change the feature set. |
 | `paidThrough` | string | Paid-through instant. The canonical UTC profile below. |
 | `issued` | string | Instant the line was signed. The same profile. |
@@ -354,5 +354,5 @@ leita.eyJ2IjoxLCJpZCI6ImxpY19vcmdfNDQwMSIsImVtYWlsIjoib3BzQG5vcnRod2luZC5leGFtcG
 ```
 
 `scope` is `organisation`. The same encoding with `scope` set to
-`professional`, and a new signature over the new payload, is the professional
+`professional`, and a new signature over the new payload, is the one-person Pro
 line. Vector 2 is not that line.

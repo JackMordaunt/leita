@@ -32,18 +32,14 @@ of that cleanup, a CSV or JSON export of the current scan, and opening scans
 and reports already saved.
 
 **Pro** means the paid feature set: comparing scans and growth over time,
-scheduled scans and recurring delivery, reusable client and reporting
-profiles, customised client and before-after reports, and consolidated
-analysis across machines.
+scheduled scans and recurring delivery, and PDF and HTML reports.
 
 **Key** means a signed licence issued by the Licensor through the Reseller. A
 Key unlocks Pro for one of the scopes in §3. It does not expire. A Key issued
 before these scopes were named keeps the rights it was sold with.
 
-**Personal** means use of Pro by one person, noncommercial use.
-
-**Professional** means use of Pro by one commercial operator, including work
-on client machines.
+**Pro licence** means use of Pro by one person, including commercial use and
+work on client machines.
 
 ## 2. Free use
 
@@ -57,17 +53,16 @@ does not.
 
 ## 3. Pro
 
-A Key unlocks Pro for the scope named when it is bought. Personal,
-Professional and Organisation scopes unlock the same Pro features. They
-differ only in who may use them.
+A Key unlocks Pro for the scope named when it is bought. Pro and
+Organisation licences unlock the same Pro features. They differ only in who
+may use them.
 
-- **Personal.** One person, noncommercial use.
-- **Professional.** One commercial operator, including work on client
-  machines.
+- **Pro.** One person, including commercial use and work on client machines.
 - **Organisation.** One organisation, internal use at all its locations.
 
-A Personal Key is for that one person. An Organisation does not become
-entitled to Pro by buying, holding or reimbursing a Personal Key.
+A Pro Key covers one person. An Organisation does not gain coverage for other
+people by buying, holding or reimbursing that person's Pro Key. Previously
+issued Personal and Professional Keys have the same one-person Pro scope.
 
 **US Government end users.** The Software is "commercial computer software"
 under FAR 12.212 and DFARS 227.7202. It is licensed to US Government end users
@@ -90,7 +85,7 @@ evaluation cannot be turned into a paid year.
 ## 5. Work on someone else's machine
 
 Use of Pro for a fee, or in the course of a trade, on another person's device
-or data, or on their behalf, is Professional use and needs a Professional Key.
+or data, or on their behalf, is included in that person's Pro Key.
 That includes repair, IT support, data recovery, consulting and managed
 services. It applies whether the person served is an individual or an
 Organisation, and whatever device is used.

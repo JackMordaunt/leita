@@ -440,13 +440,12 @@ of the current scan are free for everyone**, including an organisation.
 writes PDF and HTML reports. It works for 30 days from the first time you run
 leita, so you can try it. That evaluation is not a paid year of updates.
 
-A licence is one of three, and each one unlocks the same Pro features. They
+A paid licence is Pro or Organisation, and each unlocks the same Pro features. They
 differ in who may use them:
 
 | Licence | A year | Who |
 | --- | ---: | --- |
-| Personal | $39 | One person, noncommercial use |
-| Professional | $99 | One commercial operator, including work on client machines |
+| Pro | $39 | One person, including commercial use and work on client machines |
 | Organisation | $499 | One organisation, internal use at all its locations |
 
 A paid year includes the versions released during it. Pro is yours to keep in
