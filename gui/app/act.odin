@@ -449,7 +449,20 @@ clean :: proc(d: ^Desk, c: ^command.Clean, done: ^[dynamic]history.Action) {
 		tell(d, true, .Cleaned_Partly, deleted, failed + refused)
 	} else {
 		tell(d, false, .Cleaned, deleted)
+		if deleted > 0 {
+			offer_recommend(d)
+		}
 	}
+}
+
+// offer_recommend lets the window offer the product link once, after a cleanup
+// that fully succeeded. A later success in this install does not offer it again.
+offer_recommend :: proc(d: ^Desk) {
+	if d.recommend_offered || d.notice.failed {
+		return
+	}
+	d.notice.recommend = true
+	remember_recommend_offered(d)
 }
 
 // why_left is what the audit trail says of a tree delete_tree did not delete.
@@ -477,7 +490,7 @@ empty_trash :: proc(d: ^Desk, e: command.Entry, done: ^[dynamic]history.Action) 
 		empty_recycle_bins(d, done)
 		return
 	}
-	failed := 0
+	failed, removed := 0, 0
 	it := survey.children(&s.roll, e.node)
 	children := make([dynamic]u32, context.temp_allocator)
 	for c in survey.next_child(&it) {
@@ -501,6 +514,7 @@ empty_trash :: proc(d: ^Desk, e: command.Entry, done: ^[dynamic]history.Action) 
 				if err := os.remove(path); err == nil {
 					note(done, .Empty_Trash, path, "", size, false)
 					survey.forget(&s.roll, &s.tree, c)
+					removed += 1
 				} else {
 					note(done, .Empty_Trash, path, fmt.tprint(err), size, true)
 					failed += 1
@@ -517,11 +531,15 @@ empty_trash :: proc(d: ^Desk, e: command.Entry, done: ^[dynamic]history.Action) 
 		}
 		note(done, .Empty_Trash, path, "", gave, false)
 		survey.forget(&s.roll, &s.tree, c)
+		removed += 1
 	}
 	if failed > 0 {
 		tell(d, true, .Emptied_Partly, failed)
 	} else {
 		tell(d, false, .Emptied)
+		if removed > 0 {
+			offer_recommend(d)
+		}
 	}
 }
 
@@ -531,7 +549,7 @@ empty_trash :: proc(d: ^Desk, e: command.Entry, done: ^[dynamic]history.Action) 
 @(private)
 empty_recycle_bins :: proc(d: ^Desk, done: ^[dynamic]history.Action) {
 	s := d.scan
-	failed := 0
+	failed, removed := 0, 0
 	for node, path in d.recycle_paths {
 		runtime.DEFAULT_TEMP_ALLOCATOR_TEMP_GUARD()
 		size, _, _ := files.recycle_bin_info(path)
@@ -541,6 +559,7 @@ empty_recycle_bins :: proc(d: ^Desk, done: ^[dynamic]history.Action) {
 			continue
 		}
 		note(done, .Empty_Trash, path, "", size, false)
+		removed += 1
 		if node < s.roll.seen {
 			it := survey.children(&s.roll, node)
 			children := make([dynamic]u32, context.temp_allocator)
@@ -557,5 +576,8 @@ empty_recycle_bins :: proc(d: ^Desk, done: ^[dynamic]history.Action) {
 		tell(d, true, .Emptied_Partly, failed)
 	} else {
 		tell(d, false, .Emptied)
+		if removed > 0 {
+			offer_recommend(d)
+		}
 	}
 }

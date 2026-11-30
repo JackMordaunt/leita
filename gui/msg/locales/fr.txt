@@ -513,6 +513,9 @@ activity_emptied = Supprimé définitivement de la Corbeille
 record_today = Aujourd’hui
 record_yesterday = Hier
 copy_path = Copier le chemin
+recommend_ask = Leita vous est utile ?
+recommend_copy = Copier le lien vers Leita
+recommend_dismiss = Fermer le lien vers Leita
 
 webhooks = Webhooks
 webhooks_explain = {0} envoie un résumé de l’analyse en https à ces serveurs seulement ; les chemins des dossiers restent exclus sans votre accord.

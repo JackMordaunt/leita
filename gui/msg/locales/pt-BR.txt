@@ -513,6 +513,9 @@ activity_emptied = Excluído da Lixeira permanentemente
 record_today = Hoje
 record_yesterday = Ontem
 copy_path = Copiar caminho
+recommend_ask = O Leita está sendo útil?
+recommend_copy = Copiar o link do Leita
+recommend_dismiss = Fechar o link do Leita
 
 webhooks = Webhooks
 webhooks_explain = O {0} envia um resumo da varredura por https apenas a estes servidores; caminhos de pastas ficam de fora, a menos que você permita.

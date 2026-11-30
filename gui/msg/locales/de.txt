@@ -491,6 +491,9 @@ activity_emptied = Aus dem Papierkorb endgültig gelöscht
 record_today = Heute
 record_yesterday = Gestern
 copy_path = Pfad kopieren
+recommend_ask = Ist Leita nützlich?
+recommend_copy = Link zu Leita kopieren
+recommend_dismiss = Link zu Leita schließen
 
 webhooks = Webhooks
 webhooks_explain = {0} sendet eine Scan-Zusammenfassung über https nur an diese Server; Ordnerpfade bleiben draußen, solange Sie sie nicht erlauben.

@@ -29,6 +29,7 @@ recall_settings :: proc(gtx: ^ui.Ctx, m: ^Model) {
 	}
 	m.settings_read = true
 	m.trial_seen = r.trial_dismissed
+	m.recommend_dismissed = r.recommend_offered
 	if r.language != "" {
 		if locale, ok := i18n.locale_match(r.language); ok {
 			set_language(m, locale)

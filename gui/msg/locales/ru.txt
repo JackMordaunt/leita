@@ -531,6 +531,9 @@ activity_emptied = Удалено из Корзины навсегда
 record_today = Сегодня
 record_yesterday = Вчера
 copy_path = Копировать путь
+recommend_ask = Leita пригодилась?
+recommend_copy = Копировать ссылку на Leita
+recommend_dismiss = Закрыть ссылку на Leita
 
 webhooks = Веб-хуки
 webhooks_explain = {0} отправляет сводку сканирования по https только на эти серверы; пути к папкам не отправляются без вашего разрешения.

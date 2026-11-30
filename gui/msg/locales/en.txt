@@ -543,6 +543,9 @@ activity_emptied = Emptied from Trash
 record_today = Today
 record_yesterday = Yesterday
 copy_path = Copy path
+recommend_ask = Found Leita useful?
+recommend_copy = Copy link to Leita
+recommend_dismiss = Dismiss link to Leita
 # Webhooks: the person's own servers alerts are sent to. {0} of webhooks_explain is the product's name; of webhook_waiting a count; of the rest a URL, a date, or why a delivery failed.
 webhooks = Webhooks
 webhooks_explain = {0} sends a scan summary over https to these servers only; folder paths stay out unless allowed.

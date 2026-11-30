@@ -471,6 +471,9 @@ activity_emptied = ゴミ箱から完全に削除しました
 record_today = 今日
 record_yesterday = 昨日
 copy_path = パスをコピー
+recommend_ask = Leitaは役に立ちましたか？
+recommend_copy = Leitaのリンクをコピー
+recommend_dismiss = Leitaのリンクを閉じる
 
 webhooks = Webhook
 webhooks_explain = {0} は、スキャンの概要を https でこれらのサーバーにだけ送信します。フォルダーのパスは、許可しない限り送信しません。

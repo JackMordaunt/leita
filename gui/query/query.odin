@@ -78,6 +78,11 @@ Notice :: struct {
 	failed:  bool,
 	saved:   bool,
 	trashed: bool,
+	// recommend is set only after a cleanup that fully succeeded: every chosen
+	// folder deleted, or the Trash emptied with nothing left behind. The view
+	// may offer the product link once. A partial delete, a failure, and a
+	// finished scan do not set it.
+	recommend: bool,
 	text:    string,
 }
 
@@ -487,6 +492,9 @@ Settings_Result :: struct {
 	// stored choice is unchanged and applies the next launch. False when the
 	// choice was kept, so an older answer still reads as saved.
 	automatic_checks_unsaved: bool,
+	// recommend_offered is whether this install has already been offered the
+	// product link, including when that offer is still on screen.
+	recommend_offered:        bool,
 }
 
 /*

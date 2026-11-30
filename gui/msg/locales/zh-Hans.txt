@@ -470,6 +470,9 @@ activity_emptied = 已从回收站永久删除
 record_today = 今天
 record_yesterday = 昨天
 copy_path = 复制路径
+recommend_ask = Leita 有用吗？
+recommend_copy = 复制 Leita 的链接
+recommend_dismiss = 关闭 Leita 的链接
 
 webhooks = Webhook
 webhooks_explain = {0} 仅通过 https 将扫描摘要发送到这些服务器；除非你允许，否则不会发送文件夹路径。

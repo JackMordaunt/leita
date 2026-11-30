@@ -514,6 +514,9 @@ activity_emptied = Eliminado de la Papelera para siempre
 record_today = Hoy
 record_yesterday = Ayer
 copy_path = Copiar ruta
+recommend_ask = ¿Te resulta útil Leita?
+recommend_copy = Copiar el enlace a Leita
+recommend_dismiss = Cerrar el enlace a Leita
 
 webhooks = Webhooks
 webhooks_explain = {0} envía un resumen del escaneo por https solo a estos servidores; las rutas de carpetas no se envían salvo que lo permitas.

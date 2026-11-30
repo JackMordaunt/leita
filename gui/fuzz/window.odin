@@ -234,7 +234,8 @@ pass_allowed :: proc(user: rawptr, c: ui.Command) {
 	     command.Theme,
 	     command.Title_Bar,
 	     command.Dismiss_Update,
-	     command.Dismiss_Trial:
+	     command.Dismiss_Trial,
+	     command.Dismiss_Recommend:
 		w.data.on_command(w.data.user, c)
 	case command.Reveal,
 	     command.Locate_Database,

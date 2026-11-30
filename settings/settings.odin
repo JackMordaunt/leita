@@ -32,6 +32,9 @@ LANGUAGE :: "language" // a BCP 47 tag, as i18n.locale_tag gives it
 THEME    :: "theme" // "light", "dark", or "auto"; absent follows the OS
 TITLE_BAR :: "title_bar" // "custom" or "system"; absent is the platform's default (query.DEFAULT_TITLE_BAR)
 TRIAL_DISMISSED :: "trial_dismissed" // "yes" after the trial-ended notice is dismissed
+// RECOMMEND_OFFERED is "yes" once the product-link offer has been made.
+// Absent has not been offered. It is not a monitor setting.
+RECOMMEND_OFFERED :: "recommend_offered"
 // UPDATES is "on" when the person opted in to automatic release checks.
 // Absent is off, including a store written before the key existed, so an
 // upgrade does not start checking.

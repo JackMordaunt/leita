@@ -468,6 +468,9 @@ activity_emptied = 휴지통에서 영구 삭제함
 record_today = 오늘
 record_yesterday = 어제
 copy_path = 경로 복사
+recommend_ask = Leita가 유용했나요?
+recommend_copy = Leita 링크 복사
+recommend_dismiss = Leita 링크 닫기
 
 webhooks = 웹훅
 webhooks_explain = {0}은(는) 스캔 요약을 https로 이 서버들에만 보냅니다. 폴더 경로는 허용하지 않으면 보내지 않습니다.

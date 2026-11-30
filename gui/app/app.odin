@@ -176,6 +176,7 @@ Desk :: struct {
 	live:                map[ui.Need_Key]Query,
 	need_allocator:      runtime.Allocator, // owns Search terms from ingress through live-map removal
 	notice:              query.Notice, // its text owned
+	recommend_offered:   bool, // this install was already offered the product link
 	words:               ^msg.Strings, // what the host says, in the window's language (words.odin)
 	// What Reclaim last offered, by node: Clean deletes only these.
 	reclaimable:         map[u32]reclaim.Category,
@@ -838,6 +839,9 @@ desk_step :: proc(d: ^Desk, v: Desk_In) {
 			answer_all(d)
 		case command.Dismiss_Trial:
 			remember_trial_dismissal(d)
+			answer_all(d)
+		case command.Dismiss_Recommend:
+			remember_recommend_offered(d)
 			answer_all(d)
 		case command.Dismiss_Update:
 			remember_dismiss(d, command.text_of(&c.version))

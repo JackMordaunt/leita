@@ -36,6 +36,7 @@ settings_open :: proc(d: ^Desk, path: string) {
 	}
 	d.settings = st
 	update_restore(d)
+	recommend_restore(d)
 }
 
 // update_restore reads the shared check and the dismissed version. Absent
@@ -80,6 +81,9 @@ settings_answer :: proc(d: ^Desk, allocator := context.temp_allocator) -> query.
 	}
 	if value, ok := settings.get(d.settings, settings.TRIAL_DISMISSED, allocator); ok {
 		r.trial_dismissed = value == "yes"
+	}
+	if value, ok := settings.get(d.settings, settings.RECOMMEND_OFFERED, allocator); ok {
+		r.recommend_offered = value == "yes"
 	}
 	if tag, ok := settings.get(d.settings, settings.LANGUAGE, allocator); ok {
 		r.language = tag
@@ -191,6 +195,24 @@ remember_updates :: proc(d: ^Desk, on: bool) {
 remember_trial_dismissal :: proc(d: ^Desk) {
 	if d.settings != nil {
 		keep_setting(d, settings.TRIAL_DISMISSED, "yes")
+	}
+}
+
+// recommend_restore reads whether the product-link offer was already made.
+recommend_restore :: proc(d: ^Desk, allocator := context.temp_allocator) {
+	if d.settings == nil {
+		return
+	}
+	if value, ok := settings.get(d.settings, settings.RECOMMEND_OFFERED, allocator); ok {
+		d.recommend_offered = value == "yes"
+	}
+}
+
+// remember_recommend_offered keeps the product-link offer so it is made once.
+remember_recommend_offered :: proc(d: ^Desk) {
+	d.recommend_offered = true
+	if d.settings != nil {
+		keep_setting(d, settings.RECOMMEND_OFFERED, "yes")
 	}
 }
 

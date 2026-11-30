@@ -58,6 +58,7 @@ Command :: union {
 	Automatic_Checks,
 	Dismiss_Update,
 	Dismiss_Trial,
+	Dismiss_Recommend,
 	Add_Webhook,
 	Remove_Webhook,
 	Test_Webhook,
@@ -65,6 +66,10 @@ Command :: union {
 
 // Dismiss_Trial remembers dismissal of the trial-ended notice.
 Dismiss_Trial :: struct {}
+
+// Dismiss_Recommend remembers that the product-link offer was dismissed.
+// The offer is also recorded when it is first made, so it happens once.
+Dismiss_Recommend :: struct {}
 
 // Scan reads what is at path, calling off any scan still running.
 Scan :: struct {

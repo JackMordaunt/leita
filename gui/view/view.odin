@@ -179,6 +179,9 @@ Model :: struct {
 	rename_focus:     bool, // the rename field takes focus when next drawn
 	rename_edited:    bool, // the name has been typed in since the dialog opened
 	notice_seen:      u32, // the notice last made a toast
+	recommend_open:   bool, // the product-link offer is on screen
+	recommend_dismissed: bool, // dismissed, or already offered on a previous run
+	recommend_notice: u32, // the notice the offer belongs to
 	toasts:           primer.Toasts, // the notices floating over the window
 	// The side column: its width as dragged (0 for SIDE_WIDTH), whether a drag has
 	// folded it away, and the share of its height the contents list takes (0 for
@@ -460,6 +463,8 @@ view :: proc(gtx: ^ui.Ctx, user: rawptr) {
 			toolbar(gtx, m, prog)
 		}
 	}
+	note_recommend(m, prog)
+	recommend_offer(gtx, m)
 	if prog == nil || !chart_lost(prog) || prog.problem == "" {
 		banners(gtx, m, prog)
 	}

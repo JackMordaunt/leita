@@ -602,3 +602,64 @@ notice :: proc(gtx: ^ui.Ctx, m: ^Model, n: query.Notice) {
 		delete_key(&m.saved_toasts, toast)
 	}
 }
+
+// LEITA_LINK is the only text the product-link offer copies.
+LEITA_LINK :: "https://mordaunt.dev/leita/"
+
+// note_recommend opens the product-link offer for a notice that earned it,
+// until it is dismissed. A fresh install has not dismissed it. A previous run
+// that was already offered loads recommend_dismissed from settings. A later
+// partial or failed notice takes the offer off the screen, so it is not left
+// asking beside a failure. The once-per-install flag is unchanged.
+@(private)
+note_recommend :: proc(m: ^Model, prog: ^query.Progress_Result) {
+	if prog == nil || prog.notice.id == 0 {
+		return
+	}
+	if prog.notice.failed {
+		m.recommend_open = false
+		return
+	}
+	if m.recommend_dismissed || !prog.notice.recommend {
+		return
+	}
+	if m.recommend_notice != prog.notice.id {
+		m.recommend_notice = prog.notice.id
+		m.recommend_open = true
+	}
+}
+
+// recommend_offer is the one product link, under the toolbar, clear of the
+// result toast and of Show in Trash. The line says what the button is for.
+// Copy writes the link and nothing else.
+@(private)
+recommend_offer :: proc(gtx: ^ui.Ctx, m: ^Model) {
+	if !m.recommend_open {
+		return
+	}
+	if ui.inset(gtx, {right = PAD}) {
+		if ui.row(gtx, gap = 8, align = .Center) {
+			primer.text(
+				gtx,
+				tr(.Recommend_Ask),
+				.Small,
+				color = primer.color(.Fg_Color_Muted),
+			)
+			if primer.button(gtx, tr(.Recommend_Copy), .Default, size = .Small) {
+				ui.clipboard_write(gtx, LEITA_LINK)
+			}
+			ui.flexible(gtx, 1)
+			if primer.icon_button(
+				gtx,
+				.X_Circle_Fill,
+				tr(.Recommend_Dismiss),
+				.Invisible,
+				size = .Small,
+			) {
+				m.recommend_open = false
+				m.recommend_dismissed = true
+				ui.command(gtx, command.Command(command.Dismiss_Recommend{}))
+			}
+		}
+	}
+}

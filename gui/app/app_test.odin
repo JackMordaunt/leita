@@ -721,6 +721,7 @@ a_right_click_moves_an_entry_to_the_trash_and_out_of_the_totals :: proc(t: ^test
 
 	said := fmt.tprintf("Moved %s to the Trash. It still uses disk space until the Trash is emptied.", name)
 	testing.expect(t, settle(&r, said), "the notice says so")
+	testing.expect(t, !ui.probe_tagged(&r.p, "Copy link to Leita"), "moving to the Trash does not offer the link")
 	testing.expect(t, trash_recorded(&r, name, disk), "the audit stores the scan's disk figure, not a freed total")
 	testing.expect(t, settle(&r, fmt.tprintf("arc %s", name), present = false), "its arc is gone")
 	testing.expect(t, settle(&r, "photos"), "the totals dropped")
@@ -1729,6 +1730,21 @@ file_disk :: proc(s: ^Scan, name: string) -> (disk: u64, ok: bool) {
 	return
 }
 
+// recommend_kept is whether this install's settings row records the offer.
+@(private = "file")
+recommend_kept :: proc(r: ^Rig) -> bool {
+	if r.own_data == "" {
+		return false
+	}
+	st: settings.Store
+	if settings.open(&st, fmt.tprintf("%s/%s", r.own_data, settings.FILE)) != nil {
+		return false
+	}
+	defer settings.close(&st)
+	value, ok := settings.get(&st, settings.RECOMMEND_OFFERED, context.temp_allocator)
+	return ok && value == "yes"
+}
+
 // trash_recorded is whether the audit's trash row for name stores disk, which
 // is the scan's charged figure, and not a failure.
 @(private = "file")
@@ -1763,6 +1779,14 @@ trash_recorded :: proc(r: ^Rig, name: string, disk: u64) -> bool {
 	return false
 }
 
+// copy_the_link copies the product link and checks the clipboard is that URL.
+@(private = "file")
+copy_the_link :: proc(t: ^testing.T, r: ^Rig) {
+	testing.expect(t, ui.probe_click(&r.p, "Copy link to Leita"), "the link can be copied")
+	press_and_hand_on(r)
+	testing.expect_value(t, ui.probe_clipboard(&r.p), "https://mordaunt.dev/leita/")
+}
+
 @(test)
 reclaim_offers_only_what_rebuilds_and_deletes_what_is_chosen :: proc(t: ^testing.T) {
 	root := projects(t, "reclaim")
@@ -1788,6 +1812,15 @@ reclaim_offers_only_what_rebuilds_and_deletes_what_is_chosen :: proc(t: ^testing
 
 	confirm(t, &r, "Clean up", "Delete")
 	testing.expect(t, settle(&r, "Deleted 1 folder."), "the notice names the folder deleted")
+	testing.expect(t, ui.probe_tagged(&r.p, "Copy link to Leita"), "a full delete offers the link")
+	testing.expect(t, r.h.desk.recommend_offered, "the offer is remembered for this install")
+	testing.expect(t, recommend_kept(&r), "the settings row records the offer")
+	copy_the_link(t, &r)
+	testing.expect(t, ui.probe_tagged(&r.p, "Deleted 1 folder."), "the result stays beside the link")
+	testing.expect(t, ui.probe_click(&r.p, "Dismiss link to Leita"), "the link can be dismissed")
+	press_and_hand_on(&r)
+	press_and_hand_on(&r)
+	testing.expect(t, !ui.probe_tagged(&r.p, "Copy link to Leita"), "dismiss hides the link")
 	testing.expect(t, settle(&r, WEB_NODE_MODULES, present = false), "it leaves the list")
 	testing.expect(t, !os.exists(fmt.tprintf("%s/web/node_modules", root)), "and the disk")
 	testing.expect(t, os.exists(fmt.tprintf("%s/web/package.json", root)), "its project stays")
@@ -1804,6 +1837,7 @@ reclaim_offers_only_what_rebuilds_and_deletes_what_is_chosen :: proc(t: ^testing
 	// finished. The target leaving the list can; then the disk is checked.
 	testing.expect(t, settle(&r, RUST_TARGET, present = false), "target leaves the list")
 	testing.expect(t, settle(&r, "Deleted 1 folder."))
+	testing.expect(t, !ui.probe_tagged(&r.p, "Copy link to Leita"), "a second success does not offer the link again")
 	testing.expect(t, !os.exists(fmt.tprintf("%s/rust/target", root)))
 	testing.expect(t, !ui.probe_tagged(&r.p, WEB_NODE_MODULES), "dependencies stay absent")
 	when ODIN_OS == .Windows {
@@ -1825,6 +1859,7 @@ reclaim_offers_only_what_rebuilds_and_deletes_what_is_chosen :: proc(t: ^testing
 	}
 	send(&r.h, command.Command(forged))
 	testing.expect(t, settle(&r, "Deleted 0 folders. 1 could not be deleted in full."))
+	testing.expect(t, !ui.probe_tagged(&r.p, "Copy link to Leita"), "a refused delete does not offer the link")
 	testing.expect(t, os.exists(fmt.tprintf("%s/plain/build/out.o", root)), "nothing went")
 }
 
@@ -1934,6 +1969,7 @@ reclaim_does_not_count_a_partial_delete_as_deleted :: proc(t: ^testing.T) {
 		settle(&r, "Deleted 0 folders. 1 could not be deleted in full."),
 		"the folder is not counted deleted",
 	)
+	testing.expect(t, !ui.probe_tagged(&r.p, "Copy link to Leita"), "a partial delete does not offer the link")
 	testing.expect(t, !os.exists(fmt.tprintf("%s/node_modules/lib", web)), "its insides went")
 	testing.expect(t, os.exists(fmt.tprintf("%s/node_modules", web)), "the folder did not")
 	testing.expect(t, settle(&r, WEB_NODE_MODULES), "so it stays in the list")
@@ -2056,6 +2092,13 @@ reclaim_empties_the_trash_it_found :: proc(t: ^testing.T) {
 
 		confirm(t, &r, "Empty Trash", "Empty")
 		testing.expect(t, settle(&r, "Emptied the Trash. How much disk space that frees is unknown."), "the notice says so")
+		testing.expect(t, ui.probe_tagged(&r.p, "Copy link to Leita"), "emptying the Trash offers the link")
+		copy_the_link(t, &r)
+		testing.expect(
+			t,
+			ui.probe_tagged(&r.p, "Emptied the Trash. How much disk space that frees is unknown."),
+			"the emptied notice stays beside the link",
+		)
 		testing.expect(t, !os.exists(fmt.tprintf("%s/%s", root, FILE)))
 		testing.expect(t, !os.exists(fmt.tprintf("%s/%s", root, RECORD)))
 		testing.expect(t, os.exists(fmt.tprintf("%s/%s", root, TRASH)), "the Trash stays")

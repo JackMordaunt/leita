@@ -511,6 +511,9 @@ activity_emptied = Eliminato definitivamente dal Cestino
 record_today = Oggi
 record_yesterday = Ieri
 copy_path = Copia percorso
+recommend_ask = Leita ti è utile?
+recommend_copy = Copia il link a Leita
+recommend_dismiss = Chiudi il link a Leita
 
 webhooks = Webhook
 webhooks_explain = {0} invia un riepilogo della scansione via https solo a questi server; i percorsi delle cartelle restano fuori, a meno che tu non li consenta.
