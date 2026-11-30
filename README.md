@@ -63,8 +63,10 @@ so a PDF is not refused for want of a font.
 ## See what changed
 
 leita keeps the 30 newest scans of each place. A scan stores an entry only
-when it holds at least 1 MiB. Scan the same place again and leita shows what
-grew and what shrank among the entries it kept.
+when it holds at least 1 MiB. Scan the same place again with `--compare`, once
+an earlier scan of it can be read, and leita shows what grew and what shrank
+among the entries it kept. A scan on its own keeps this one and does not
+compare. `--compare` with nothing earlier to read does not start the evaluation.
 
 A place read before is read again only where it changed. leita keeps the whole
 tree of that place beside the scans, and asks the system what changed since:
@@ -97,9 +99,14 @@ recorded. btrfs subvolumes are not recorded yet, and a scan there asks each
 folder as before. A scan on Linux says which it used: "(recorded changes)" or
 "(folder times)".
 
-In the window, and on the command line, seeing what changed needs Pro once the
-30-day evaluation has ended. The snapshots are kept either way, and so is the
-log of what leita deleted.
+In the window, and on the command line, a scan is kept either way, and so is
+the log of what leita deleted. Comparing that scan with an earlier one,
+scheduling a scan, or writing a PDF or HTML report is Pro. The 30-day
+evaluation starts the first time one of those can be carried out. A comparison,
+including Change in the window, starts it only when an earlier scan of that
+place can be read. It does not start when you open leita, scan, or choose
+Change with nothing earlier that can be read. Once it has ended, comparison
+needs a licence; the snapshots stay.
 
 ## Scheduled scans
 
@@ -439,8 +446,11 @@ plain there too.
 of the current scan are free for everyone**, including an organisation.
 
 **Pro** compares scans and growth, runs scheduled scans and their alerts, and
-writes PDF and HTML reports. It works for 30 days from the first time you run
-leita, so you can try it. That evaluation is not a paid year of updates.
+writes PDF and HTML reports. It works for 30 days from the first time you
+compare a scan with an earlier one that can be read, schedule one, or write a
+PDF or HTML report, so you can try it. Opening leita, scanning, and `--compare`
+with nothing earlier to read do not start that clock. The evaluation is not a
+paid year of updates.
 
 A paid licence is Pro or Organisation, and each unlocks the same Pro features. They
 differ in who may use them:
@@ -471,7 +481,8 @@ one signed line. The app verifies that line locally and ignores the receipt's
 headers and key. An invalid or ambiguous file leaves the existing licence alone.
 `leita licence` shows whose it is, its tier and the paid-through date. A line
 keeps Pro for a release made at or before that date, and a later release runs
-Free. With no licence, it says how long the Pro evaluation has left.
+Free. With no licence, it says whether the Pro evaluation has started and how
+long it has left.
 `leita licence remove` forgets the one
 kept here. For a single run, as in a container, set `LEITA_LICENCE` to that
 line instead.

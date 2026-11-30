@@ -408,6 +408,9 @@ monitor_monitoring_is_refused_once_the_trial_is_over_but_can_still_be_turned_off
 	monitor_bench_open(t, &b)
 	defer os.remove_all(b.dir)
 	b.c.unlocked = false
+	// unlocked alone is not an ended evaluation. Plant one, or a missing stamp
+	// would begin on run, add and on.
+	settings.trial_began(b.c.paths.history, time.time_add(b.c.now, -31 * 24 * time.Hour))
 	for args in ([][]string{{"run"}, {"add", b.place}, {"on"}}) {
 		code, out := monitor_run_monitor(&b, ..args)
 		testing.expect_value(t, code, monitor.EXIT_FAILED)
@@ -429,13 +432,20 @@ monitor_monitoring_stays_locked_when_the_first_use_file_is_deleted :: proc(t: ^t
 	kept := monitor_join(dir, "data", "history.db")
 	began := time.unix(1_800_000_000, 0)
 	_, open, _ := monitor.licence_beside(kept, "", began)
-	testing.expect(t, open, "the first run starts the trial")
+	testing.expect(t, !open, "reading does not start the trial")
+	testing.expect(t, !os.exists(monitor_join(dir, "data", "first-use")), "reading writes no first-use file")
+	_, open, _ = monitor.licence_begin_evaluation(kept, "", began)
+	testing.expect(t, open, "an explicit begin starts the trial")
+	_, open, _ = monitor.licence_beside(kept, "", began)
+	testing.expect(t, open, "and a later read finds it open")
 	month := time.time_add(began, 31 * 24 * time.Hour)
 	_, open, _ = monitor.licence_beside(kept, "", month)
 	testing.expect(t, !open, "a month on, it is over")
 	testing.expect(t, os.remove(monitor_join(dir, "data", "first-use")) == nil)
 	_, open, _ = monitor.licence_beside(kept, "", month)
 	testing.expect(t, !open, "deleting the file does not restart it")
+	_, open, _ = monitor.licence_begin_evaluation(kept, "", month)
+	testing.expect(t, !open, "and begin finds the ended start in the store, not none")
 }
 
 @(test)
@@ -716,6 +726,8 @@ monitor_metrics_is_opt_in_and_off_and_inspection_stay_free :: proc(t: ^testing.T
 	testing.expect_value(t, code, 0)
 	testing.expect(t, !os.exists(path), "configuration must not write an output file")
 	b.c.unlocked = false
+	// The runs below mean the evaluation is over. A missing stamp would begin.
+	settings.trial_began(b.c.paths.history, time.time_add(b.c.now, -31 * 24 * time.Hour))
 	code, out = monitor_run_monitor(&b, "metrics")
 	testing.expect_value(t, code, 0)
 	testing.expect(t, strings.contains(out, path), out)

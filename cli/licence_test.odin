@@ -82,7 +82,8 @@ licence_says :: proc(c: Licence_Context, args: ..string) -> (int, string) {
 
 // leita licence add keeps a licence where the window keeps its own, leita
 // licence shows whose it is and the paid-through date, and leita licence
-// remove forgets it, after which the trial is all there is.
+// remove forgets it. Status then says the evaluation has not started, and
+// does not write one.
 @(test)
 a_licence_is_added_shown_and_removed :: proc(t: ^testing.T) {
 	s := signer()
@@ -121,7 +122,15 @@ a_licence_is_added_shown_and_removed :: proc(t: ^testing.T) {
 	testing.expect(t, !os.exists(kept_at), "it is forgotten")
 	code, said = licence_says(c)
 	testing.expect_value(t, code, EXIT_OK)
-	testing.expect(t, strings.contains(said, "no licence; the Pro evaluation"), said)
+	testing.expect(
+		t,
+		strings.contains(said, "no licence, and the Pro evaluation has not started"),
+		said,
+	)
+	stamp := licence.path_beside(kept, context.temp_allocator, licence.FIRST_USE)
+	seen, _ := filepath.join({filepath.dir(stamp), licence.TRIAL_SEEN}, context.temp_allocator)
+	testing.expect(t, !os.exists(stamp), "status does not write first-use")
+	testing.expect(t, !os.exists(seen), "status does not write trial-seen")
 	code, said = licence_says(c, "remove")
 	testing.expect_value(t, code, EXIT_OK)
 	testing.expect(t, strings.contains(said, "no licence is kept here"), said)
@@ -174,16 +183,25 @@ leita_licence_holds_a_licence_for_one_run :: proc(t: ^testing.T) {
 	line := mint(&s, TERMS)
 
 	licensee, unlocked, problem := monitor.licence_beside(kept, "", began, s.pub[:])
-	testing.expect(t, unlocked && licensee == "", "the trial begins")
+	testing.expect(t, !unlocked && licensee == "", "reading does not start the trial")
+	testing.expect(
+		t,
+		!os.exists(licence.path_beside(kept, context.temp_allocator, licence.FIRST_USE)),
+		"reading writes no first-use file",
+	)
+	licensee, unlocked, problem = monitor.licence_begin_evaluation(kept, "", began, s.pub[:])
+	testing.expect(t, unlocked && licensee == "", "an explicit begin starts the trial")
 	licensee, unlocked, problem = monitor.licence_beside(kept, "", month, s.pub[:])
 	testing.expect(t, !unlocked, "a month on, it is over")
 
 	licensee, unlocked, problem = monitor.licence_beside(kept, line, month, s.pub[:])
 	testing.expect_value(t, licensee, "ada@example.com")
 	testing.expect_value(t, problem, "")
-	// This build has no release stamp, so the line does not grant Pro once the
-	// evaluation is over. The paid-through cutoff is what the gate asks.
-	testing.expect(t, !unlocked, "an unstamped build stays Free after the evaluation")
+	// A covered release is Pro with no stamp. An unstamped build, or a release
+	// after paid-through, stays Free once the evaluation is over.
+	held, _, held_err := licence.in_use("", line, s.pub[:])
+	testing.expect_value(t, held_err, licence.Error.None)
+	testing.expect_value(t, unlocked, licence.pro_for_this_build(held))
 	beside, _ := filepath.join({dir, "data", "licence"}, context.temp_allocator)
 	testing.expect_value(t, licence.path_beside(kept, context.temp_allocator), beside)
 	testing.expect(t, !os.exists(beside), "and keeps nothing")
@@ -195,6 +213,47 @@ leita_licence_holds_a_licence_for_one_run :: proc(t: ^testing.T) {
 	code, said := licence_says({kept = kept, given = line, key = s.pub[:], now = month})
 	testing.expect_value(t, code, EXIT_OK)
 	testing.expect(t, strings.contains(said, "LEITA_LICENCE, for this run"), said)
+
+	// The ended stamp stays. A paid line on this build does not replace it.
+	stamp := licence.path_beside(kept, context.temp_allocator, licence.FIRST_USE)
+	before := read_file(t, stamp)
+	_, unlocked, problem = monitor.licence_begin_evaluation(kept, line, month, s.pub[:])
+	testing.expect_value(t, unlocked, licence.pro_for_this_build(held))
+	testing.expect_value(t, read_file(t, stamp), before)
+}
+
+// This build has no release stamp, so a paid line does not cover it and does
+// not itself write an evaluation. Begin does, once, when none is stored. After
+// the 30 days that stamp is kept and begin does not write a new one. A build
+// that is covered never stamps.
+@(test)
+a_paid_line_on_an_unstamped_build_does_not_cover_or_restart :: proc(t: ^testing.T) {
+	s := signer()
+	dir, kept := data_folder(t)
+	defer os.remove_all(dir)
+
+	now := time.unix(1_800_000_000, 0)
+	line := mint(&s, TERMS)
+	stamp := licence.path_beside(kept, context.temp_allocator, licence.FIRST_USE)
+	held, _, held_err := licence.in_use("", line, s.pub[:])
+	testing.expect_value(t, held_err, licence.Error.None)
+	covered := licence.pro_for_this_build(held)
+
+	_, unlocked, _ := monitor.licence_beside(kept, line, now, s.pub[:])
+	testing.expect_value(t, unlocked, covered)
+	testing.expect(t, !os.exists(stamp), "reading a paid line writes no first-use file")
+
+	_, unlocked, _ = monitor.licence_begin_evaluation(kept, line, now, s.pub[:])
+	testing.expect_value(t, unlocked, true)
+	if covered {
+		testing.expect(t, !os.exists(stamp), "a covered build does not stamp paid use")
+		return
+	}
+	testing.expect_value(t, read_file(t, stamp), "1800000000\n")
+	ended := time.time_add(now, 40 * licence.DAY)
+	_, unlocked, _ = monitor.licence_begin_evaluation(kept, line, ended, s.pub[:])
+	testing.expect(t, !unlocked, "an ended evaluation stays locked on an unstamped build")
+	testing.expect_value(t, read_file(t, stamp), "1800000000\n")
 }
 
 VECTOR_1  :: #load("../licence/testdata/throwaway/vector-1.line", string)
@@ -566,7 +625,12 @@ activation_limits_a_server_message_to_one_redacted_line :: proc(t: ^testing.T) {
 	testing.expect(t, !strings.contains(problem, "second line"))
 
 	body, _ = json.marshal(
-		Fault{strings.concatenate({"refused ", ACTIVATION_KEY, "\nsecond line"}, context.temp_allocator)},
+		Fault {
+			strings.concatenate(
+				{"refused ", ACTIVATION_KEY, "\nsecond line"},
+				context.temp_allocator,
+			),
+		},
 		allocator = context.temp_allocator,
 	)
 	line, problem = licence_activation_response(400, string(body), ACTIVATION_KEY)
@@ -589,8 +653,18 @@ activation_results_use_the_callers_allocator :: proc(t: ^testing.T) {
 	line, problem: string
 	{
 		context.temp_allocator = mem.arena_allocator(&temp_arena)
-		line, _ = licence_activation_response(200, `{"licence":"kept licence"}`, ACTIVATION_KEY, allocator)
-		_, problem = licence_activation_response(400, `{"message":"refused receipt"}`, "receipt", allocator)
+		line, _ = licence_activation_response(
+			200,
+			`{"licence":"kept licence"}`,
+			ACTIVATION_KEY,
+			allocator,
+		)
+		_, problem = licence_activation_response(
+			400,
+			`{"message":"refused receipt"}`,
+			"receipt",
+			allocator,
+		)
 	}
 	for &b in temporary {
 		b = 0
@@ -604,10 +678,16 @@ a_downloaded_receipt_imports_offline_without_adopting_its_key :: proc(t: ^testin
 	s := signer()
 	dir, kept := data_folder(t)
 	defer os.remove_all(dir)
-	c := Licence_Context{kept = kept, key = s.pub[:]}
+	c := Licence_Context {
+		kept = kept,
+		key  = s.pub[:],
+	}
 	line := mint(&s, TERMS)
 	file := fmt.tprintf("%s/leita-licence.txt", dir)
-	bundle := fmt.tprintf("Leita Pro\nOrder reference: order_1\nPaid through: 2027-10-19\n\nReceipt key:\nDO-NOT-ADOPT\n\nSigned licence:\n%s\n", line)
+	bundle := fmt.tprintf(
+		"Leita Pro\nOrder reference: order_1\nPaid through: 2027-10-19\n\nReceipt key:\nDO-NOT-ADOPT\n\nSigned licence:\n%s\n",
+		line,
+	)
 	testing.expect(t, os.write_entire_file(file, bundle) == nil)
 	code, said := licence_says(c, "add", file)
 	testing.expect(t, code == EXIT_OK, said)

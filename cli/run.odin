@@ -21,6 +21,7 @@ import "../monitor"
 import "../ntfs"
 import "../report"
 import "../scan"
+import "../settings"
 import "../survey"
 import "../term"
 import "../version"
@@ -52,13 +53,18 @@ Scan
   --live                    draw the answer as it is found rather than once at the end
   --no-history              neither compare with earlier scans of this place nor keep
                             this one
+  --compare                 compare this scan with the last one kept of this place.
+                            with an earlier scan to read, this starts the 30-day Pro
+                            evaluation when it has not started. a scan without it
+                            stays free and still keeps this one
   --whole                   read the place whole, not only what changed since it was
                             last read
 Report
   --report FILE             write the scan up as FILE, .csv, .json, .html or .pdf;
                             - writes it to standard output instead of the summary.
                             a csv or json of this scan is free; html and pdf need
-                            a licence after the 30-day Pro evaluation
+                            Pro, and asking for one starts the 30-day evaluation
+                            when it has not started
   --format FORMAT           the report's format, csv, json, html or pdf, whatever its
                             file is called
   --paper a4|letter         the paper a PDF report is laid out on; the locale's unless set
@@ -88,7 +94,8 @@ Also
 
 Exit codes: 0 no limit crossed; 1 a bad flag, or a target that could not be scanned;
 2 a --warn-used limit crossed; 3 a --fail-used or --min-free limit crossed.
-Each scan is kept beside the window's. With Pro, the next says what changed.
+Each scan is kept beside the window's. Pro, and --compare, say what changed
+since the last kept scan. A scan on its own does not.
 `
 
 // PROGRAM is the command's name in its messages: the product's.
@@ -117,6 +124,7 @@ Options :: struct {
 	top:          int,
 	reclaim:      bool,
 	no_history:   bool,
+	compare:      bool,
 	whole:        bool,
 	warn_used:    int,
 	fail_used:    int,
@@ -188,16 +196,18 @@ run :: proc(args: []string) -> int {
 		return 0
 	}
 
-	// Each finished scan is kept where the window keeps its own, to compare the
-	// next with, and the licence beside it, whether or not this run keeps its scan;
-	// LEITA_LICENCE holds one for this run in its place.
+	// Each finished scan is kept where the window keeps its own. Reading the
+	// licence and the evaluation does not start the evaluation. LEITA_LICENCE
+	// holds one for this run in place of the one kept.
 	data := history.default_path(context.temp_allocator)
 	given := os.get_env(licence.ENV, context.temp_allocator)
-	licensee, unlocked, problem := monitor.licence_beside(data, given, time.now())
+	now := time.now()
+	licensee, unlocked, problem := monitor.licence_beside(data, given, now)
 	if problem != "" {
 		say_note("%s", problem)
 	}
-	return scan_and_say(opt, data, licensee, !unlocked, scan.synthetic_day())
+	_, state := settings.trial_read(data, now)
+	return scan_and_say(opt, data, licensee, !unlocked, scan.synthetic_day(), state == .Over)
 }
 
 // is_subcommand says whether args open with a command of its own, monitor,
@@ -261,6 +271,15 @@ say_flag_error :: proc(err: flags.Error) {
 	fmt.eprintfln("%s -h lists what it takes", PROGRAM)
 }
 
+// say_pro_report_refused refuses a pdf or html report once the evaluation is over,
+// or when a missing one could not be started.
+@(private)
+say_pro_report_refused :: proc() {
+	say_error(
+		"a pdf or html report needs a licence now the 30-day Pro evaluation has ended; a csv or json of this scan is still free. add one with leita licence add, or in Leita, the window, under Licence in its settings",
+	)
+}
+
 /*
 scan_and_say scans what opt names and says what it found: a summary on the
 terminal, a report as well or instead when one is asked for. kept is the history
@@ -269,7 +288,9 @@ none whatever it is. licensee is whose licence leita runs under, "" for none,
 and locked says Pro is off, so a PDF or HTML report is refused and an earlier
 scan is not compared. A CSV or JSON of this scan is still written, and the scan
 is still kept. made_up is the day of a made-up disk to scan in place of the
-target, nil to scan the target itself.
+target, nil to scan the target itself. lock_note is whether an ended evaluation
+is named when an earlier scan is not compared; a scan whose evaluation has not
+started passes false, so it does not say the evaluation has ended.
 */
 //review:ignore odin-allocator-parameter the command line's whole run, on the context allocator as before; only made_up is new
 scan_and_say :: proc(
@@ -278,17 +299,13 @@ scan_and_say :: proc(
 	licensee := "",
 	locked := false,
 	made_up: Maybe(int) = nil,
+	//review:ignore odin-allocator-parameter a one-shot command: its text and rows are temporary and consumed before the next call, as everywhere in the cli
+	lock_note := true,
 ) -> int {
 	// Checked before anything is read, so a mistake costs nothing.
 	format, format_err := report_format(opt)
 	if format_err != "" {
 		say_error("%s", format_err)
-		return 1
-	}
-	if opt.report != "" && locked && !report.basic_export(format) {
-		say_error(
-			"a pdf or html report needs a licence now the 30-day Pro evaluation has ended; a csv or json of this scan is still free. add one with leita licence add, or in Leita, the window, under Licence in its settings",
-		)
 		return 1
 	}
 	if opt.report != "" && opt.live {
@@ -322,6 +339,23 @@ scan_and_say :: proc(
 			say_error("cannot read --min-free %q: a size such as 20GB or 20GiB", opt.min_free)
 			return EXIT_ERROR
 		}
+	}
+	// Flags are settled. A pdf or html report is an explicit Pro action: an
+	// evaluation that has not started begins, and one that has ended is not
+	// restarted. A csv or json, and a scan on its own, do not ask.
+	pro_report := opt.report != "" && !report.basic_export(format)
+	began := false
+	if pro_report && locked {
+		if lock_note {
+			say_pro_report_refused()
+			return 1
+		}
+		_, state := settings.trial_begin(kept, time.now())
+		if state != .Open {
+			say_pro_report_refused()
+			return 1
+		}
+		began = true
 	}
 	// A report on standard output is the whole of it; the summary would corrupt it.
 	quiet := opt.report == "-"
@@ -455,7 +489,30 @@ scan_and_say :: proc(
 		disk = {sp.total, sp.free}
 	}
 	k := keep_scan(kept, &t, &roll, f.engine, disk)
-	say_kept(k, survey.total(&roll, t.root) if t.root < roll.seen else 0, quiet, !locked)
+
+	// Already entitled: compare, as before. --compare is the explicit ask when
+	// this run was not. It starts a missing evaluation only when an earlier
+	// scan was actually read. Saving this scan, or a pdf that just began the
+	// evaluation, does not by itself attach the earlier one.
+	loaded: bool
+	if _, ok := k.previous.?; ok {
+		loaded = true
+	}
+	compare := !locked && !began && loaded
+	if opt.compare && !opt.no_history && loaded && (locked || began) && !lock_note {
+		if !began {
+			_, state := settings.trial_begin(kept, time.now())
+			began = state == .Open
+		}
+		compare = began
+	}
+	say_kept(
+		k,
+		survey.total(&roll, t.root) if t.root < roll.seen else 0,
+		quiet,
+		compare,
+		lock_note,
+	)
 
 	thresholds_set := opt.warn_used > 0 || opt.fail_used > 0 || min_free > 0
 	th, _, known := report.threshold_of(
@@ -485,8 +542,7 @@ scan_and_say :: proc(
 		space    = space,
 	}
 	previous: Maybe(report.Snapshot)
-	_, has_earlier := k.previous.?
-	if !locked {
+	if compare {
 		previous = k.previous
 	}
 	basic := report.basic_export(format)
@@ -501,7 +557,7 @@ scan_and_say :: proc(
 			previous = previous,
 			licensee = licensee,
 			free_export = licensee == "" && basic && !comparing,
-			earlier_kept = locked && has_earlier,
+			earlier_kept = !comparing && k.earlier,
 			warn_used = opt.warn_used,
 			fail_used = opt.fail_used,
 			min_free = min_free,

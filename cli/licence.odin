@@ -28,7 +28,8 @@ that line. Displaying, adding and removing a line work offline.
 LICENCE_USAGE :: `leita licence — the licence leita runs under.
 
   leita licence             whose licence leita runs under, its tier and paid-through
-                            date; without one, how long the Pro evaluation has left
+                            date; without one, whether the Pro evaluation has
+                            started and how long it has left
   leita licence add LICENCE check a licence and keep it beside leita's data, where
                             the window finds it too: the line beginning leita., or
                             the file from your receipt that holds it
@@ -160,15 +161,22 @@ show_licence :: proc(c: Licence_Context, w: io.Writer) -> int {
 			say_error("the licence kept here does not hold: %s", licence.describe(err))
 		}
 	}
-	left := licence.days_left(settings.trial_began(c.kept, c.now), c.now)
-	if left > 0 {
+	start, state := settings.trial_read(c.kept, c.now)
+	switch state {
+	case .None:
+		fmt.wprintln(
+			w,
+			"no licence, and the Pro evaluation has not started. comparing scans, a scheduled scan, or a PDF or HTML report starts it; scanning, cleanup and a CSV or JSON of this scan stay free",
+		)
+	case .Open:
+		left := licence.days_left(start, c.now)
 		fmt.wprintfln(
 			w,
 			"no licence; the Pro evaluation has %d %s left",
 			left,
 			"day" if left == 1 else "days",
 		)
-	} else {
+	case .Over:
 		fmt.wprintln(
 			w,
 			"no licence, and the 30-day Pro evaluation has ended; scanning, cleanup and a CSV or JSON of this scan stay free. leita licence add LICENCE adds one",

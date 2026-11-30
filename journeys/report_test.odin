@@ -110,7 +110,12 @@ a_report_that_needs_a_licence_says_so_once_the_evaluation_ends :: proc(t: ^testi
 	defer leave(h)
 
 	r := run(t, h, 0, "licence")
-	testing.expect(t, strings.contains(r.out, "Pro evaluation has 30 days left"), r.out)
+	testing.expect(t, strings.contains(r.out, "has not started"), r.out)
+	testing.expect(
+		t,
+		!os.exists(fmt.tprintf("%s/first-use", data(h))),
+		"licence status does not start the evaluation",
+	)
 
 	// The trial began 2001-09-09 as far as the data folder says.
 	testing.expect(

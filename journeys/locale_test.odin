@@ -219,7 +219,7 @@ a_change_of_zone_between_scans_moves_the_wording_not_the_instant :: proc(t: ^tes
 			continue
 		}
 		// ...and compared with, read in another.
-		second := run(t, h, 0, "/Users/alex", extra = in_there[:])
+		second := run(t, h, 0, "--compare", "/Users/alex", extra = in_there[:])
 		expect_code(t, second, 0)
 		// The scan was taken between the report's start and its writing; a minute
 		// may turn between them.
@@ -256,7 +256,7 @@ a_profile_with_a_non_ascii_name_keeps_and_compares_history :: proc(t: ^testing.T
 	r := run(t, h, 0, "/Users/alex")
 	expect_code(t, r, 0)
 	testing.expect(t, strings.contains(r.out, "history    the first scan of this place kept"), r.out)
-	r = run(t, h, 0, "/Users/alex")
+	r = run(t, h, 0, "--compare", "/Users/alex")
 	expect_code(t, r, 0)
 	testing.expect(t, strings.contains(r.out, "history    unchanged since "), r.out)
 	testing.expect(t, os.exists(fmt.tprintf("%s/history.db", data(h))), data(h))

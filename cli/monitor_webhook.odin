@@ -38,10 +38,6 @@ monitor_webhook :: proc(
 		if code, ok := monitor_parse(c, &f, rest, w); !ok {
 			return code
 		}
-		if !c.unlocked {
-			monitor_errorf(c, w, MONITOR_LOCKED)
-			return monitor.EXIT_FAILED
-		}
 		switch webhook.check_url(f.url) {
 		case .None:
 		case .Not_Https:
@@ -49,6 +45,10 @@ monitor_webhook :: proc(
 			return monitor.EXIT_FAILED
 		case .No_Host:
 			fmt.wprintfln(w, "error: %s names no server", f.url)
+			return monitor.EXIT_FAILED
+		}
+		// A refused URL must not start an evaluation. Begin only after it parses.
+		if !monitor_pro_begin(c, w) {
 			return monitor.EXIT_FAILED
 		}
 		if _, err := settings.hook_add(&st, f.url, webhook.make_secret(allocator), f.paths, now);

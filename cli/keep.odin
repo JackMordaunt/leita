@@ -26,7 +26,8 @@ when the new scan cannot be saved.
 // Kept is what history did with one scan.
 Kept :: struct {
 	place:    string, // what the scan is kept under, "" when history is off
-	previous: Maybe(report.Snapshot), // the last scan kept of the same place
+	previous: Maybe(report.Snapshot), // the last scan kept of the same place, set when it was read
+	earlier:  bool, // an earlier snapshot of this place is kept, even if it could not be read
 	bytes:    u64, // what that scan's top held
 	problem:  string, // why history is unavailable, "" when it is not
 }
@@ -60,6 +61,7 @@ keep_scan :: proc(
 	k.place = history.place_of(t, top, engine)
 
 	if snap, found := history.latest(&st, k.place); found {
+		k.earlier = true
 		if entries, err := history.load(&st, snap.id); err == nil {
 			k.previous = report.Snapshot{time.unix(snap.taken, 0), entries}
 			k.bytes = snap.bytes
@@ -73,23 +75,44 @@ keep_scan :: proc(
 
 /*
 say_kept says what history did: on the terminal, unless quiet, the change since
-the last scan kept of the same place, or that this was the first; and on standard
-error, why history was unavailable, if it was. compare is whether Pro runs.
-When it does not, an earlier scan is not described: the scan is still kept,
-and a note says so.
+the last scan kept of the same place when compare is set, or that this was the
+first; and on standard error, why history was unavailable, if it was. compare
+is whether this scan is compared. When it is not, an earlier scan is not given
+as a delta. lock_note names an ended evaluation; a scan whose evaluation has
+not started passes false. An earlier snapshot that could not be read is said
+as kept, not as none.
 */
-say_kept :: proc(k: Kept, now: u64, quiet: bool, compare: bool) {
+//review:ignore odin-allocator-parameter a one-shot command: its text and rows are temporary and consumed before the next call, as everywhere in the cli
+say_kept :: proc(k: Kept, now: u64, quiet: bool, compare: bool, lock_note := true) {
 	if k.problem != "" {
 		say_note("this scan could not be saved in history: %s", k.problem)
 	}
 	prev, compared := k.previous.?
-	if k.place == "" || (!compared && k.problem != "") {
+	if k.place == "" || (!compared && !k.earlier && k.problem != "") {
+		return
+	}
+	// A snapshot row that will not load is not "no earlier scan", and it is
+	// not a delta. Say that it is kept and was not compared.
+	if k.earlier && !compared {
+		if !quiet {
+			fmt.println()
+			label(
+				"history",
+				"an earlier scan is kept and could not be read, so this scan is not compared",
+			)
+		}
 		return
 	}
 	if compared && !compare {
-		if k.problem == "" {
+		if lock_note && k.problem == "" {
 			say_note(
 				"comparing with earlier scans needs a licence now the 30-day Pro evaluation has ended; this scan is still kept",
+			)
+		} else if !quiet && k.problem == "" {
+			fmt.println()
+			label(
+				"history",
+				"an earlier scan of this place is saved; this scan is kept and not compared",
 			)
 		}
 		return

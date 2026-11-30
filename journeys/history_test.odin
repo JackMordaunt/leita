@@ -17,7 +17,7 @@ a_rescan_is_compared_with_the_scan_before :: proc(t: ^testing.T) {
 		r.out,
 	)
 
-	r = run(t, h, 0, "/Users/alex")
+	r = run(t, h, 0, "--compare", "/Users/alex")
 	expect_code(t, r, 0)
 	testing.expect(t, strings.contains(r.out, "history    unchanged since "), r.out)
 

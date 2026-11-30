@@ -44,6 +44,7 @@ Watch
       --full-within N       alert once the disk is forecast full within N days
       --growth              alert when PATH grows far faster than it has been
   leita monitor remove PATH stop watching PATH
+  leita monitor list        whether monitoring is on, each place's last run and its alerts
   leita monitor export FILE write the places and their schedule and limits to FILE.
                             The paths in FILE are sensitive: review it before handing
                             it to another operator. It does not contain metrics paths,
@@ -54,7 +55,6 @@ Watch
                             refuses the whole file and changes nothing. Import does not
                             turn monitoring on. It needs Pro, as add does. leita monitor off
                             first when monitoring is on
-  leita monitor list        whether monitoring is on, each place's last run and its alerts
 Run
   leita monitor on          turn monitoring on: hand it to the system's scheduler
   leita monitor off         turn monitoring off: remove it from the scheduler
@@ -114,6 +114,84 @@ Monitor_Context :: struct {
 // and removing a place are not refused: the record stays reachable.
 MONITOR_LOCKED :: "scheduled scans need a licence now the 30-day Pro evaluation has ended; monitoring can still be turned off, and places removed. add one with leita licence add, or in Leita, the window, under Licence in its settings"
 
+/*
+require_pro gates a monitor action whose arguments already checked out: add
+and on. run admits itself and begins only when it will scan. Listing, off,
+remove, help, export and import do not call it. Already unlocked, or an
+evaluation already open, does not stamp. One that has not started begins.
+One that is over is not restarted. Import validates inside monitor_import, so
+that case keeps its own unlocked check; call require_pro only after a file
+has been accepted, and it will not copy or reset an evaluation already stored.
+*/
+monitor_require_pro :: proc(c: Monitor_Context, w: io.Writer) -> bool {
+	if c.unlocked {
+		return true
+	}
+	_, state := settings.trial_read(c.paths.history, c.now)
+	switch state {
+	case .Open:
+		return true
+	case .None:
+		_, state = settings.trial_begin(c.paths.history, c.now)
+		if state == .Open {
+			return true
+		}
+	case .Over:
+	}
+	monitor_errorf(c, w, MONITOR_LOCKED)
+	return false
+}
+
+// will_scan says whether a run would record a scan: monitoring is on and the
+// settings can be written. A check while it is off, or while they are only
+// readable, does not start an evaluation.
+@(private)
+monitor_will_scan :: proc(c: Monitor_Context) -> bool {
+	st: settings.Store
+	if settings.open(&st, c.paths.settings) != nil {
+		return false
+	}
+	defer settings.close(&st)
+
+	return !st.read_only && settings.monitoring(&st)
+}
+
+// run_admitted is require_pro for a run, after the flags have been read. An
+// evaluation that is over is not restarted. One that has not started begins
+// only when this run will scan.
+@(private)
+monitor_require_pro_for_run :: proc(c: Monitor_Context, w: io.Writer) -> bool {
+	if c.unlocked {
+		return true
+	}
+	_, state := settings.trial_read(c.paths.history, c.now)
+	switch state {
+	case .Over:
+		monitor_errorf(c, w, MONITOR_LOCKED)
+		return false
+	case .Open:
+		return true
+	case .None:
+		if !monitor_will_scan(c) {
+			return true
+		}
+		return monitor_require_pro(c, w)
+	}
+	return false
+}
+
+// settings_writable says whether the watch list can be changed. A read-only
+// store is refused here, before an evaluation is started.
+@(private)
+monitor_settings_writable :: proc(c: Monitor_Context, w: io.Writer) -> bool {
+	st: settings.Store
+	if !monitor_open_settings(c, &st, w, write = true) {
+		return false
+	}
+	settings.close(&st)
+	return true
+}
+
 // dispatch carries out the monitor command args names, saying how it went on w,
 // and returns the exit code.
 monitor_dispatch :: proc(c: Monitor_Context, args: []string, w: io.Writer) -> int {
@@ -128,8 +206,7 @@ monitor_dispatch :: proc(c: Monitor_Context, args: []string, w: io.Writer) -> in
 		if code, ok := monitor_parse(c, &f, rest, w); !ok {
 			return code
 		}
-		if !c.unlocked {
-			monitor_errorf(c, w, MONITOR_LOCKED)
+		if !monitor_require_pro_for_run(c, w) {
 			return monitor.EXIT_FAILED
 		}
 		return monitor.run(
@@ -164,10 +241,6 @@ monitor_dispatch :: proc(c: Monitor_Context, args: []string, w: io.Writer) -> in
 		}
 		if code, ok := monitor_parse(c, &f, rest, w); !ok {
 			return code
-		}
-		if !c.unlocked {
-			monitor_errorf(c, w, MONITOR_LOCKED)
-			return monitor.EXIT_FAILED
 		}
 		every, ok := settings.frequency_named(f.every)
 		if !ok {
@@ -207,6 +280,17 @@ monitor_dispatch :: proc(c: Monitor_Context, args: []string, w: io.Writer) -> in
 				return monitor.EXIT_FAILED
 			}
 		}
+		place := monitor.place_of(f.path)
+		if !os.exists(place) {
+			monitor_errorf(c, w, "%s is not there", place)
+			return monitor.EXIT_FAILED
+		}
+		if !monitor_settings_writable(c, w) {
+			return monitor.EXIT_FAILED
+		}
+		if !monitor_require_pro(c, w) {
+			return monitor.EXIT_FAILED
+		}
 		monitor_heal(c, w)
 		return monitor_add(c, f.path, every, limits, w)
 	case "remove":
@@ -241,8 +325,10 @@ monitor_dispatch :: proc(c: Monitor_Context, args: []string, w: io.Writer) -> in
 		// file, so a bad file does not start an evaluation.
 		return monitor_import(c, f.path, w)
 	case "on":
-		if !c.unlocked {
-			monitor_errorf(c, w, MONITOR_LOCKED)
+		if !monitor_settings_writable(c, w) {
+			return monitor.EXIT_FAILED
+		}
+		if !monitor_require_pro(c, w) {
 			return monitor.EXIT_FAILED
 		}
 		return monitor_switch_on(c, w)
