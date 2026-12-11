@@ -3,6 +3,8 @@ package changes
 
 import "base:runtime"
 import "core:strings"
+import CF "core:sys/darwin/CoreFoundation"
+import FSE "core:sys/darwin/FSEvents"
 import "core:sys/posix"
 import "core:time"
 
@@ -60,7 +62,7 @@ now :: proc(place: string) -> (c: Cursor, ok: bool) {
 	return {
 			source = .Fsevents,
 			volume = store,
-			position = i64(FSEventsGetCurrentEventId()),
+			position = i64(FSE.EventsGetCurrentEventId()),
 			full = now_ns(),
 		},
 		true
@@ -94,7 +96,7 @@ since :: proc(
 		return rescan("the place could not be resolved"), {}, .None
 	}
 	next = c
-	next.position = i64(FSEventsGetCurrentEventId())
+	next.position = i64(FSE.EventsGetCurrentEventId())
 	if too_much_to_replay(u64(c.position), u64(next.position)) {
 		why :: "too much has happened on the volume since the place was last read"
 		return rescan(why), {}, .None
@@ -149,63 +151,65 @@ it says the history is done, and close it. Whether it finished.
 */
 @(private = "file")
 replay :: proc(h: ^History, from: u64) -> bool {
-	path := CFStringCreateWithBytes(
+	path := CF.StringCreateWithBytes(
 		nil,
-		raw_data(h.canonical),
-		len(h.canonical),
-		K_CF_STRING_ENCODING_UTF8,
+		(^u8)(raw_data(h.canonical)),
+		CF.Index(len(h.canonical)),
+		CF.StringEncoding(K_CF_STRING_ENCODING_UTF8),
 		false,
 	)
 	if path == nil {
 		return false
 	}
-	defer CFRelease(path)
+	defer CF.Release(path)
 	values := [1]rawptr{path}
-	paths := CFArrayCreate(nil, &values[0], 1, &kCFTypeArrayCallBacks)
+	paths := CF.ArrayCreate(nil, &values[0], 1, &CF.kTypeArrayCallBacks)
 	if paths == nil {
 		return false
 	}
-	defer CFRelease(paths)
+	defer CF.Release(paths)
 
-	ctx := Stream_Context {
+	ctx := FSE.EventStreamContext {
 		info = h,
 	}
-	stream := FSEventStreamCreate(
+	stream := FSE.EventStreamCreate(
 		nil,
 		on_events,
 		&ctx,
 		paths,
-		from,
+		FSE.EventStreamEventId(from),
 		0,
-		K_FS_EVENT_STREAM_CREATE_FLAG_NO_DEFER | K_FS_EVENT_STREAM_CREATE_FLAG_WATCH_ROOT,
+		transmute(FSE.EventStreamCreateFlags)u32(K_FS_EVENT_STREAM_CREATE_FLAG_NO_DEFER | K_FS_EVENT_STREAM_CREATE_FLAG_WATCH_ROOT),
 	)
 	if stream == nil {
 		return false
 	}
-	defer FSEventStreamRelease(stream)
-	FSEventStreamScheduleWithRunLoop(stream, CFRunLoopGetCurrent(), kCFRunLoopDefaultMode)
-	defer FSEventStreamInvalidate(stream)
-	if !FSEventStreamStart(stream) {
+	defer FSE.EventStreamRelease(stream)
+	FSE.EventStreamScheduleWithRunLoop(stream, CF.RunLoopGetCurrent(), CF.kRunLoopDefaultMode)
+	defer FSE.EventStreamInvalidate(stream)
+	if !FSE.EventStreamStart(stream) {
 		return false
 	}
-	defer FSEventStreamStop(stream)
+	defer FSE.EventStreamStop(stream)
 
 	deadline := time.tick_now()
 	for !h.done && h.why == "" && time.tick_since(deadline) < HISTORY_WAIT {
-		CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.1, true)
+		CF.RunLoopRunInMode(CF.kRunLoopDefaultMode, 0.1, true)
 	}
 	return h.done
 }
 
 @(private = "file")
 on_events :: proc "c" (
-	stream: rawptr,
+	stream: FSE.ConstFSEventStreamRef,
 	info: rawptr,
 	count: uint,
-	paths: [^]cstring,
-	flags: [^]u32,
-	ids: [^]u64,
+	event_paths: rawptr,
+	event_flags: ^FSE.EventStreamEventFlags,
+	ids: ^FSE.EventStreamEventId,
 ) {
+	paths := ([^]cstring)(event_paths)
+	flags := ([^]u32)(event_flags)
 	h := (^History)(info)
 	context = runtime.default_context()
 	context.allocator = h.allocator
@@ -280,12 +284,12 @@ store_of :: proc(place: string) -> (store: [2]u64, ok: bool) {
 	if posix.stat(strings.clone_to_cstring(place, context.temp_allocator), &st) != .OK {
 		return {}, false
 	}
-	uuid := FSEventsCopyUUIDForDevice(i32(st.st_dev))
+	uuid := FSE.EventsCopyUUIDForDevice(st.st_dev)
 	if uuid == nil {
 		return {}, false
 	}
-	defer CFRelease(uuid)
-	return transmute([2]u64)CFUUIDGetUUIDBytes(uuid).bytes, true
+	defer CF.Release(uuid)
+	return transmute([2]u64)CF.UUIDGetUUIDBytes(uuid), true
 }
 
 @(private = "file")
@@ -305,55 +309,3 @@ K_FS_EVENT_STREAM_EVENT_FLAG_ROOT_CHANGED :: 0x20
 // kFSEventStreamEventFlagMount and Unmount: another volume came or went at a path.
 @(private = "file")
 MOUNTED :: 0x40 | 0x80
-
-@(private = "file")
-Stream_Context :: struct {
-	version:          int,
-	info:             rawptr,
-	retain:           rawptr,
-	release:          rawptr,
-	copy_description: rawptr,
-}
-
-// CFUUIDBytes, a struct of sixteen bytes, as C returns one.
-@(private = "file")
-Uuid_Bytes :: struct {
-	bytes: [16]u8,
-}
-
-@(private = "file")
-Callback :: proc "c" (
-	stream: rawptr,
-	info: rawptr,
-	count: uint,
-	paths: [^]cstring,
-	flags: [^]u32,
-	ids: [^]u64,
-)
-
-foreign import core_services "system:CoreServices.framework"
-foreign import core_foundation "system:CoreFoundation.framework"
-
-@(default_calling_convention = "c", private = "file")
-foreign core_services {
-	FSEventsGetCurrentEventId        :: proc() -> u64 ---
-	FSEventsCopyUUIDForDevice        :: proc(dev: i32) -> rawptr ---
-	FSEventStreamCreate              :: proc(allocator: rawptr, callback: Callback, ctx: ^Stream_Context, paths: rawptr, since_when: u64, latency: f64, flags: u32) -> rawptr ---
-	FSEventStreamScheduleWithRunLoop :: proc(stream: rawptr, run_loop: rawptr, mode: rawptr) ---
-	FSEventStreamStart               :: proc(stream: rawptr) -> b8 ---
-	FSEventStreamStop                :: proc(stream: rawptr) ---
-	FSEventStreamInvalidate          :: proc(stream: rawptr) ---
-	FSEventStreamRelease             :: proc(stream: rawptr) ---
-}
-
-@(default_calling_convention = "c", private = "file")
-foreign core_foundation {
-	kCFTypeArrayCallBacks: [5]rawptr
-	kCFRunLoopDefaultMode: rawptr
-	CFStringCreateWithBytes :: proc(allocator: rawptr, bytes: [^]u8, count: int, encoding: u32, external: b8) -> rawptr ---
-	CFArrayCreate           :: proc(allocator: rawptr, values: [^]rawptr, count: int, callbacks: ^[5]rawptr) -> rawptr ---
-	CFRelease               :: proc(cf: rawptr) ---
-	CFRunLoopGetCurrent     :: proc() -> rawptr ---
-	CFRunLoopRunInMode      :: proc(mode: rawptr, seconds: f64, return_after_source_handled: b8) -> i32 ---
-	CFUUIDGetUUIDBytes      :: proc(uuid: rawptr) -> Uuid_Bytes ---
-}
