@@ -534,7 +534,8 @@ recorder_row :: proc(
 ) {
 	if ui.row(gtx, gap = 12, align = .Center) {
 		monitor_label(gtx, .Record_Changes, trf(gtx, .Record_Changes_Explain, version.PRODUCT))
-		label := text_width(gtx, tr(.Record_Changes), .Medium, .Semibold) + tok.CONTROL_SMALL_SIZE
+		// The label, the gap monitor_label leaves, and its info button.
+		label := text_width(gtx, tr(.Record_Changes), .Medium, .Semibold) + 4 + tok.CONTROL_SMALL_SIZE
 		ui.flexible(gtx, 1)
 		stopped := r.recorder_on && !r.recorder_running && m.recorder_want == nil
 		running := r.recorder_on && r.recorder_running && m.recorder_want == nil
