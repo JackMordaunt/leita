@@ -40,6 +40,15 @@ transfer_find :: proc(rows: []settings.Watch, place: string) -> (settings.Watch,
 	return {}, false
 }
 
+// transfer_place is monitor.place_of(path) escaped to sit inside a JSON string,
+// so a Windows path's backslashes stay backslashes.
+@(private = "file")
+transfer_place :: proc(path: string) -> string {
+	text, _ := strings.replace_all(monitor.place_of(path), `\`, `\\`, context.temp_allocator)
+	text, _ = strings.replace_all(text, `"`, `\"`, context.temp_allocator)
+	return text
+}
+
 @(private = "file")
 transfer_write_doc :: proc(t: ^testing.T, path, body: string) {
 	testing.expect(
@@ -205,7 +214,7 @@ monitor_export_round_trip_omits_secrets_and_stays_private :: proc(t: ^testing.T)
 	transfer_write_doc(
 		t,
 		doc,
-		transfer_doc(monitor.place_of(b.place), "weekly", 80, 95, 20_000_000_000, 14, true),
+		transfer_doc(transfer_place(b.place), "weekly", 80, 95, 20_000_000_000, 14, true),
 	)
 	before := len(b.commands)
 	code, out := monitor_run_monitor(&b, "import", doc)
@@ -347,9 +356,9 @@ monitor_export_round_trip_omits_secrets_and_stays_private :: proc(t: ^testing.T)
 	extra_body := strings.concatenate(
 		[]string {
 			`{"schema":"leita.watches/1","watches":[{"place":"`,
-			monitor.place_of(b.place),
+			transfer_place(b.place),
 			`","every":"weekly","warn_used":80,"fail_used":95,"min_free":20000000000,"full_within":14,"growth":true},{"place":"`,
-			monitor.place_of(other),
+			transfer_place(other),
 			`","every":"daily","warn_used":0,"fail_used":0,"min_free":0,"full_within":0,"growth":false}]}`,
 		},
 		context.temp_allocator,
@@ -396,9 +405,9 @@ monitor_import_rejects_the_whole_file_and_a_running_schedule :: proc(t: ^testing
 	poison := strings.concatenate(
 		[]string {
 			`{"schema":"leita.watches/1","watches":[{"place":"`,
-			monitor.place_of(other),
+			transfer_place(other),
 			`","every":"daily","warn_used":0,"fail_used":0,"min_free":0,"full_within":0,"growth":false},{"place":"`,
-			monitor.place_of(b.place),
+			transfer_place(b.place),
 			`","every":"daily","warn_used":0,"fail_used":0,"min_free":0,"full_within":0,"growth":false,"secret":"hmac-SECRET-value"}]}`,
 		},
 		context.temp_allocator,
@@ -416,9 +425,9 @@ monitor_import_rejects_the_whole_file_and_a_running_schedule :: proc(t: ^testing
 	dup := strings.concatenate(
 		[]string {
 			`{"schema":"leita.watches/1","watches":[{"place":"`,
-			monitor.place_of(other),
+			transfer_place(other),
 			`","every":"daily","warn_used":0,"fail_used":0,"min_free":0,"full_within":0,"growth":false},{"place":"`,
-			monitor.place_of(other),
+			transfer_place(other),
 			`/","every":"weekly","warn_used":1,"fail_used":0,"min_free":0,"full_within":0,"growth":false}]}`,
 		},
 		context.temp_allocator,
@@ -433,9 +442,9 @@ monitor_import_rejects_the_whole_file_and_a_running_schedule :: proc(t: ^testing
 	conflict := strings.concatenate(
 		[]string {
 			`{"schema":"leita.watches/1","watches":[{"place":"`,
-			monitor.place_of(b.place),
+			transfer_place(b.place),
 			`","every":"weekly","warn_used":10,"fail_used":20,"min_free":5,"full_within":3,"growth":true},{"place":"`,
-			monitor.place_of(other),
+			transfer_place(other),
 			`","every":"daily","warn_used":0,"fail_used":0,"min_free":0,"full_within":0,"growth":false}]}`,
 		},
 		context.temp_allocator,
@@ -484,7 +493,7 @@ monitor_import_rejects_the_whole_file_and_a_running_schedule :: proc(t: ^testing
 		t,
 		path,
 		transfer_doc(
-			monitor.place_of(monitor_join(b.dir, "absent")),
+			transfer_place(monitor_join(b.dir, "absent")),
 			"daily",
 			101,
 			0,
@@ -499,7 +508,7 @@ monitor_import_rejects_the_whole_file_and_a_running_schedule :: proc(t: ^testing
 	testing.expect_value(t, len(transfer_watches(t, &b)), 1)
 
 	good := monitor_join(b.dir, "good.json")
-	transfer_write_doc(t, good, transfer_doc(monitor.place_of(other), "daily", 0, 0, 0, 0, false))
+	transfer_write_doc(t, good, transfer_doc(transfer_place(other), "daily", 0, 0, 0, 0, false))
 	testing.expect(t, os.remove(transfer_stamp(&b)) == nil)
 	code, _ = monitor_run_monitor(&b, "on")
 	testing.expect_value(t, code, 0)
@@ -556,7 +565,7 @@ monitor_import_rejects_the_whole_file_and_a_running_schedule :: proc(t: ^testing
 	transfer_write_doc(
 		t,
 		fresh_doc,
-		transfer_doc(monitor.place_of(fresh), "daily", 0, 0, 0, 0, false),
+		transfer_doc(transfer_place(fresh), "daily", 0, 0, 0, 0, false),
 	)
 	commands = len(b.commands)
 	code, out = monitor_run_monitor(&b, "import", fresh_doc)

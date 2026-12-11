@@ -9,6 +9,7 @@ import "core:testing"
 
 import "../history"
 import "../report"
+import "../scan"
 
 /*
 Once the 30-day Pro evaluation is over and no licence is in use, a scan, a
@@ -135,7 +136,14 @@ an_earlier_scan_is_kept_but_not_compared_after_the_trial :: proc(t: ^testing.T) 
 	if !testing.expect(t, history.open(&st, store) == nil) {
 		return
 	}
-	snapshots, list_err := history.list(&st, root)
+	// The scan keeps its snapshots under the place it resolved root to, which
+	// is not root where the temp directory is reached through a symlink or a
+	// short name.
+	target, _, resolve_err := scan.resolve(root)
+	testing.expect_value(t, resolve_err, scan.Error.None)
+	place := scan.location(target, context.temp_allocator)
+	scan.target_destroy(&target)
+	snapshots, list_err := history.list(&st, place)
 	history.close(&st)
 	if testing.expect(t, list_err == nil) && testing.expect_value(t, len(snapshots), 2) {
 		testing.expect(t, snapshots[0].id != snapshots[1].id)
