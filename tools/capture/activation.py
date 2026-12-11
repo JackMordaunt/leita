@@ -89,9 +89,12 @@ def run_one(bins, out, theme, size, name):
                 }[name]
                 steps += ["-reveal", scenarios.FIELD, "-click", scenarios.FIELD, "-type", key,
                           "-advance", "2", "-click-top", scenarios.ADD]
+                # The busy button keeps its label and is named "Adding…" to assistive technology.
                 if name == "timeout":
-                    steps += ["-await", "Adding…", "-png", str(dest / "activation-pending.png")]
+                    steps += ["-await-heard", scenarios.ADD, "Adding…", "-png", str(dest / "activation-pending.png")]
                 steps += ["-await", result, "-absent", "Adding…"]
+                if name == "timeout":
+                    steps += ["-await-heard", scenarios.ADD, scenarios.ADD]
                 expected_posts = 0 if name in ("offline", "malformed") else 1
                 expected_key = key if expected_posts else ""
                 expected_line = bins.line if name == "activated" else ""
