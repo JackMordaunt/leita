@@ -3691,6 +3691,52 @@ reports_and_change_tracking_need_a_licence_after_the_trial :: proc(t: ^testing.T
 	}
 }
 
+// In a small window the notice that the trial has ended spans the window's
+// width, under the menu's lower items. The open menu is drawn over it, light and
+// dark, and its Licence item opens the licence dialog. Each is drawn to
+// build/test.
+@(test)
+the_open_menu_covers_the_trial_notice_in_a_small_window :: proc(t: ^testing.T) {
+	root := fixture(t, "menu_over_notice")
+	defer os.remove_all(root)
+	data, kept := trial_data(t, root)
+	defer os.remove_all(data)
+
+	month := time.to_unix_seconds(time.now()) - 31 * 24 * 60 * 60
+	testing.expect(
+		t,
+		os.write_entire_file(fmt.tprintf("%s/%s", data, licence.FIRST_USE), fmt.tprintf("%d\n", month)) == nil,
+	)
+
+	r: Rig
+	rig_open(&r, root, kept = kept)
+	defer rig_close(&r)
+
+	r.p.size = {480, 360}
+	testing.expect(t, settle(&r, "Done"))
+	testing.expect(t, settle(&r, "Your Pro trial has ended"), "the notice shows")
+	for dark in ([]bool{false, true}) {
+		view.pin_theme(&r.m, dark)
+		testing.expect(t, open_settings(&r) && settle(&r, "Licence"), "the menu offers the licence")
+		ui.probe_advance(&r.p, 20, 1.0 / 60)
+		picture := "build/test/menu_over_trial_notice_dark.png" if dark else "build/test/menu_over_trial_notice_light.png"
+		testing.expect(t, render.headless_png(&r.hl, picture))
+		item, found := ui.probe_center(&r.p, "Licence")
+		testing.expectf(
+			t,
+			found && ops.rect_contains(ui.probe_bounds(&r.p, "Your Pro trial has ended"), item),
+			"dark %v: the menu's Licence lies over the notice",
+			dark,
+		)
+		testing.expect(t, ui.probe_click_top(&r.p, "Licence"))
+		ui.probe_advance(&r.p, 20, 1.0 / 60)
+		testing.expectf(t, r.m.licence_open, "dark %v: the menu's Licence opens the licence dialog", dark)
+		r.m.licence_open = false
+		ui.probe_advance(&r.p, 20, 1.0 / 60)
+	}
+	view.pin_theme(&r.m, false)
+}
+
 // A finished Free scan names the saved baseline and does not say the evaluation
 // ended. Change with nothing earlier does not start it. An ordinary rescan does
 // not either. Change once an earlier scan can be read starts it once and shows

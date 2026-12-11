@@ -447,6 +447,14 @@ view :: proc(gtx: ^ui.Ctx, user: rawptr) {
 		m.row_hover = hover_of(m.target.node)
 	}
 
+	// The floating banner and notices go first: an overlay stacks over those
+	// recorded before it, so the menus of the caption bar and toolbar open over them.
+	if prog == nil || !chart_lost(prog) || prog.problem == "" {
+		banners(gtx, m, prog)
+	}
+	licence_notices(gtx, m)
+	notice(gtx, m, prog.notice if prog != nil else {})
+
 	// The caption is part of the client: a bar along the top (caption_bar)
 	// holds the window's controls over the toolbar. Buttons the frame draws
 	// go on last, over everything at the window's top right.
@@ -471,11 +479,6 @@ view :: proc(gtx: ^ui.Ctx, user: rawptr) {
 	}
 	note_recommend(m, prog)
 	recommend_offer(gtx, m)
-	if prog == nil || !chart_lost(prog) || prog.problem == "" {
-		banners(gtx, m, prog)
-	}
-	licence_notices(gtx, m)
-	notice(gtx, m, prog.notice if prog != nil else {})
 	licence_dialog(gtx, m)
 	status_dialog(gtx, m, prog)
 	if prog == nil || prog.generation == 0 {
