@@ -31,6 +31,20 @@
 #                                        recorder's unit (just package), and
 #                                        the same three for linux-arm64; each
 #                                        carries the notices in share/doc
+#   leita-v1.2.0-linux-amd64.snap        both binaries as a classic snap
+#                                        (just snap) and as a Flatpak bundle
+#   leita-v1.2.0-linux-amd64.flatpak     (just flatpak), and the same two for
+#                                        linux-arm64; neither carries the
+#                                        recorder's unit
+#   leita-v1.2.0-linux-amd64.pkg.tar.zst packaging/aur's PKGBUILD built by
+#                                        makepkg on Arch (just aur), which
+#                                        names it leita-bin-1.2.0-1-x86_64;
+#                                        renamed as the other archives are,
+#                                        since assemble takes any other
+#                                        leita-* name for an update binary.
+#                                        amd64 alone: Arch has no arm64
+#                                        image. The PKGBUILD itself goes to
+#                                        the AUR in the manifests job
 #   leita-v1.2.0-darwin-universal.dmg    Leita.app, the command line inside
 #                                        it and the notices in its
 #                                        Contents/Resources, signed,
@@ -619,17 +633,24 @@ jobs:
           rm -rf /c/leita-setup-test
           ls -l dist
 
-      # The AppImage, .deb and .rpm, from the binaries built above, with
-      # the desktop entry and AppStream metadata checked first, by the tools
-      # the distributions check them with.
+      # The AppImage, .deb, .rpm, snap and Flatpak bundle, from the binaries
+      # built above, with the desktop entry and AppStream metadata checked
+      # first, by the tools the distributions check them with. squashfs-tools
+      # packs the snap. flatpak commits the bundle, with appstream-compose
+      # for its catalogue entry and librsvg2-common for the loader both read
+      # the SVG icon through; no runtime is installed to build it.
       - name: linux packages
         if: runner.os == 'Linux'
         run: |
           set -euo pipefail
-          sudo apt-get install -y --no-install-recommends desktop-file-utils appstream
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends desktop-file-utils appstream \
+            appstream-compose librsvg2-common squashfs-tools flatpak
           desktop-file-validate packaging/linux/dev.mordaunt.Leita.desktop
           appstreamcli validate --no-net packaging/linux/dev.mordaunt.Leita.metainfo.xml
           just package-built
+          just snap-built
+          just flatpak-built
           cp build/package/* dist/
           ls -l dist
 
@@ -657,6 +678,59 @@ jobs:
             echo "::error::the window exited with $status on X before 10 seconds were up"
             exit 1
           fi
+
+      # The snap on this runner's own snapd: installed as a person installs
+      # a local classic snap, both commands start, and it removes.
+      - name: snap on this runner
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          sudo snap install --classic --dangerous dist/*.snap
+          /snap/bin/leita --version
+          /snap/bin/leita.window --version
+          sudo snap remove leita
+
+      # The Flatpak bundle, installed and started. Running it needs the
+      # runtime packaging/flatpak/build.sh names, fetched from Flathub on
+      # every run and not cached, as nothing in this job is: these runners
+      # hold the release's files. --no-related leaves out the GL, codec and
+      # locale extensions, which --version does not load: 740 MB installed
+      # in place of 2.2 GB.
+      - name: flatpak on this runner
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive --no-related dist/*.flatpak
+          flatpak run --command=leita dev.mordaunt.Leita --version
+          flatpak run --command=Leita dev.mordaunt.Leita --version
+          flatpak uninstall --user -y dev.mordaunt.Leita
+
+      # leita-bin as the AUR builds it: packaging/aur's PKGBUILD, filled and
+      # run by makepkg in Arch's own image, pinned by digest, as the user the
+      # checkout belongs to, since makepkg refuses root. The package then
+      # installs, both binaries start, and removing it removes the
+      # recorder's unit. amd64 alone: Arch publishes no arm64 image. It is
+      # published under the archives' name, leita-<version>-linux-amd64:
+      # assemble compresses and patches every other leita-* as a binary.
+      - name: pacman package (linux amd64)
+        if: matrix.target == 'linux-amd64'
+        run: |
+          set -euo pipefail
+          docker run --rm -e LEITA_VERSION -e HOST_UID="$(id -u)" -v "$PWD:/src" \
+            archlinux@sha256:4ae23828f35c51930f5c86bb48832100e371907cd9762bd1a1ff5dcee6dae062 \
+            bash -euc '
+              pacman -Syu --noconfirm --needed just zstd
+              useradd -u "$HOST_UID" -m build
+              su build -c "cd /src && just aur-built"
+              pkg=$(ls /src/build/package/leita-bin-*.pkg.tar.*)
+              pacman -U --noconfirm "$pkg"
+              leita --version
+              Leita --version
+              pacman -R --noconfirm leita-bin
+              test ! -e /usr/lib/systemd/system/leita-journal.service'
+          cp build/package/leita-bin-*.pkg.tar.zst "dist/leita-$LEITA_VERSION-linux-amd64.pkg.tar.zst"
+          ls -l dist
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ${{ matrix.artifact }}
