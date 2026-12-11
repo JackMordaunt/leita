@@ -80,7 +80,7 @@ offer_on_the_made_up_disk :: proc(t: ^testing.T) {
 		show(&w),
 	)
 	said_now := said(&w)
-	for line in ([]string{`text "6.3 GB charged here. Deleting a folder does not always free that."`, `checkbox "All Installed dependencies" checked`, `checkbox "Users/alex/Source/atlas-web/node_modules" desc "Modified 12 days ago" checked`, `text "1.2 GB"`, `checkbox "Users/alex/Source/orbit/.next" desc "Modified 4 days ago, so likely in use" at`}) {
+	for line in ([]string{`text "6.3 GB charged"`, `button "About charged share" desc "Sizes are each folder's charged share. Deleting a folder does not always free that much."`, `checkbox "All Installed dependencies" desc "Rebuilds itself from the project" checked`, `checkbox "Users/alex/Source/atlas-web/node_modules" desc "Modified 12 days ago" checked`, `text "1.2 GB"`, `checkbox "Users/alex/Source/orbit/.next" desc "Modified 4 days ago, so likely in use" at`}) {
 		testing.expectf(
 			t,
 			strings.contains(said_now, line),
@@ -100,8 +100,8 @@ offer_on_the_made_up_disk :: proc(t: ^testing.T) {
 	)
 	testing.expectf(
 		t,
-		strings.contains(said(&w), `checkbox "All Installed dependencies" mixed`) ||
-		strings.contains(said(&w), `checkbox "All Installed dependencies" at`),
+		strings.contains(said(&w), `checkbox "All Installed dependencies" desc "Rebuilds itself from the project" mixed`) ||
+		strings.contains(said(&w), `checkbox "All Installed dependencies" desc "Rebuilds itself from the project" at`),
 		"the group is no longer all chosen:\n%s",
 		show(&w),
 	)
@@ -228,7 +228,7 @@ a_technician_reports_a_disk_before_and_after :: proc(t: ^testing.T) {
 			t,
 			settle(
 				&w,
-				"No earlier scan of this folder yet: the next scan will be compared with this one",
+				"Scan this folder again, then choose Change to compare the two. That starts the Pro trial.",
 			),
 			"the first day has nothing to compare with:\n%s",
 			show(&w),
@@ -262,7 +262,7 @@ a_technician_reports_a_disk_before_and_after :: proc(t: ^testing.T) {
 	// Applications did not.
 	testing.expectf(
 		t,
-		settle_said(&w, `text "325.5 GB · +4.6 GB since then"`),
+		settle_said(&w, `text "+4.6 GB since then"`),
 		"the total says what it grew by:\n%s",
 		show(&w),
 	)
@@ -274,7 +274,7 @@ a_technician_reports_a_disk_before_and_after :: proc(t: ^testing.T) {
 		"the legend says which scan it compares with:\n%s",
 		show(&w),
 	)
-	for line in ([]string{`  tree item "Users, 210.5 GB, 64.7% of alex, +4.5 GB since then" level 1`, `  tree item "Applications, 40.2 GB, 12.4% of alex, unchanged" level 1`, `text "325.5 GB in 17 items · +4.6 GB since then"`}) {
+	for line in ([]string{`  tree item "Users, 210.5 GB, 64.7% of alex, +4.5 GB since then" level 1`, `  tree item "Applications, 40.2 GB, 12.4% of alex, unchanged" level 1`, `text "Scanned 325.5 GB"`}) {
 		testing.expectf(
 			t,
 			strings.contains(said(&w), line),
@@ -308,7 +308,7 @@ save dialog, answered with name in the window's data folder, and reads the
 report back.
 */
 export_json :: proc(t: ^testing.T, w: ^Window, name: string) -> (report: json.Object, ok: bool) {
-	testing.expect(t, click(w, "Settings"))
+	testing.expect(t, click(w, "Menu"))
 	testing.expect(t, click_top(w, "Export"), "the menu offers Export")
 	frames(w, 10)
 	testing.expectf(

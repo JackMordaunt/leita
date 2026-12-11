@@ -56,13 +56,14 @@ answer_shop :: proc(conn: ^loopback.Conn, req: loopback.Request) {
 
 
 /*
-Story: a person on the 30-day evaluation keeps Pro by buying a licence. During
-the evaluation the licence dialog says the days left. A month on the window says
-it has ended, and a PDF report is refused while a JSON one is still free. Buy a
-licence opens the shop's page; the key from the receipt is exchanged at the shop
-(a local stand-in, never the real one), a key it never sold is refused with its
-reason, and the window says who it is licensed to. The PDF is written, and the
-next run is still licensed without asking the shop again.
+Story: a person on the 30-day evaluation keeps Pro by buying a licence. A first
+PDF report starts the evaluation, and the licence dialog then says the days
+left. A month on the window says it has ended, and a PDF report is refused while
+a JSON one is still free. Buy a licence opens the shop's page; the key from the
+receipt is exchanged at the shop (a local stand-in, never the real one), a key
+it never sold is refused with its reason, and the window says who it is
+licensed to. The PDF is written, and the next run is still licensed without
+asking the shop again.
 */
 @(test)
 a_trial_is_bought_and_activated :: proc(t: ^testing.T) {
@@ -96,10 +97,22 @@ a_trial_is_bought_and_activated :: proc(t: ^testing.T) {
 		defer close(&w, keep = true)
 
 		testing.expect(t, settle(&w, "Done"))
+		// A PDF report is Pro: its Export starts the evaluation and the dialog
+		// stays open for the next Export.
+		testing.expect(t, click(&w, "Menu"))
+		testing.expect(t, click_top(&w, "Export"), "the menu offers Export")
+		frames(&w, 10)
+		testing.expect(t, click(&w, "PDF"))
+		testing.expect(t, click_top(&w, "Export"), "the dialog's Export")
+		frames(&w, 20)
+		_, asked_where := ui.probe_picking(&w.p)
+		testing.expect(t, !asked_where, "starting the evaluation saves no report")
+		ui.probe_key(&w.p, .Escape)
+		frames(&w, 20)
 		open_licence(t, &w)
 		testing.expectf(
 			t,
-			settle(&w, "You can try Pro for 30 more days."),
+			settle(&w, "Pro trial: 30 days left."),
 			"the evaluation says its days:\n%s",
 			show(&w),
 		)
@@ -126,11 +139,11 @@ a_trial_is_bought_and_activated :: proc(t: ^testing.T) {
 		)
 		keep(&w, "ended")
 
-		// Contents is answered again once the banner has moved it.
+		// The status says the whole scan.
 		testing.expectf(
 			t,
-			settle_said(&w, `text "320.8 GB in 17 items"`, seconds = 15),
-			"Contents says the whole scan:\n%s",
+			settle_said(&w, `text "Scanned 320.8 GB"`, seconds = 15),
+			"the status says the whole scan:\n%s",
 			show(&w),
 		)
 
@@ -146,12 +159,13 @@ a_trial_is_bought_and_activated :: proc(t: ^testing.T) {
 			)
 		}
 
-		// A PDF asks for a licence: the licence dialog opens and says why.
-		testing.expect(t, click(&w, "Settings"))
+		// A PDF asks for a licence: the dialog offers Get Pro in place of Export,
+		// and the licence dialog opens and says why.
+		testing.expect(t, click(&w, "Menu"))
 		testing.expect(t, click_top(&w, "Export"), "the menu offers Export")
 		frames(&w, 10)
 		testing.expect(t, click(&w, "PDF"))
-		testing.expect(t, click_top(&w, "Export"), "the dialog's Export")
+		testing.expect(t, click_top(&w, "Get Pro…"), "the dialog's Get Pro")
 		frames(&w, 20)
 		_, asked_where := ui.probe_picking(&w.p)
 		testing.expect(t, !asked_where, "no save dialog for a locked PDF")
@@ -183,20 +197,17 @@ a_trial_is_bought_and_activated :: proc(t: ^testing.T) {
 			show(&w),
 		)
 		keep(&w, "licensed")
-		ui.probe_key(&w.p, .Escape)
-		frames(&w, 20)
+		// The PDF that waited on the licence opens its dialog again, over the
+		// licence, and its Export now asks where to save.
+		pdf := fmt.tprintf("%s/report.pdf", dir)
 		testing.expectf(
 			t,
-			settle(&w, tr(&w, .Trial_Ended_Title), present = false),
-			"the banner goes:\n%s",
+			settle_said(&w, `dialog "Export report"`, seconds = 10),
+			"the report's dialog is back:\n%s",
 			show(&w),
 		)
-
-		pdf := fmt.tprintf("%s/report.pdf", dir)
-		testing.expect(t, click(&w, "Settings"))
-		testing.expect(t, click_top(&w, "Export"), "the menu offers Export")
 		frames(&w, 10)
-		testing.expect(t, click(&w, "PDF"))
+		testing.expect(t, click_top(&w, "PDF"))
 		testing.expect(t, click_top(&w, "Export"), "the dialog's Export")
 		_, asked_where = ui.probe_picking(&w.p)
 		testing.expect(t, asked_where, "licensed, the PDF asks where to save")
@@ -210,6 +221,15 @@ a_trial_is_bought_and_activated :: proc(t: ^testing.T) {
 		)
 		body, _ := os.read_entire_file(pdf, context.temp_allocator)
 		testing.expect(t, strings.has_prefix(string(body), "%PDF-"), "and is a PDF")
+
+		ui.probe_key(&w.p, .Escape)
+		frames(&w, 20)
+		testing.expectf(
+			t,
+			settle(&w, tr(&w, .Trial_Ended_Title), present = false),
+			"the banner goes:\n%s",
+			show(&w),
+		)
 	}
 	asked := sync.atomic_load(&shop.asked)
 
@@ -237,7 +257,7 @@ a_trial_is_bought_and_activated :: proc(t: ^testing.T) {
 // open_licence opens the licence dialog from the settings menu. The item asks
 // the host for the licence as the menu opens, so the click waits for its answer.
 open_licence :: proc(t: ^testing.T, w: ^Window) {
-	testing.expect(t, click(w, "Settings"))
+	testing.expect(t, click(w, "Menu"))
 	frames(w, 10)
 	testing.expectf(
 		t,

@@ -85,7 +85,7 @@ an_update_is_found_and_installed_when_asked :: proc(t: ^testing.T) {
 	defer close(&w)
 
 	testing.expect(t, settle(&w, "Done"))
-	testing.expect(t, click(&w, "Settings"))
+	testing.expect(t, click(&w, "Menu"))
 	frames(&w, 10)
 	testing.expect(t, click_top(&w, "Updates"))
 	frames(&w, 20)
@@ -98,7 +98,7 @@ an_update_is_found_and_installed_when_asked :: proc(t: ^testing.T) {
 	testing.expect(t, click_top(&w, "Check now"))
 	testing.expectf(
 		t,
-		settle(&w, "Version v9.9.9 of Leita is available.", seconds = 30),
+		settle(&w, "Version 9.9.9 of Leita is available.", seconds = 30),
 		"the newer release is named:\n%s",
 		show(&w),
 	)

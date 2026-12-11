@@ -144,7 +144,7 @@ a_made_up_file_is_not_renamed_or_trashed :: proc(t: ^testing.T) {
 	frames(&w)
 
 	REFUSED :: "Nothing was changed: this disk is made up, so its files are not on disk"
-	for item in ([?]string{"Rename", "Trash"}) {
+	for item in ([?]string{"Rename", "Move to Trash"}) {
 		testing.expect(t, open_row(&w, "Contents", "Library", .Right))
 		frames(&w, 2)
 		testing.expectf(t, click_top(&w, item), "the row's menu offers %s:\n%s", item, show(&w))
@@ -154,7 +154,7 @@ a_made_up_file_is_not_renamed_or_trashed :: proc(t: ^testing.T) {
 			ui.probe_type(&w.p, "Archive")
 			ui.probe_key(&w.p, .Enter)
 		} else {
-			testing.expectf(t, click_top(&w, "Trash"), "the dialog asks first:\n%s", show(&w))
+			testing.expectf(t, click_top(&w, "Move to Trash"), "the dialog asks first:\n%s", show(&w))
 		}
 		frames(&w, 2)
 		testing.expectf(t, settle(&w, REFUSED), "%s is refused:\n%s", item, show(&w))
