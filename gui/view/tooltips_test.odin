@@ -101,8 +101,8 @@ the_menu_lists_the_search_and_location_shortcuts :: proc(t: ^testing.T) {
 	testing.expect(t, ui.probe_bounds(p, "Menu").w > 0, "the gear is called Menu")
 	testing.expect(t, ui.probe_click(p, "Menu"))
 	ui.probe_advance(p, 10, 1.0 / 60)
-	said := ui.probe_semantics(p, context.temp_allocator)
 	when ODIN_OS != .Darwin {
+		said := ui.probe_semantics(p, context.temp_allocator)
 		testing.expect(t, strings.contains(said, "Ctrl+F"), said)
 		testing.expect(t, strings.contains(said, "Ctrl+L"), said)
 	}
