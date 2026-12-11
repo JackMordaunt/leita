@@ -65,7 +65,12 @@ database_path_follows_the_open_history_store :: proc(t: ^testing.T) {
 
 	testing.expect_value(t, database_path(&d), "")
 	history_open(&d, path)
-	testing.expect_value(t, database_path(&d), path)
+	// SQLite names the file by its full path as the system spells it: with
+	// links resolved on macOS, whose temp directory is under the /var link,
+	// and with backslashes on Windows.
+	full, full_err := os.get_absolute_path(path, context.temp_allocator)
+	testing.expect(t, full_err == nil)
+	testing.expect_value(t, database_path(&d), full)
 	history_close(&d)
 	history_open(&d, ":memory:")
 	testing.expect_value(t, database_path(&d), "")

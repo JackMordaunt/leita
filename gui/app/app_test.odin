@@ -779,7 +779,7 @@ a_right_click_on_a_contents_row_trashes_it :: proc(t: ^testing.T) {
 	rig_open(&r, root)
 	defer rig_close(&r)
 	testing.expect(t, settle(&r, "Done"))
-	testing.expect(t, settle(&r, "notes.txt"))
+	testing.expect(t, settle(&r, name))
 
 	open_row(&r, name, .Right)
 	press_and_hand_on(&r)
@@ -788,6 +788,8 @@ a_right_click_on_a_contents_row_trashes_it :: proc(t: ^testing.T) {
 	press_and_hand_on(&r)
 	testing.expect(t, ui.probe_click(&r.p, "Move to Trash"), "the dialog asks first")
 	press_and_hand_on(&r)
+	said := fmt.tprintf("Moved %s to the Trash. It still uses disk space until the Trash is emptied.", name)
+	testing.expect(t, settle(&r, said), "the notice says it was moved")
 	testing.expect(t, settle(&r, "photos"), "the row is gone from the totals")
 	when ODIN_OS == .Windows {
 		record, file := recycled(root, name)
@@ -3767,10 +3769,10 @@ a_fresh_scan_stays_free_until_a_real_comparison_and_is_pictured :: proc(t: ^test
 	testing.expect(t, ui.probe_tagged(&r.p, "Free"))
 	testing.expect_value(t, r.m.colour, view.Colouring.Folder)
 	testing.expect(t, !ui.probe_tagged(&r.p, NO_EARLIER))
-	testing.expect(t, render.headless_png(&r.hl, "/tmp/leita-pro-fresh-desktop.png"))
+	testing.expect(t, render.headless_png(&r.hl, "build/test/leita-pro-fresh-desktop.png"))
 	r.p.size = {480, 360}
 	ui.probe_frame(&r.p)
-	testing.expect(t, render.headless_png(&r.hl, "/tmp/leita-pro-fresh-narrow.png"))
+	testing.expect(t, render.headless_png(&r.hl, "build/test/leita-pro-fresh-narrow.png"))
 
 	r.p.size = {1100, 700}
 	ui.probe_frame(&r.p)
@@ -3812,10 +3814,10 @@ a_fresh_scan_stays_free_until_a_real_comparison_and_is_pictured :: proc(t: ^test
 	// picture, so the comparison is what the shot shows.
 	ui.probe_move(&r.p, 8, 8)
 	ui.probe_advance(&r.p, 400, 1.0 / 60)
-	testing.expect(t, render.headless_png(&r.hl, "/tmp/leita-pro-change-desktop.png"))
+	testing.expect(t, render.headless_png(&r.hl, "build/test/leita-pro-change-desktop.png"))
 	r.p.size = {480, 360}
 	ui.probe_frame(&r.p)
-	testing.expect(t, render.headless_png(&r.hl, "/tmp/leita-pro-change-narrow.png"))
+	testing.expect(t, render.headless_png(&r.hl, "build/test/leita-pro-change-narrow.png"))
 }
 
 // The settings menu's Language lists the languages by their own names; choosing one switches

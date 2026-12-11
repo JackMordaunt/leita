@@ -33,7 +33,7 @@ unread_paths_include_every_flagged_directory_and_reject_old_scans :: proc(t: ^te
 	testing.expect_value(t, len(r.paths), 28)
 	testing.expect_value(t, len(r.nodes), 28)
 	for ii in 0 ..< 28 {
-		wanted := fmt.tprintf("%s/folder-%02d", dir, ii)
+		wanted := fmt.tprintf("%s%sfolder-%02d", dir, scan.SEPARATOR, ii)
 		found := false
 		for path, jj in r.paths {
 			if path == wanted {
