@@ -472,7 +472,12 @@ make_file :: proc(path: string, size: u64, kind: Kind, allocator: runtime.Alloca
 	if fd == -1 {
 		return format_reason(allocator, "create %s: %v", path, posix.errno())
 	}
-	defer posix.close(fd)
+	// The file is written out before it is closed and before its blocks are
+	// read, as the Windows materialiser flushes its volume.
+	defer {
+		posix.fsync(fd)
+		posix.close(fd)
+	}
 
 	put :: proc(fd: posix.FD, data: []u8, at: u64) -> bool {
 		return posix.pwrite(fd, raw_data(data), len(data), posix.off_t(at)) == len(data)
