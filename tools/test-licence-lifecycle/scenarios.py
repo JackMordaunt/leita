@@ -26,21 +26,22 @@ RELEASED_LATE = "2027-06-01T00:00:00Z"
 ASSET_OK = b"leita fixture window v0.2.0\n"
 ASSET_LATE = b"leita fixture window v0.9.0\n"
 
-AVAILABLE = f"Version {VERSION_OK} of Leita is available."
-AVAILABLE_LATE = f"Version {VERSION_LATE} of Leita is available."
+AVAILABLE = f"Version {host.shown_version(VERSION_OK)} of Leita is available."
+AVAILABLE_LATE = f"Version {host.shown_version(VERSION_LATE)} of Leita is available."
 APPLIED = "Updated. Restart Leita to use the new version."
 AUTOMATIC = "Check for updates automatically"
 DOWNLOAD = "Download the update"
 UPDATE_BUTTON = "Update"
 DISMISS = "Dismiss banner"
 LATER_CANDIDATE = (
-    f"Your Leita licence covers releases through {host.PAID_THROUGH}. "
-    f"Version {VERSION_LATE} was released {RELEASED_LATE}, "
+    f"Your Leita licence covers releases through {host.shown_date(host.PAID_THROUGH)}. "
+    f"Version {host.shown_version(VERSION_LATE)} was released {host.shown_date(RELEASED_LATE)}, "
     "which is after that, so it was not installed."
 )
-COVERED_CANDIDATE = f"This release is within the paid-through date {host.PAID_THROUGH}."
+COVERED_CANDIDATE = f"This release is within the paid-through date {host.shown_date(host.PAID_THROUGH)}."
 FIELD = "Licence to add"
 ADD = "Add licence"
+GET_PRO = "Get Pro…"
 
 
 def finish(work):
@@ -69,7 +70,7 @@ def add_key(key, result_tag):
         "-click", FIELD,
         "-type", key,
         "-advance", "2",
-        "-click", ADD,
+        "-click-top", ADD,
         "-await", result_tag,
     ]
 
@@ -334,7 +335,7 @@ def pro_later_ineligible(bins, theme="light", png=None):
         "-click", "Menu",
         "-click", "Export",
         "-click", "PDF",
-        "-click", "Export",
+        "-click-top", GET_PRO,
         "-await", host.REPORTS_LOCKED,
         "-await", host.LICENSED,
     ]
@@ -450,6 +451,10 @@ def update_ineligible(bins, theme="light", png=None):
         "-await", LATER_CANDIDATE,
         "-await", DOWNLOAD,
         "-absent", UPDATE_BUTTON,
+        # Updates does not name the licence; the Licence dialog does.
+        "-click-top", "Close",
+        "-click", "Menu",
+        "-click", "Licence",
         "-await", host.LICENSED,
     ]
     if png:

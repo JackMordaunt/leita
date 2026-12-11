@@ -23,21 +23,34 @@ EMAIL = "ada@example.com"
 ORDER = "ord_fixture"
 SCOPE = "personal"
 
+MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+def shown_date(iso):
+    """An ISO date as the window shows it: 1 Jan 2027 (gui/view/licence.odin date_of)."""
+    return f"{int(iso[8:10])} {MONTHS[int(iso[5:7]) - 1]} {iso[0:4]}"
+
+
+def shown_version(tag):
+    """A release tag as the window shows it, without its v (gui/view/about.odin release_version)."""
+    return tag[1:] if tag[:1] in ("v", "V") and tag[1:2].isdigit() else tag
+
+
 LICENSED = f"Licensed to {EMAIL}"
 NOT_SIGNED = "The licence is not one Librium signed, or has been changed."
 UNKNOWN_KEY = "This licence key is not one the shop sold."
 UNREACHABLE = "Leita could not reach the licence server. Check the connection, or open the licence file from your receipt instead."
 SERVER_BUSY = "The licence server could not answer just now; try again later."
 SERVER_SLOW = "The licence server did not answer in time; try again."
-REPORTS_LOCKED = "PDF and HTML reports need a licence now the 30-day Pro evaluation has ended. A CSV or JSON of this scan is still free."
-TRIAL_OVER = "Your 30-day Pro evaluation has ended"
+REPORTS_LOCKED = "PDF and HTML reports need a licence now your Pro trial has ended. A CSV or JSON of this scan is still free."
+TRIAL_OVER = "Your Pro trial has ended"
 CHECKING = "Checking for updates…"
 UPDATE_PRIVACY = (
     "Checks stay off until you turn them on. A check asks the update server for the public release only. "
     "Nothing about you or your disks is sent, and Leita never installs a release by itself."
 )
 UPDATE_UNREACHABLE = "Leita could not reach the release page. Check the connection."
-COVERED_BUILD = f"Updates released through {PAID_THROUGH} are included. Pro is yours to keep in this version."
+COVERED_BUILD = f"Updates released through {shown_date(PAID_THROUGH)} are included. Pro is yours to keep in this version."
 
 
 def system_name():
