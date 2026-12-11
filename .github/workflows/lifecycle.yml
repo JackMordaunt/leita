@@ -85,7 +85,8 @@ jobs:
       # As release.yml: zig links the Linux build at the glibc floor, which
       # the packages need (just package refuses a binary that loads libstdc++).
       - name: zig (linux)
-        if: runner.os == 'Linux'
+        # The lifecycle step runs after a failed sibling, so its packages need zig then too.
+        if: ${{ runner.os == 'Linux' && !cancelled() && steps.setup.outcome == 'success' }}
         run: |
           set -euo pipefail
           ver=0.17.0
