@@ -116,6 +116,7 @@ The first three arguments are target, explicit isolated state directory, and
 
 - `-png PATH`: current frame at 2×.
 - `-await TAG`: wait up to 120 s for the real host/view to show a tag.
+- `-await-heard TAG TEXT`: wait up to 120 s for the control tagged TAG to say TEXT to assistive technology, in its accessible name or description.
 - `-click-top TAG`: click the last-drawn control with that tag. `-click` hits the first one, which a dialog can cover.
 - `-rescan`: Ctrl+R, then wait for a newer generation to finish (Linux).
 - `-pick PATH`: answer the UI's pending save/open dialog.

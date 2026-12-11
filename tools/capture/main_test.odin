@@ -94,6 +94,31 @@ test_movie_dispatches_pointer_press_then_release :: proc(t: ^testing.T) {
 	testing.expect(t, !model.pressed)
 }
 
+// A control is heard by its accessible name or description, not by the
+// text drawn on it, and only under its own tag.
+@(test)
+test_heard_reads_name_and_description_of_the_tagged_control :: proc(t: ^testing.T) {
+	draw :: proc(gtx: ^ui.Ctx, user: rawptr) {
+		ops.input_area(gtx.scene, 1, ops.Rect{0, 0, 80, 20}, {.Press})
+		ops.tag(gtx.scene, 1, "Add")
+		ops.semantic(gtx.scene, 1, 0, {role = .Button, label = "Adding…"}, {0, 0, 80, 20})
+		ops.input_area(gtx.scene, 2, ops.Rect{0, 30, 20, 20}, {.Press})
+		ops.tag(gtx.scene, 2, "About")
+		ops.semantic(gtx.scene, 2, 0, {role = .Button, label = "About", description = "Checks stay off. One a day."}, {0, 30, 20, 20})
+	}
+	h: render.Headless
+	ui.probe_init(&h.p, draw, nil, {400, 300})
+	defer ui.probe_destroy(&h.p)
+
+	ui.probe_frame(&h.p)
+	f := ui.probe_current(&h.p)
+	testing.expect(t, heard(f, "Add", "Adding…"))
+	testing.expect(t, heard(f, "About", "Checks stay off."))
+	testing.expect(t, !heard(f, "Add", "Checks stay off."), "another control's description")
+	testing.expect(t, !heard(f, "Adding…", "Adding…"), "a name is not a tag")
+	testing.expect(t, !heard(f, "About", "Nothing is sent."))
+}
+
 //review:ignore name-overclaims the gate argument is a virtual threshold, not a timeout; allowed remains zero, so only cancellation releases this worker.
 @(test)
 test_stream_gate_returns_when_cancelled :: proc(t: ^testing.T) {

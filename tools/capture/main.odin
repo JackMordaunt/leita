@@ -59,6 +59,12 @@ dump_tags :: proc(h: ^render.Headless) {
 	}
 }
 
+// dump_semantics prints the current frame as a screen reader reads it, so a
+// missed -await-heard can be compared with what the controls say.
+dump_semantics :: proc(h: ^render.Headless, allocator := context.temp_allocator) {
+	fmt.eprint(ui.probe_semantics(&h.p, allocator))
+}
+
 // write_tags writes those tags, one per line.
 write_tags :: proc(
 	h: ^render.Headless,
@@ -71,6 +77,22 @@ write_tags :: proc(
 		strings.write_byte(&b, '\n')
 	}
 	return os.write_entire_file(path, strings.to_string(b)) == nil
+}
+
+// heard reports whether a control tagged tag says text to assistive
+// technology: text is part of its accessible name or its description.
+heard :: proc(f: ^ui.Frame, tag, text: string) -> bool {
+	for t in f.tags {
+		if t.name != tag {continue}
+		for n in f.nodes {
+			if n.id == t.id &&
+			   (strings.contains(n.semantics.label, text) ||
+					   strings.contains(n.semantics.description, text)) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // reveal_control scrolls a control into the viewport before a scripted click.
@@ -98,7 +120,7 @@ main :: proc() {
 	args := argv.program_args()
 	if len(args) < 4 {
 		fail(
-			"usage: capture TARGET ISOLATED_DATA_DIR light|dark [jm headless steps] [-await TAG] [-await-absent TAG] [-absent TAG] [-reveal TAG] [-click-top TAG] [-tags PATH] [-rescan] [-pick PATH] [-signal PATH] [-await-file PATH] [-frames PREFIX COUNT]",
+			"usage: capture TARGET ISOLATED_DATA_DIR light|dark [jm headless steps] [-await TAG] [-await-absent TAG] [-await-heard TAG TEXT] [-absent TAG] [-reveal TAG] [-click-top TAG] [-tags PATH] [-rescan] [-pick PATH] [-signal PATH] [-await-file PATH] [-frames PREFIX COUNT]",
 		)
 	}
 	if args[3] != "light" && args[3] != "dark" {fail("theme must be light or dark")}
@@ -212,6 +234,22 @@ main :: proc() {
 					}
 					time.sleep(10 * time.Millisecond)
 				}
+			}
+		case "-await-heard":
+			// What a screen reader hears can differ from the drawn text: a
+			// description, or a busy control's name.
+			if i + 2 >= len(args) {fail("-await-heard needs TAG TEXT")}
+			tag, text := args[i + 1], args[i + 2]
+			i += 2
+			deadline := time.tick_now()._nsec + i64(120 * time.Second)
+			for !heard(ui.probe_current(&h.p), tag, text) {
+				if time.tick_now()._nsec >= deadline {
+					dump_semantics(&h)
+					fail(fmt.tprintf("timeout: -await-heard %s %s", tag, text))
+				}
+				time.sleep(10 * time.Millisecond)
+				view.pin_theme(&model, args[3] == "dark")
+				if !movie.active {ui.probe_frame(&h.p)}
 			}
 		case "-click-top":
 			// -click is the first area with the tag. A quiet banner and the
