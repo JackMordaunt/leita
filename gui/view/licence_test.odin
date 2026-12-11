@@ -318,7 +318,7 @@ licence_form_and_summary_fit_without_scrolling :: proc(t: ^testing.T) {
 				"the trial countdown sits in the header, above the key field at %v: %v", size, trial)
 		}
 		testing.expect(t, ui.probe_click_top(&h.p, "Licence to add"))
-		ui.probe_key(&h.p, .A, {.Ctrl})
+		ui.probe_key(&h.p, .A, {ui.SHORTCUT})
 		ui.probe_type(&h.p, "NEW-KEY")
 		ui.probe_frame(&h.p)
 		testing.expect_value(t, ui.text_string(&m.licence_text), "NEW-KEY")

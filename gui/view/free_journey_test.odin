@@ -103,7 +103,7 @@ a_full_success_offers_the_link_once :: proc(t: ^testing.T) {
 		!rect_meets(ui.probe_bounds(p, ASK), ui.probe_bounds(p, CLEANED)),
 		"the question does not cover the cleanup result",
 	)
-	testing.expect(t, render.headless_png(&r.h, "/tmp/leita-free-recommend-desktop.png"))
+	testing.expect(t, render.headless_png(&r.h, "build/test/leita-free-recommend-desktop.png"))
 
 	testing.expect(t, ui.probe_click(p, LINK))
 	ui.probe_advance(p, 2, 1.0 / 60)
@@ -180,7 +180,7 @@ a_full_success_offers_the_link_when_narrow :: proc(t: ^testing.T) {
 		!rect_meets(ui.probe_bounds(p, ASK), ui.probe_bounds(p, CLEANED)),
 		"the question does not cover the result when the window is narrow",
 	)
-	testing.expect(t, render.headless_png(&r.h, "/tmp/leita-free-recommend-narrow.png"))
+	testing.expect(t, render.headless_png(&r.h, "build/test/leita-free-recommend-narrow.png"))
 }
 
 // Show in Trash stays on the toast when the link is also on screen. Trash
@@ -192,8 +192,8 @@ the_link_does_not_cover_show_in_trash :: proc(t: ^testing.T) {
 		size: ops.Size,
 		path: string,
 	} {
-		{{1000, 700}, "/tmp/leita-free-trash-desktop.png"},
-		{{480, 360}, "/tmp/leita-free-trash-narrow.png"},
+		{{1000, 700}, "build/test/leita-free-trash-desktop.png"},
+		{{480, 360}, "build/test/leita-free-trash-narrow.png"},
 	}
 	for shot in shots {
 		trash_shot(t, shot.size, shot.path)

@@ -382,8 +382,8 @@ copy_path_copies_the_row_and_can_be_seen :: proc(t: ^testing.T) {
 		size: ops.Size,
 		path: string,
 	} {
-		{{1000, 700}, "/tmp/leita-free-menu-desktop.png"},
-		{{480, 360}, "/tmp/leita-free-menu-narrow.png"},
+		{{1000, 700}, "build/test/leita-free-menu-desktop.png"},
+		{{480, 360}, "build/test/leita-free-menu-narrow.png"},
 	}
 	for shot, i in shots {
 		copy_path_check(t, shot.size, shot.path, click = i == 0)
