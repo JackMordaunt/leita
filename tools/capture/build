@@ -13,11 +13,11 @@ capture_defines=()
 capture_os=()
 # Optional fixture defines. Empty values are omitted so an ordinary capture
 # stays a development build with no licence or update key.
-# The value is single-quoted. The shell's outer double quotes keep those quotes.
+# The compiler takes a string define's text verbatim, so the value is unquoted.
 for capture_name in LEITA_LICENCE_KEY LEITA_UPDATE_KEY LEITA_RELEASED; do
   capture_value=$(printenv "$capture_name" || true)
   if [ -n "$capture_value" ]; then
-    capture_defines+=("-define:${capture_name}='${capture_value}'")
+    capture_defines+=("-define:${capture_name}=${capture_value}")
   fi
 done
 case "$(uname -s)" in

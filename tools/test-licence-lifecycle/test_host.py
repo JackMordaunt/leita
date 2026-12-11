@@ -8,17 +8,19 @@ import host
 
 
 class HostBuildTest(unittest.TestCase):
-    def test_define_flag_is_a_single_quoted_string(self):
+    def test_define_flag_is_a_string_not_single_quoted(self):
         value = "12" * 32
         flag = host.define_flag("LEITA_UPDATE_KEY", value)
-        self.assertEqual(flag, f"-define:LEITA_UPDATE_KEY='{value}'")
+        self.assertEqual(flag, f"-define:LEITA_UPDATE_KEY={value}")
         self.assertNotIn('"', flag)
+        self.assertNotIn("'", flag)
         released = host.define_flag("LEITA_RELEASED", "2027-01-01T00:00:00Z")
-        self.assertEqual(released, "-define:LEITA_RELEASED='2027-01-01T00:00:00Z'")
+        self.assertEqual(released, "-define:LEITA_RELEASED=2027-01-01T00:00:00Z")
 
-    def test_capture_build_passes_single_quotes_through(self):
+    def test_capture_build_passes_value_not_single_quotes_through(self):
         text = Path(__file__).resolve().parents[1].joinpath("capture", "build").read_text(encoding="utf-8")
-        self.assertIn("-define:${capture_name}='${capture_value}'", text)
+        self.assertIn("-define:${capture_name}=${capture_value}", text)
+        self.assertNotIn("='${capture_value}'", text)
 
     def test_wsl_bash_is_not_the_build_shell(self):
         chosen = host.prefer_bash([

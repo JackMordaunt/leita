@@ -131,10 +131,8 @@ BASH_SKIP_DIRS = {"system32", "sysnative", "windowsapps", "wsl"}
 
 
 def define_flag(name, value):
-    """One argv element: -define:NAME='VALUE'."""
-    if "'" in value:
-        raise ValueError(f"{name} contains a single quote")
-    return f"-define:{name}='{value}'"
+    """One argv element: -define:NAME=VALUE. The compiler keeps a string's text verbatim."""
+    return f"-define:{name}={value}"
 
 
 def prefer_bash(candidates):

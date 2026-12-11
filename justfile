@@ -220,7 +220,7 @@ cli mode="minimal": sqlite
     if [ -n "{{floor}}" ]; then {{floor_env}}; fi
     case "{{mode}}" in
     {{mode_arms}}
-    release) opt="-o:speed -define:LEITA_LICENCE_KEY='$(just --justfile "{{justfile()}}" release-key)' -define:LEITA_UPDATE_KEY='$(just --justfile "{{justfile()}}" update-key)'" ;;
+    release) opt="-o:speed -define:LEITA_LICENCE_KEY=$(just --justfile "{{justfile()}}" release-key) -define:LEITA_UPDATE_KEY=$(just --justfile "{{justfile()}}" update-key)" ;;
     *) echo "cli: the mode is minimal, speed, asan, tsan or release, not {{mode}}" >&2; exit 1 ;;
     esac
     mkdir -p build/{{mode}}
@@ -320,7 +320,7 @@ gui mode="minimal": deps
     if [ -n "{{floor}}" ]; then {{floor_env}}; fi
     case "{{mode}}" in
     {{mode_arms}}
-    release) opt="-o:speed -define:LEITA_LICENCE_KEY='$(just --justfile "{{justfile()}}" release-key)' -define:LEITA_UPDATE_KEY='$(just --justfile "{{justfile()}}" update-key)'" ;;
+    release) opt="-o:speed -define:LEITA_LICENCE_KEY=$(just --justfile "{{justfile()}}" release-key) -define:LEITA_UPDATE_KEY=$(just --justfile "{{justfile()}}" update-key)" ;;
     *) echo "gui: the mode is minimal, speed, asan, tsan or release, not {{mode}}" >&2; exit 1 ;;
     esac
     # A release window on Windows is a GUI program, so starting it opens no
@@ -592,7 +592,7 @@ check-licence key=test_licence_key licence="": sqlite
         exit 1
     fi
     mkdir -p build/test
-    {{odin}} test licence -debug {{san}} {{flags}} "-define:LEITA_LICENCE_KEY='{{key}}'" "-define:LEITA_LICENCE_SAMPLE=$licence" -out:build/test/licence{{exe}}
+    {{odin}} test licence -debug {{san}} {{flags}} "-define:LEITA_LICENCE_KEY={{key}}" "-define:LEITA_LICENCE_SAMPLE=$licence" -out:build/test/licence{{exe}}
 
 # The tests that mount: a delete with a tmpfs and a bind inside the tree being
 # deleted, and walks over binds of a directory above them and beside them, and over a tmpfs in a tmpfs. Each
@@ -813,7 +813,7 @@ hot *args: deps
     esac
     child_opt=$opt
     if [ "$mode" = release ]; then
-        opt="$opt -define:LEITA_LICENCE_KEY='$(just --justfile "{{justfile()}}" release-key)' -define:LEITA_UPDATE_KEY='$(just --justfile "{{justfile()}}" update-key)'"
+        opt="$opt -define:LEITA_LICENCE_KEY=$(just --justfile "{{justfile()}}" release-key) -define:LEITA_UPDATE_KEY=$(just --justfile "{{justfile()}}" update-key)"
     else
         opt="$opt -define:DEBUG_ALLOC_BACKTRACES=false"
         child_opt=$opt

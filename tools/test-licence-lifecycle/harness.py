@@ -156,7 +156,7 @@ def build(bindir):
     print("BUILD keys and binaries", flush=True)
     host.ensure_sqlite()
 
-    # Passed through as a single-quoted -define. Do not reshape the hex.
+    # Passed through verbatim as a -define. Do not reshape the hex.
     current = fixture.keygen()
     previous = fixture.keygen()
     update = fixture.keygen()
