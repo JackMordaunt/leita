@@ -4,6 +4,7 @@ package walk
 import "core:c"
 import "core:mem"
 import "core:strings"
+import CF "core:sys/darwin/CoreFoundation"
 import "core:sys/posix"
 
 import "../scan"
@@ -52,14 +53,14 @@ or space was taken between the reads) is unknown, never 0.
 */
 @(private)
 darwin_purgeable :: proc(root: string) -> (purgeable: u64, known: bool) {
-	url := CFURLCreateFromFileSystemRepresentation(nil, raw_data(root), len(root), true)
+	url := CF.URLCreateFromFileSystemRepresentation(nil, (^u8)(raw_data(root)), CF.Index(len(root)), true)
 	if url == nil {
 		return
 	}
-	defer CFRelease(url)
+	defer CF.Release(url)
 
-	available := cf_url_i64(url, kCFURLVolumeAvailableCapacityKey) or_return
-	important := cf_url_i64(url, kCFURLVolumeAvailableCapacityForImportantUsageKey) or_return
+	available := cf_url_i64(url, CF.kURLVolumeAvailableCapacityKey) or_return
+	important := cf_url_i64(url, CF.kURLVolumeAvailableCapacityForImportantUsageKey) or_return
 	return darwin_purgeable_capacity(available, important)
 }
 
@@ -75,17 +76,17 @@ darwin_purgeable_capacity :: proc(available, important: i64) -> (purgeable: u64,
 
 // cf_url_i64 is url's numeric resource value for key, false when there is none.
 @(private = "file")
-cf_url_i64 :: proc(url: rawptr, key: rawptr) -> (n: i64, ok: bool) {
+cf_url_i64 :: proc(url: CF.URLRef, key: CF.StringRef) -> (n: i64, ok: bool) {
 	value: rawptr
-	if !CFURLCopyResourcePropertyForKey(url, key, &value, nil) || value == nil {
+	if !CF.URLCopyResourcePropertyForKey(url, key, &value, nil) || value == nil {
 		return
 	}
-	defer CFRelease(value)
+	defer CF.Release(value)
 
-	if CFGetTypeID(value) != CFNumberGetTypeID() {
+	if CF.GetTypeID(value) != CF.NumberGetTypeID() {
 		return
 	}
-	if !CFNumberGetValue(value, CF_NUMBER_SINT64, &n) {
+	if !CF.NumberGetValue(CF.NumberRef(value), CF.NumberType(CF_NUMBER_SINT64), &n) {
 		return
 	}
 	return n, true
@@ -94,22 +95,6 @@ cf_url_i64 :: proc(url: rawptr, key: rawptr) -> (n: i64, ok: bool) {
 // kCFNumberSInt64Type in <CoreFoundation/CFNumber.h>.
 @(private = "file")
 CF_NUMBER_SINT64 :: 4
-
-foreign import core_foundation "system:CoreFoundation.framework"
-
-// <CoreFoundation/CFURL.h>: the important-usage key is API_AVAILABLE(macos(10.13)),
-// the plain capacity key API_AVAILABLE(macos(10.6)).
-@(private = "file", default_calling_convention = "c")
-foreign core_foundation {
-	kCFURLVolumeAvailableCapacityKey:                  rawptr
-	kCFURLVolumeAvailableCapacityForImportantUsageKey: rawptr
-	CFURLCreateFromFileSystemRepresentation :: proc(allocator: rawptr, path: [^]u8, length: int, directory: b8) -> rawptr ---
-	CFURLCopyResourcePropertyForKey         :: proc(url: rawptr, key: rawptr, value: ^rawptr, err: ^rawptr) -> b8 ---
-	CFGetTypeID                             :: proc(cf: rawptr) -> uint ---
-	CFNumberGetTypeID                       :: proc() -> uint ---
-	CFNumberGetValue                        :: proc(number: rawptr, type: int, value: rawptr) -> b8 ---
-	CFRelease                               :: proc(cf: rawptr) ---
-}
 
 // A complete empty enumeration means None. Any syscall, parse, allocation, or
 // bound failure means Unchecked; a partial list must never assert None.
