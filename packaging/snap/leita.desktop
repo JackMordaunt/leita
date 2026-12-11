@@ -1,0 +1,17 @@
+# meta/gui/leita.desktop, the entry the desktop shows for the snap. It is
+# packaging/linux/dev.mordaunt.Leita.desktop with the two lines a snap
+# changes: Exec names the snap's app (snapd rewrites it to
+# /snap/bin/leita.window, and it must begin with the snap's name), and Icon is
+# the file build.sh copies to meta/gui/icon.svg (snapd rewrites ${SNAP} to the
+# snap's mount). Keep the other lines the same as the original's.
+[Desktop Entry]
+Type=Application
+Name=Leita
+GenericName=Disk Usage Analyser
+Comment=See what is filling a drive, and report on it
+Exec=leita.window %f
+Icon=${SNAP}/meta/gui/icon.svg
+Terminal=false
+Categories=Utility;FileTools;
+Keywords=disk;space;usage;storage;du;report;
+StartupWMClass=Leita

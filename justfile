@@ -32,6 +32,16 @@
 #   just gui-test             run the window's tests, the host's on a real directory
 #   just package              Linux: the release as an AppImage, a .deb and an .rpm
 #                             -> build/package/. publish runs this on Linux
+#   just appimage             Linux: the release window as an AppImage alone
+#                             -> build/package/
+#   just deb                  Linux: the release as a .deb alone -> build/package/
+#   just rpm                  Linux: the release as an .rpm alone -> build/package/
+#   just aur                  Arch: the release as leita-bin's pacman package, from
+#                             packaging/aur's PKGBUILD -> build/package/
+#   just snap                 Linux: the release as a classic snap -> build/package/;
+#                             needs mksquashfs
+#   just flatpak              Linux: the release as a Flatpak bundle -> build/package/;
+#                             needs flatpak and appstreamcli
 #   just journeys             the built command line driven end to end on the made-up disk
 #                             (LEITA_SYNTHETIC), as a person would: scan, limits, reports,
 #                             history, monitoring, licence, then the window's user
@@ -971,37 +981,83 @@ publish mode="release":
 [linux]
 package: (build "release") package-built
 
+# The AppImage alone, of the release window: the one file package and a
+# release publish, without the .deb and the .rpm. It holds the window and
+# nothing the window loads, so a window built off the glibc floor is refused
+# as package refuses it.
+# Build the release window's AppImage -> build/package/: just appimage
+[linux]
+appimage: (gui "release") appimage-built
+
+# The .deb alone, of both release binaries: just deb
+# Build the release's .deb -> build/package/: just deb
+[linux]
+deb: (build "release") (nfpm-built "deb")
+
+# The .rpm alone, of both release binaries: just rpm
+# Build the release's .rpm -> build/package/: just rpm
+[linux]
+rpm: (build "release") (nfpm-built "rpm")
+
+# The AUR's package, built here as makepkg builds it there: packaging/aur's
+# PKGBUILD, filled as the release's manifests job fills it, beside the files it
+# names as sources, which makepkg then takes in place of downloading them. The
+# archive is this build's, packed as release.yml packs a release's. Arch only:
+# it needs makepkg.
+# Build the release as leita-bin's pacman package -> build/package/: just aur
+[linux]
+aur: (build "release") aur-built
+
+# The snap, classic, of both release binaries, packed by packaging/snap/build.sh
+# with mksquashfs as snap pack packs one; no snapcraft. It needs mksquashfs
+# (squashfs-tools) on PATH.
+# Build the release as a snap -> build/package/: just snap
+[linux]
+snap: (build "release") snap-built
+
+# The Flatpak, as a single-file bundle, of both release binaries, laid out and
+# committed by packaging/flatpak/build.sh; no flatpak-builder, and no runtime
+# installed to build it. It needs flatpak and appstreamcli, with its compose
+# addon, on PATH.
+# Build the release as a Flatpak bundle -> build/package/: just flatpak
+[linux]
+flatpak: (build "release") flatpak-built
+
 # package's work on the release build already there, which release.yml calls
 # after its own build, so the packages carry the very binaries it publishes.
+# It empties build/package first; each recipe it runs replaces its own file.
 [private]
 [linux]
 package-built:
     #!{{bash}}
     set -euo pipefail
+    rm -rf build/package
+    just --justfile "{{justfile()}}" nfpm-built deb
+    just --justfile "{{justfile()}}" nfpm-built rpm
+    just --justfile "{{justfile()}}" appimage-built
+    ls -l build/package
+
+# deb's and rpm's work on the release build already there: format is deb or
+# rpm, nfpm's name for the packager.
+[private]
+[linux]
+nfpm-built format:
+    #!{{bash}}
+    set -euo pipefail
+    case "{{format}}" in
+    deb|rpm) ;;
+    *) echo "package: nfpm builds deb and rpm here, not {{format}}" >&2; exit 1 ;;
+    esac
     m=$(uname -m)
     case "$m" in
-    x86_64) arch=amd64 nfpm_sha={{nfpm_sha_x86_64}} tool_sha={{appimagetool_sha_x86_64}} runtime_sha={{runtime_sha_x86_64}} nfpm_m=x86_64 ;;
-    aarch64) arch=arm64 nfpm_sha={{nfpm_sha_aarch64}} tool_sha={{appimagetool_sha_aarch64}} runtime_sha={{runtime_sha_aarch64}} nfpm_m=arm64 ;;
+    x86_64) arch=amd64 nfpm_sha={{nfpm_sha_x86_64}} nfpm_m=x86_64 ;;
+    aarch64) arch=arm64 nfpm_sha={{nfpm_sha_aarch64}} nfpm_m=arm64 ;;
     *) echo "package: no tools are pinned for $m" >&2; exit 1 ;;
     esac
     tools=build/tools
     mkdir -p "$tools"
-    # fetch URL FILE SHA256: FILE, downloaded unless it is there with that sum.
-    fetch() {
-        if [ -f "$2" ] && echo "$3  $2" | sha256sum -c --status; then return; fi
-        curl -sSfL --max-time 300 -o "$2.part" "$1"
-        if ! echo "$3  $2.part" | sha256sum -c --status; then
-            echo "package: $1 is not the build pinned at $3" >&2
-            rm -f "$2.part"
-            exit 1
-        fi
-        mv "$2.part" "$2"
-    }
-    fetch "https://github.com/goreleaser/nfpm/releases/download/v{{nfpm_ver}}/nfpm_{{nfpm_ver}}_Linux_$nfpm_m.tar.gz" "$tools/nfpm-{{nfpm_ver}}-$m.tar.gz" "$nfpm_sha"
-    fetch "https://github.com/AppImage/appimagetool/releases/download/{{appimagetool_ver}}/appimagetool-$m.AppImage" "$tools/appimagetool-{{appimagetool_ver}}-$m" "$tool_sha"
-    fetch "https://github.com/AppImage/type2-runtime/releases/download/{{runtime_ver}}/runtime-$m" "$tools/runtime-{{runtime_ver}}-$m" "$runtime_sha"
+    just --justfile "{{justfile()}}" fetch-pinned "https://github.com/goreleaser/nfpm/releases/download/v{{nfpm_ver}}/nfpm_{{nfpm_ver}}_Linux_$nfpm_m.tar.gz" "$tools/nfpm-{{nfpm_ver}}-$m.tar.gz" "$nfpm_sha"
     tar -xzf "$tools/nfpm-{{nfpm_ver}}-$m.tar.gz" -C "$tools" nfpm
-    chmod +x "$tools/appimagetool-{{appimagetool_ver}}-$m"
 
     # The version as dpkg and rpm both order it: v1.2.0 is 1.2.0, a
     # pre-release's dash a tilde so v1.2.0-rc1 sorts before 1.2.0, and a
@@ -1021,21 +1077,147 @@ package-built:
     done
     glibc=$(objdump -T build/release/leita build/release/app/Leita | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)
     out=build/package
-    rm -rf "$out"
     mkdir -p "$out"
     name="leita-{{version}}-linux-$arch"
     export LEITA_PKGVER=$pkgver LEITA_ARCH=$arch LEITA_GLIBC=${glibc#GLIBC_}
     SOURCE_DATE_EPOCH=$(git log -1 --format=%ct 2>/dev/null || date +%s)
     export SOURCE_DATE_EPOCH
-    for format in deb rpm; do
-        "$tools/nfpm" package --config packaging/linux/nfpm.yaml --packager "$format" --target "$out/$name.$format"
-    done
+    rm -f "$out/$name.{{format}}"
+    "$tools/nfpm" package --config packaging/linux/nfpm.yaml --packager "{{format}}" --target "$out/$name.{{format}}"
+    ls -l "$out/$name.{{format}}"
+
+# aur's work on the release build already there. pkgver takes no dash: a tag
+# loses its v, as fill-manifests.sh has it, a pre-release's dash becomes an
+# underscore, and a build from no tag is 0.0.0. and its name, dots for its
+# dashes. The other architecture's archive is not built here, so its sum is
+# SKIP; makepkg checks this one's alone.
+[private]
+[linux]
+aur-built:
+    #!{{bash}}
+    set -euo pipefail
+    command -v makepkg >/dev/null || { echo "aur: makepkg is not on PATH; this recipe builds on Arch" >&2; exit 1; }
+    m=$(uname -m)
+    case "$m" in
+    x86_64) arch=amd64 other=ARM64 ;;
+    aarch64) arch=arm64 other=AMD64 ;;
+    *) echo "aur: the PKGBUILD names no $m" >&2; exit 1 ;;
+    esac
+    v="{{version}}"
+    case "$v" in
+    v[0-9]*) pkgver=${v#v}; pkgver=${pkgver//-/_} ;;
+    *) pkgver="0.0.0.${v//-/.}" ;;
+    esac
+    out="{{root}}/build/package"
+    dir="$out/aur"
+    rm -rf "$dir"
+    mkdir -p "$dir"
+    # The archive, as release.yml packs it and under the name the PKGBUILD
+    # gives its download.
+    top="leita-v$pkgver-linux-$arch"
+    mkdir -p "$dir/pack/$top/app"
+    install -m 755 build/release/leita "$dir/pack/$top/leita"
+    install -m 755 build/release/app/{{gui}} "$dir/pack/$top/app/{{gui}}"
+    install -m 644 LICENSE.md THIRD_PARTY.md "$dir/pack/$top/"
+    tar -C "$dir/pack" --owner=0 --group=0 --numeric-owner -cf - "$top" | zstd -q -3 -T0 -o "$dir/leita-linux-$arch.tar.zst"
+    rm -rf "$dir/pack"
+    cp packaging/linux/dev.mordaunt.Leita.desktop packaging/linux/dev.mordaunt.Leita.metainfo.xml packaging/linux/leita-journal.service "$dir/"
+    cp branding/mark-light.svg "$dir/dev.mordaunt.Leita.svg"
+    sum() { sha256sum "$1" | cut -d' ' -f1; }
+    sed -e "s/__VERSION__/$pkgver/g" \
+        -e "s/__SUM_DESKTOP__/$(sum "$dir/dev.mordaunt.Leita.desktop")/" \
+        -e "s/__SUM_METAINFO__/$(sum "$dir/dev.mordaunt.Leita.metainfo.xml")/" \
+        -e "s/__SUM_UNIT__/$(sum "$dir/leita-journal.service")/" \
+        -e "s/__SUM_ICON__/$(sum "$dir/dev.mordaunt.Leita.svg")/" \
+        -e "s/__SUM_LINUX_${arch^^}__/$(sum "$dir/leita-linux-$arch.tar.zst")/" \
+        -e "s/__SUM_LINUX_${other}__/SKIP/" \
+        packaging/aur/PKGBUILD > "$dir/PKGBUILD"
+    if grep -n '__[A-Z][A-Z0-9_]*__' "$dir/PKGBUILD"; then
+        echo "aur: $dir/PKGBUILD still holds an unfilled token" >&2
+        exit 1
+    fi
+    rm -f "$out"/leita-bin-*.pkg.tar.*
+    ( cd "$dir" && PKGDEST="$out" makepkg --force --clean )
+    ls -l "$out"/leita-bin-*.pkg.tar.*
+
+# snap's work on the release build already there.
+[private]
+[linux]
+snap-built:
+    #!{{bash}}
+    set -euo pipefail
+    case "$(uname -m)" in
+    x86_64) arch=amd64 ;;
+    aarch64) arch=arm64 ;;
+    *) echo "snap: no snap architecture for $(uname -m)" >&2; exit 1 ;;
+    esac
+    SOURCE_DATE_EPOCH=$(git log -1 --format=%ct 2>/dev/null || date +%s)
+    export SOURCE_DATE_EPOCH
+    out="build/package/leita-{{version}}-linux-$arch.snap"
+    packaging/snap/build.sh "{{version}}" "$(just --justfile "{{justfile()}}" package-channel)" "$out"
+    ls -l "$out"
+
+# flatpak's work on the release build already there, in build/flatpak.
+[private]
+[linux]
+flatpak-built:
+    #!{{bash}}
+    set -euo pipefail
+    case "$(uname -m)" in
+    x86_64) arch=amd64 ;;
+    aarch64) arch=arm64 ;;
+    *) echo "flatpak: no bundle is built for $(uname -m)" >&2; exit 1 ;;
+    esac
+    packaging/flatpak/build.sh "$(just --justfile "{{justfile()}}" package-channel)" "build/package/leita-{{version}}-linux-$arch.flatpak"
+
+# The snap's grade and the Flatpak's branch, decided once: stable for a
+# release tag, plain or with a pre-release (v1.2.0, v1.2.0-rc1), and devel for
+# a build after a tag (v1.2.0-3-gabc1234), a dirty tree, or no tag at all.
+[private]
+package-channel:
+    #!{{bash}}
+    case "{{version}}" in
+    v[0-9]*-[0-9]*-g[0-9a-f]* | *-dirty) echo devel ;;
+    v[0-9]*) echo stable ;;
+    *) echo devel ;;
+    esac
+
+# appimage's work on the release window already there, which package-built
+# runs after the .deb and the .rpm. It replaces its own file in build/package
+# and leaves the others.
+[private]
+[linux]
+appimage-built:
+    #!{{bash}}
+    set -euo pipefail
+    m=$(uname -m)
+    case "$m" in
+    x86_64) arch=amd64 tool_sha={{appimagetool_sha_x86_64}} runtime_sha={{runtime_sha_x86_64}} ;;
+    aarch64) arch=arm64 tool_sha={{appimagetool_sha_aarch64}} runtime_sha={{runtime_sha_aarch64}} ;;
+    *) echo "appimage: no tools are pinned for $m" >&2; exit 1 ;;
+    esac
+    # The AppImage carries the window and none of its libraries, so one that
+    # loads libstdc++ would start only where the system's is new enough.
+    if readelf -d build/release/app/{{gui}} | grep -q 'libstdc++'; then
+        echo "appimage: build/release/app/{{gui}} loads libstdc++, which the AppImage does not carry; build at the glibc floor (LEITA_GLIBC_FLOOR)" >&2
+        exit 1
+    fi
+    tools=build/tools
+    mkdir -p "$tools"
+    just --justfile "{{justfile()}}" fetch-pinned "https://github.com/AppImage/appimagetool/releases/download/{{appimagetool_ver}}/appimagetool-$m.AppImage" "$tools/appimagetool-{{appimagetool_ver}}-$m" "$tool_sha"
+    just --justfile "{{justfile()}}" fetch-pinned "https://github.com/AppImage/type2-runtime/releases/download/{{runtime_ver}}/runtime-$m" "$tools/runtime-{{runtime_ver}}-$m" "$runtime_sha"
+    chmod +x "$tools/appimagetool-{{appimagetool_ver}}-$m"
+    out=build/package
+    name="leita-{{version}}-linux-$arch"
+    SOURCE_DATE_EPOCH=$(git log -1 --format=%ct 2>/dev/null || date +%s)
+    export SOURCE_DATE_EPOCH
 
     # The AppImage's tree: the window as AppRun, and the desktop entry and
     # icon at the top, where appimagetool and the desktop's AppImage
     # integration look. APPIMAGE_EXTRACT_AND_RUN runs appimagetool without
     # FUSE, which a CI runner lacks.
     app="$out/AppDir"
+    rm -rf "$app" "$out/$name.AppImage"
     mkdir -p "$app/usr/bin" "$app/usr/share/metainfo" "$app/usr/share/icons/hicolor/scalable/apps"
     install -m 755 build/release/app/{{gui}} "$app/usr/bin/{{gui}}"
     ln -s usr/bin/{{gui}} "$app/AppRun"
@@ -1048,7 +1230,22 @@ package-built:
     ARCH=$m APPIMAGE_EXTRACT_AND_RUN=1 "$tools/appimagetool-{{appimagetool_ver}}-$m" --no-appstream \
         --runtime-file "$tools/runtime-{{runtime_ver}}-$m" "$app" "$out/$name.AppImage"
     rm -rf "$app"
-    ls -l "$out"
+    ls -l "$out/$name.AppImage"
+
+# URL to FILE, downloaded unless FILE is there with the SHA-256 given; a
+# download with another sum is removed and the recipe fails.
+[private]
+fetch-pinned url file sha:
+    #!{{bash}}
+    set -euo pipefail
+    if [ -f '{{file}}' ] && echo '{{sha}}  {{file}}' | sha256sum -c --status; then exit 0; fi
+    curl -sSfL --max-time 300 -o '{{file}}.part' '{{url}}'
+    if ! echo '{{sha}}  {{file}}.part' | sha256sum -c --status; then
+        echo 'fetch-pinned: {{url}} is not the build pinned at {{sha}}' >&2
+        rm -f '{{file}}.part'
+        exit 1
+    fi
+    mv '{{file}}.part' '{{file}}'
 
 # The checkout of jm a floor build compiles the native libraries in, at the
 # commit the submodule is on; nothing when no floor is asked for or JM names one.

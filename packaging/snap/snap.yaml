@@ -1,0 +1,40 @@
+# The snap's meta/snap.yaml, filled in by build.sh, which replaces the
+# tokens below: __VERSION__, the version as a snap spells it (at most 32 of
+# [a-zA-Z0-9:.+~-], no leading v); __GRADE__, stable for a release tag and
+# devel for any other build; __ARCH__, the snap name of the architecture
+# (amd64 or arm64). The file is not a snapcraft.yaml: no snapcraft builds the
+# snap, build.sh lays the tree out from build/release and packs it.
+#
+# Classic, because a disk analyser reads the whole filesystem and the
+# binaries run on the host's libc and desktop libraries (the window opens
+# Wayland/X11 at run time), which strict confinement would hide. A classic
+# snap needs the store's approval before it is published; installed
+# locally it needs `snap install --classic --dangerous`. base is the
+# runtime snapd mounts for the snap's own files; classic apps do not run in
+# it, so core22 only fixes the minimum snapd.
+#
+# The command line is the app leita, /snap/bin/leita. The window is the app
+# window, /snap/bin/leita.window, which meta/gui/leita.desktop launches.
+# The recorder's unit is left out: a snap cannot install a systemd unit
+# outside its own daemons, and leita journal needs the one the .deb carries.
+name: leita
+version: "__VERSION__"
+summary: See what is filling a drive, and report on it
+description: |-
+  leita scans a drive or folder and shows what uses the space as it reads,
+  finds what can be deleted and made again, and writes a scan up as a CSV,
+  JSON, HTML or PDF report. Leita is the window; leita the command line.
+title: Leita
+license: Proprietary
+website: https://mordaunt.dev/leita
+contact: security@mordaunt.dev
+base: core22
+confinement: classic
+grade: __GRADE__
+architectures: [__ARCH__]
+
+apps:
+  leita:
+    command: bin/leita
+  window:
+    command: bin/Leita
