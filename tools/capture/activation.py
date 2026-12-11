@@ -24,7 +24,11 @@ import host
 import scenarios
 from suite import ROOT
 
-TRIAL = "You can try Pro for 30 more days."
+TRIAL = "Pro trial: 30 days left."
+# A user's first Pro action: Export a PDF report. It starts the trial and saves
+# no report; Escape closes the report dialog it leaves open.
+FIRST_PRO_ACTION = ["-await", "Done", "-click", "Menu", "-click-top", "Export", "-advance", "10",
+             "-click", "PDF", "-click-top", "Export", "-advance", "20", "-key", "Escape", "-advance", "20"]
 MALFORMED = "That is not a licence key: paste the key from your receipt, or a licence beginning leita."
 REFUNDED = "This licence key has been refunded."
 BUY = "http://127.0.0.1:9/buy"
@@ -70,9 +74,9 @@ def run_one(bins, out, theme, size, name):
             expected_key = ""
             expected_line = ""
             if name in ("first-run", "trial-over"):
-                if name == "first-run":
-                    steps += ["-await", TRIAL]
                 steps += ["-reveal", "Buy a licence", "-click-top", "Buy a licence", "-expect-url", BUY]
+                if name == "first-run":
+                    steps += ["-absent", TRIAL]
             else:
                 key, result = {
                     "activated": (scenarios.KEY_OK, host.LICENSED),
@@ -100,6 +104,12 @@ def run_one(bins, out, theme, size, name):
             started = time.monotonic()
             host.run_capture(bins.capture_eligible, target, data, theme, steps, env, timeout=160)
             elapsed = time.monotonic() - started
+            if name == "first-run":
+                # The first run started no trial. The next run's Pro action starts it.
+                untouched = not (data / "first-use").exists()
+                host.run_capture(bins.capture_eligible, target, data, theme,
+                                 FIRST_PRO_ACTION + ["-click", "Menu", "-click", "Licence", "-await", scenarios.FIELD,
+                                              "-await", TRIAL], env, timeout=160)
             line = host.stored_text(data / "licence")
             receipt = host.stored_text(data / "licence-key")
             expected_receipt = scenarios.KEY_OK if name == "activated" else ""
@@ -108,7 +118,7 @@ def run_one(bins, out, theme, size, name):
                 ok = ok and shop.seen[0]["key"] == expected_key and scenarios.uses_fixture_agent(shop)
             if name == "first-run":
                 stamp = int((data / "first-use").read_text().strip())
-                ok = ok and abs(stamp - int(time.time())) < 120
+                ok = ok and untouched and abs(stamp - int(time.time())) < 120
             if name == "timeout":
                 ok = ok and 29 <= elapsed < 90
             result = {"case": name, "theme": theme, "size": size, "ok": bool(ok),
@@ -116,6 +126,7 @@ def run_one(bins, out, theme, size, name):
                       "elapsed_seconds": round(elapsed, 3), "png": png.relative_to(out).as_posix()}
             if name == "first-run":
                 result["first_scan_png"] = (dest / "first-scan.png").relative_to(out).as_posix()
+                result["stamped_before_pro"] = not untouched
             return result
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -167,7 +178,7 @@ def render(out, bins):
         if "png" in result:
             figures.append(f'<figure><figcaption>{html.escape(title)}</figcaption><img src="{html.escape(result["png"])}" alt="{html.escape(title)}"></figure>')
         if "first_scan_png" in result:
-            figures.append(f'<figure><figcaption>{html.escape(result["theme"])} / {html.escape(result["size"])} / first scan</figcaption><img src="{html.escape(result["first_scan_png"])}" alt="The first scan completes while the trial is open"></figure>')
+            figures.append(f'<figure><figcaption>{html.escape(result["theme"])} / {html.escape(result["size"])} / first scan</figcaption><img src="{html.escape(result["first_scan_png"])}" alt="The first scan completes before any trial starts"></figure>')
     page = ('<!doctype html><meta charset="utf-8"><title>Leita activation review</title>'
             '<style>body{font:16px sans-serif;margin:24px}img{width:100%;max-width:1000px}figure{margin:24px 0}</style>'
             '<h1>Leita activation review</h1><p>Native ' + html.escape(document['platform']) +
