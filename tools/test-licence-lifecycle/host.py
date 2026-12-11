@@ -39,6 +39,8 @@ def shown_version(tag):
 LICENSED = f"Licensed to {EMAIL}"
 NOT_SIGNED = "The licence is not one Librium signed, or has been changed."
 UNKNOWN_KEY = "This licence key is not one the shop sold."
+# A refusal at startup is said in the renewal banner, after this sentence.
+RENEWAL_FAILED = "Your licence could not be renewed, so Pro is off until it renews."
 UNREACHABLE = "Leita could not reach the licence server. Check the connection, or open the licence file from your receipt instead."
 SERVER_BUSY = "The licence server could not answer just now; try again later."
 SERVER_SLOW = "The licence server did not answer in time; try again."

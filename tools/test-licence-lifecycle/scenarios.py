@@ -191,11 +191,12 @@ def _recover_miss(bins, theme):
     try:
         shop = fixture.Shop()
         with fixture.ActivationServer(shop) as server:
+            refused = f"{host.RENEWAL_FAILED} {host.UNKNOWN_KEY}"
             steps = [
-                "-await", host.UNKNOWN_KEY,
+                "-await", refused,
                 "-await", "Done",
                 "-advance", "40",
-                "-await", host.UNKNOWN_KEY,
+                "-await", refused,
             ]
             host.run_host(
                 bins.capture_eligible, work, steps, server.url, DEAD_RELEASE,
