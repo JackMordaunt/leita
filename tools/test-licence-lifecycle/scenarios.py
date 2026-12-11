@@ -90,7 +90,7 @@ def open_updates():
         "-await", "Done",
         "-click", "Menu",
         "-click", "Updates",
-        "-await", host.UPDATE_PRIVACY,
+        "-await-heard", host.UPDATE_CHECKS_ABOUT, host.UPDATE_PRIVACY,
         "-await", AUTOMATIC,
     ]
 

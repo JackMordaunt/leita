@@ -47,6 +47,8 @@ SERVER_SLOW = "The licence server did not answer in time; try again."
 REPORTS_LOCKED = "PDF and HTML reports need a licence now your Pro trial has ended. A CSV or JSON of this scan is still free."
 TRIAL_OVER = "Your Pro trial has ended"
 CHECKING = "Checking for updates…"
+# The Updates dialog's info button, whose description holds UPDATE_PRIVACY.
+UPDATE_CHECKS_ABOUT = "About update checks"
 UPDATE_PRIVACY = (
     "Checks stay off until you turn them on. A check asks the update server for the public release only. "
     "Nothing about you or your disks is sent, and Leita never installs a release by itself."
