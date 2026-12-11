@@ -1,12 +1,9 @@
 #+build darwin
 package scan
 
-import "core:c"
 import "core:strings"
 import CF "core:sys/darwin/CoreFoundation"
-
-foreign import iokit "system:IOKit.framework"
-foreign import core_foundation "system:CoreFoundation.framework"
+import IO "core:sys/darwin/IOKit"
 
 /*
 What stores `device`, as the I/O Registry describes the hardware behind it.
@@ -24,7 +21,7 @@ media_of :: proc(device: string) -> Media {
 	if name == "" {
 		return .Unknown
 	}
-	matching := IOBSDNameMatching(
+	matching := IO.BSDNameMatching(
 		MAIN_PORT_DEFAULT,
 		0,
 		strings.clone_to_cstring(name, context.temp_allocator),
@@ -33,33 +30,33 @@ media_of :: proc(device: string) -> Media {
 		return .Unknown
 	}
 	// Releases the matching dictionary, found or not: CF_RELEASES_ARGUMENT in IOKitLib.h.
-	service := IOServiceGetMatchingService(MAIN_PORT_DEFAULT, matching)
+	service := IO.ServiceGetMatchingService(MAIN_PORT_DEFAULT, matching)
 	if service == 0 {
 		return .Unknown
 	}
-	defer IOObjectRelease(service)
+	defer IO.ObjectRelease(service)
 
-	characteristics := IORegistryEntrySearchCFProperty(
+	characteristics := IO.RegistryEntrySearchCFProperty(
 		service,
-		"IOService",
-		CF.TypeRef(CF.STR("Device Characteristics")),
+		transmute(^IO.name_t)cstring("IOService"),
+		CF.STR("Device Characteristics"),
 		nil,
 		REGISTRY_ITERATE_RECURSIVELY | REGISTRY_ITERATE_PARENTS,
 	)
 	if characteristics == nil {
 		return .Unknown
 	}
-	defer CF.ReleaseObject(characteristics)
-	if CFGetTypeID(characteristics) != CFDictionaryGetTypeID() {
+	defer CF.Release(characteristics)
+	if CF.GetTypeID(characteristics) != CF.DictionaryGetTypeID() {
 		return .Unknown
 	}
-	medium := CFDictionaryGetValue(characteristics, CF.TypeRef(CF.STR("Medium Type")))
-	if medium == nil || CFGetTypeID(medium) != CFStringGetTypeID() {
+	medium := CF.DictionaryGetValue(CF.DictionaryRef(characteristics), rawptr(CF.STR("Medium Type")))
+	if medium == nil || CF.GetTypeID(medium) != CF.StringGetTypeID() {
 		return .Unknown
 	}
 	buf: [32]u8
 	utf8 := CF.StringEncoding(CF.StringBuiltInEncodings.UTF8)
-	if !CF.StringGetCString(CF.String(medium), raw_data(buf[:]), len(buf), utf8) {
+	if !CF.StringGetCString(CF.StringRef(medium), cstring(raw_data(buf[:])), len(buf), utf8) {
 		return .Unknown
 	}
 	switch string(cstring(raw_data(buf[:]))) {
@@ -77,20 +74,3 @@ MAIN_PORT_DEFAULT :: 0
 REGISTRY_ITERATE_RECURSIVELY :: 0x1
 @(private = "file")
 REGISTRY_ITERATE_PARENTS :: 0x2
-
-@(private = "file", default_calling_convention = "c")
-foreign iokit {
-	IOBSDNameMatching               :: proc(port: u32, options: u32, name: cstring) -> rawptr ---
-	IOServiceGetMatchingService     :: proc(port: u32, matching: rawptr) -> u32 ---
-	IORegistryEntrySearchCFProperty :: proc(entry: u32, plane: cstring, key: CF.TypeRef, allocator: rawptr, options: u32) -> CF.TypeRef ---
-	IOObjectRelease                 :: proc(object: u32) -> c.int ---
-}
-
-// What CoreFoundation's own binding leaves out.
-@(private = "file", default_calling_convention = "c")
-foreign core_foundation {
-	CFGetTypeID           :: proc(cf: CF.TypeRef) -> CF.TypeID ---
-	CFDictionaryGetTypeID :: proc() -> CF.TypeID ---
-	CFStringGetTypeID     :: proc() -> CF.TypeID ---
-	CFDictionaryGetValue  :: proc(dict: CF.TypeRef, key: CF.TypeRef) -> CF.TypeRef ---
-}
