@@ -3,33 +3,17 @@ package leita_view
 
 import "base:runtime"
 
-import "core:c"
+import CF "core:sys/darwin/CoreFoundation"
 import "core:time"
 
-foreign import core_foundation "system:CoreFoundation.framework"
+@(private)
+UTF8 :: CF.StringEncoding(CF.StringBuiltInEncodings.UTF8)
 
 @(private)
-UTF8 :: c.uint(0x08000100)
-
-@(default_calling_convention = "c")
-foreign core_foundation {
-	kCFPreferencesAnyApplication: rawptr
-	kCFPreferencesCurrentUser:    rawptr
-	kCFPreferencesAnyHost:        rawptr
-	CFStringCreateWithCString :: proc(alloc: rawptr, cStr: cstring, encoding: c.uint) -> rawptr ---
-	CFStringGetTypeID         :: proc() -> uint ---
-	CFGetTypeID               :: proc(cf: rawptr) -> uint ---
-	CFStringCompare           :: proc(a, b: rawptr, flags: c.uint) -> c.long ---
-	CFPreferencesCopyValue    :: proc(key, app, user, host: rawptr) -> rawptr ---
-	CFPreferencesAppSynchronize :: proc(applicationID: rawptr) ---
-	CFRelease                 :: proc(cf: rawptr) ---
-}
+style_key: CF.StringRef
 
 @(private)
-style_key: rawptr
-
-@(private)
-dark_value: rawptr
+dark_value: CF.StringRef
 
 @(private, thread_local)
 synced_at: i64
@@ -37,8 +21,8 @@ synced_at: i64
 @(private, init)
 theme_init :: proc "contextless" () {
 	context = runtime.default_context()
-	style_key = CFStringCreateWithCString(nil, "AppleInterfaceStyle", UTF8)
-	dark_value = CFStringCreateWithCString(nil, "Dark", UTF8)
+	style_key = CF.StringCreateWithCString(nil, "AppleInterfaceStyle", UTF8)
+	dark_value = CF.StringCreateWithCString(nil, "Dark", UTF8)
 }
 
 // system_dark reports whether macOS is drawing dark. AppleInterfaceStyle is
@@ -50,21 +34,21 @@ system_dark :: proc() -> bool {
 	}
 	now := time.tick_now()._nsec
 	if synced_at == 0 || now - synced_at >= i64(time.Second) {
-		CFPreferencesAppSynchronize(kCFPreferencesAnyApplication)
+		CF.PreferencesAppSynchronize(CF.kPreferencesAnyApplication)
 		synced_at = now
 	}
-	style := CFPreferencesCopyValue(
+	style := CF.PreferencesCopyValue(
 		style_key,
-		kCFPreferencesAnyApplication,
-		kCFPreferencesCurrentUser,
-		kCFPreferencesAnyHost,
+		CF.kPreferencesAnyApplication,
+		CF.kPreferencesCurrentUser,
+		CF.kPreferencesAnyHost,
 	)
-	if style == nil || CFGetTypeID(style) != CFStringGetTypeID() {
+	if style == nil || CF.GetTypeID(style) != CF.StringGetTypeID() {
 		if style != nil {
-			CFRelease(style)
+			CF.Release(style)
 		}
 		return false
 	}
-	defer CFRelease(style)
-	return CFStringCompare(style, dark_value, 0) == 0
+	defer CF.Release(style)
+	return CF.StringCompare(CF.StringRef(style), dark_value, {}) == .EqualTo
 }
