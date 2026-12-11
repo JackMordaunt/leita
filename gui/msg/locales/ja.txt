@@ -3,6 +3,8 @@
 # 用語: scan = スキャン、Reclaim = 容量の回復、Trash = ゴミ箱、
 # Sunburst = サンバースト、Treemap = ツリーマップ、Icicle = アイシクル、
 # licence = ライセンス。
+#
+# //review:ignore history-coupled-file a wording that only Japanese needs changes this file alone
 
 # Toolbar
 settings = メニュー
@@ -44,7 +46,7 @@ update_current = {0} は最新バージョンです。
 update_available = {0} のバージョン {1} が利用できます。
 update_available_unknown = {0} の新しいバージョンが利用できます。
 update_now = アップデート
-download_update = アップデートをダウンロード
+download_update = ダウンロード
 updating = アップデート中…
 update_applied = アップデートしました。新しいバージョンを使うには {0} を再起動してください。
 update_no_curl = {0} がアップデートを確認するには libcurl が必要ですが、このシステムにはありません。curl パッケージをインストールするか、リリースページからアップデートをダウンロードしてください。
