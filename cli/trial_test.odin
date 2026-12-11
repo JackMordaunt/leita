@@ -17,6 +17,9 @@ import "../report"
 import "../scan"
 import "../settings"
 
+// scan is named only where a baseline is kept, which FreeBSD does not do.
+_ :: scan
+
 // trial_capture runs one scan. locked is the Free gate. lock_note is whether
 // an ended evaluation is named; a scan whose evaluation has not started passes
 // false.
