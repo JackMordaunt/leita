@@ -65,7 +65,7 @@ def run_one(bins, out, theme, size, name):
             if name == "first-run":
                 steps += ["-absent", host.TRIAL_OVER]
                 steps += ["-png", str(dest / "first-scan.png")]
-            steps += ["-click", "Settings", "-click", "Licence", "-await", scenarios.FIELD]
+            steps += ["-click", "Menu", "-click", "Licence", "-await", scenarios.FIELD]
             expected_posts = 0
             expected_key = ""
             expected_line = ""

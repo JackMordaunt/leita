@@ -63,7 +63,7 @@ def uses_fixture_agent(shop):
 def add_key(key, result_tag):
     return [
         "-await", "Done",
-        "-click", "Settings",
+        "-click", "Menu",
         "-click", "Licence",
         "-await", FIELD,
         "-click", FIELD,
@@ -77,7 +77,7 @@ def add_key(key, result_tag):
 def show_licence():
     return [
         "-await", "Done",
-        "-click", "Settings",
+        "-click", "Menu",
         "-click", "Licence",
         "-await", host.LICENSED,
         "-await", host.COVERED_BUILD,
@@ -87,7 +87,7 @@ def show_licence():
 def open_updates():
     return [
         "-await", "Done",
-        "-click", "Settings",
+        "-click", "Menu",
         "-click", "Updates",
         "-await", host.UPDATE_PRIVACY,
         "-await", AUTOMATIC,
@@ -108,7 +108,7 @@ def free_dialog(bins, theme="light", png=None):
     steps = [
         "-await", "Done",
         "-await", host.TRIAL_OVER,
-        "-click", "Settings",
+        "-click", "Menu",
         "-click", "Licence",
         "-await", FIELD,
     ]
@@ -309,7 +309,7 @@ def pro_persisted(bins, theme="light", png=None, export=False):
                 pdf = work / "scan.pdf"
                 export_steps = [
                     "-await", "Done",
-                    "-click", "Settings",
+                    "-click", "Menu",
                     "-click", "Export",
                     "-click", "PDF",
                     "-click", "Export",
@@ -331,7 +331,7 @@ def pro_later_ineligible(bins, theme="light", png=None):
     work = host.make_work("leita-later-")
     steps = [
         "-await", "Done",
-        "-click", "Settings",
+        "-click", "Menu",
         "-click", "Export",
         "-click", "PDF",
         "-click", "Export",
@@ -517,7 +517,7 @@ def update_opt_in(bins, theme="light", opt_in_png=None, notice_png=None, dismiss
     if dismissed_png:
         steps += ["-png", str(dismissed_png)]
     steps += [
-        "-click", "Settings",
+        "-click", "Menu",
         "-click", "Updates",
         "-await", AVAILABLE,
         "-await", COVERED_CANDIDATE,
