@@ -256,6 +256,14 @@ a_technician_reports_a_disk_before_and_after :: proc(t: ^testing.T) {
 	defer close(&w, keep = true)
 
 	testing.expect(t, settle(&w, "Done"))
+	// Change reads the history of earlier scans, which is answered after the
+	// scan is done; the status line says once it has.
+	testing.expectf(
+		t,
+		settle(&w, tr(&w, .Earlier_Saved)),
+		"the first scan is kept:\n%s",
+		show(&w),
+	)
 	testing.expect(t, click(&w, "Change"))
 	frames(&w, 4)
 	// Day 6 holds 325.5 GB, 4.6 GB more than day 0's 320.8 GB: Users grew,
