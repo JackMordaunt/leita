@@ -2,7 +2,7 @@
 set -eu
 # Match .github/actions/setup's compiler pin. The package manager's
 # Odin can carry a different core/vendor API and is not substituted.
-git clone --depth 1 --branch brainfold-pin-984eb69e0 https://github.com/JackMordaunt/Odin /opt/leita-odin
+git clone --depth 1 --branch brainfold-pin-709b1cf51 https://github.com/JackMordaunt/Odin /opt/leita-odin
 (cd /opt/leita-odin && LLVM_CONFIG=llvm-config22 gmake release)
 export ODIN=/opt/leita-odin/odin
 export PATH=/usr/local/bin:$PATH

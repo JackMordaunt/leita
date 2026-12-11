@@ -34,7 +34,7 @@ inputs:
     default: https://github.com/JackMordaunt/Odin
   odin-pin:
     description: The tag in odin-repo naming the commit leita is developed with
-    default: brainfold-pin-984eb69e0
+    default: brainfold-pin-709b1cf51
   odin-llvm:
     description: The LLVM major Odin is built against, the local build's
     default: "22"
