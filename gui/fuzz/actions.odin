@@ -152,7 +152,7 @@ act :: proc(w: ^Window, src: ^harness.Source, allocator := context.temp_allocato
 	case .Settings_Item:
 		item := harness.choice(src, SETTINGS[:])
 		detail = item
-		if ui.probe_click(p, "Settings") {
+		if ui.probe_click(p, "Menu") {
 			ui.probe_advance(p, 6, 1.0 / 60)
 			ui.probe_click_top(p, item)
 		}
@@ -216,7 +216,7 @@ act :: proc(w: ^Window, src: ^harness.Source, allocator := context.temp_allocato
 	case .Language:
 		lang := harness.choice(src, LANGUAGES[:])
 		detail = lang
-		if ui.probe_click(p, "Settings") {
+		if ui.probe_click(p, "Menu") {
 			ui.probe_advance(p, 6, 1.0 / 60)
 			if ui.probe_click_top(p, "Language") {
 				ui.probe_advance(p, 10, 1.0 / 60)
@@ -224,7 +224,7 @@ act :: proc(w: ^Window, src: ^harness.Source, allocator := context.temp_allocato
 			}
 		}
 	case .Licence:
-		if ui.probe_click(p, "Settings") {
+		if ui.probe_click(p, "Menu") {
 			ui.probe_advance(p, 6, 1.0 / 60)
 			ui.probe_click_top(p, "Licence")
 			settle(w)
