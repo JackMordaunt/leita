@@ -614,7 +614,7 @@ FORMAT_DOC :: #load("FORMAT.md", string)
 
 throwaway_key :: proc(t: ^testing.T) -> [ed25519.PUBLIC_KEY_SIZE]byte {
 	raw, ok := hex.decode(transmute([]byte)strings.trim_space(THROW_PUB), context.temp_allocator)
-	testing.expect(t, ok && len(raw) == ed25519.PUBLIC_KEY_SIZE)
+	testing.expect(t, ok == nil && len(raw) == ed25519.PUBLIC_KEY_SIZE)
 	key: [ed25519.PUBLIC_KEY_SIZE]byte
 	copy(key[:], raw)
 	return key

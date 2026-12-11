@@ -264,7 +264,7 @@ THROW_PUB :: #load("../licence/testdata/throwaway/ed25519.public.hex", string)
 @(test)
 a_line_names_its_paid_through_date :: proc(t: ^testing.T) {
 	raw, ok := hex.decode(transmute([]byte)strings.trim_space(THROW_PUB), context.temp_allocator)
-	testing.expect(t, ok && len(raw) == ed25519.PUBLIC_KEY_SIZE)
+	testing.expect(t, ok == nil && len(raw) == ed25519.PUBLIC_KEY_SIZE)
 	key: [ed25519.PUBLIC_KEY_SIZE]byte
 	copy(key[:], raw)
 	dir, kept := data_folder(t)

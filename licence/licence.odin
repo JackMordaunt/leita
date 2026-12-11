@@ -117,7 +117,7 @@ parse_key_set :: proc(
 			return {}, false
 		}
 		raw, decoded := hex.decode(transmute([]byte)token, allocator)
-		if !decoded || len(raw) != ed25519.PUBLIC_KEY_SIZE {
+		if decoded != nil || len(raw) != ed25519.PUBLIC_KEY_SIZE {
 			delete(keys)
 			return {}, false
 		}
