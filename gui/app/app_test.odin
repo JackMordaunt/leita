@@ -3721,12 +3721,22 @@ the_open_menu_covers_the_trial_notice_in_a_small_window :: proc(t: ^testing.T) {
 		ui.probe_advance(&r.p, 20, 1.0 / 60)
 		picture := "build/test/menu_over_trial_notice_dark.png" if dark else "build/test/menu_over_trial_notice_light.png"
 		testing.expect(t, render.headless_png(&r.hl, picture))
-		item, found := ui.probe_center(&r.p, "Licence")
+		// The notice's foot is fixed above the status bar and its height follows
+		// the font, so it is placed against the menu's rows, not a point in one.
+		notice := ui.probe_bounds(&r.p, "Your Pro trial has ended")
+		above := ui.probe_bounds(&r.p, "Activity")
+		below := ui.probe_bounds(&r.p, "Title bar")
 		testing.expectf(
 			t,
-			found && ops.rect_contains(ui.probe_bounds(&r.p, "Your Pro trial has ended"), item),
-			"dark %v: the menu's Licence lies over the notice",
+			notice.y < below.y &&
+			notice.y + notice.h > above.y + above.h &&
+			notice.x < above.x + above.w &&
+			notice.x + notice.w > above.x,
+			"dark %v: the notice %v lies across the menu between Activity %v and Title bar %v",
 			dark,
+			notice,
+			above,
+			below,
 		)
 		testing.expect(t, ui.probe_click_top(&r.p, "Licence"))
 		ui.probe_advance(&r.p, 20, 1.0 / 60)
